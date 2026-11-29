@@ -3,7 +3,7 @@
 Draw each function's floor plan, seat the guests at its tables, and print the seating plan for the venue team and the welcome desk.
 
 ## The floor plan (Layout tab)
-Open **Guests & Seating** from the Dashboard and press **Layout** on a wedding (or open the wedding from **Events**, then **Layout**). With several functions, pick one at the top; **Copy the … plan** starts from another function's plan.
+Open **Guests & Seating** in the sidebar and press **Layout** on a wedding (or open the wedding from **Events**, then **Layout**). With several functions, pick one at the top; **Copy the … plan** starts from another function's plan.
 
 ### Starting
 - **Reception rounds**: stage, dance floor, buffet, bar and round tables of 10.
@@ -127,4 +127,4 @@ With nothing selected, the **Room** panel sets the room's size and compares the 
 2. each table and who sits at it
 3. a *Find your table* list, A–Z, for the welcome desk
 
-Next: [Admin setup](admin-setup.md)
+Next: [The 3D view and its Style panel](19-3d-style.md)

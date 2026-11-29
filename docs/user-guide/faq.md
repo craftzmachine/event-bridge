@@ -28,6 +28,6 @@
 ## Sign-in
 **I was signed out while sharing.** Sessions last 12 hours. Choose **Sign in again**; the open proposal reopens afterwards.
 
-**I forgot my password.** Ask your admin to reset it. See [Admin setup](admin-setup.md#team-accounts).
+**I forgot my password.** Ask your admin to reset it. See [Team accounts](../admin/03-accounts.md).
 
 **My phone keyboard adds a space or capital letter.** Stray spaces and invisible characters are ignored, and the password box turns off auto-capitalise. Passwords are still case-sensitive.

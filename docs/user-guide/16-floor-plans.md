@@ -2,7 +2,7 @@
 
 Floor plans and seating that **aren't tied to a wedding**: a venue's standard layout, a mock-up to show a family at the first meeting, or a plan to practise on. They use the same editor as a wedding's Layout and Seating tabs, including 3D.
 
-Open **Floor Plans** from the Dashboard.
+Open **Floor Plans** in the sidebar.
 
 [Screenshot: Floor Plans list]
 
