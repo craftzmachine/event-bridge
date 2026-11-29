@@ -14,7 +14,7 @@ export interface HelpShortcut {
 }
 
 /** the drawn illustrations (src/components/help/figures.tsx); their numbered callouts match the topic's steps */
-export const FIGURES = ["dashboard", "studio", "share", "events", "guests", "layout", "seating", "expenses", "portal", "crm"] as const;
+export const FIGURES = ["dashboard", "studio", "share", "events", "guests", "layout", "seating", "expenses", "portal", "crm", "invite"] as const;
 export type FigureId = (typeof FIGURES)[number];
 
 export type HelpGroup = "start" | "apps" | "more";
@@ -281,6 +281,27 @@ export const HELP: HelpTopic[] = [
     ],
     figure: "guests",
     related: ["layout", "events"],
+  }),
+  app("invites", {
+    summary: "Design each wedding's invitation, see it as guests will on their phone, and send everyone their own RSVP link.",
+    steps: [
+      "Open RSVP Maker from the Dashboard to see every wedding's invitation: its design, whether the link is live or needs updating, who's coming and who hasn't replied. Open designer takes you to the wedding's Guests tab.",
+      "Design: pick Kasavu, Floral, Temple or Minimal and the colours. The preview beside the steps shows exactly what guests see.",
+      "Words: the couple's names (shown in script), an opening line, a message, the dress code and their story.",
+      "Functions: for each function, the time, venue, address and a Google Maps link (in Google Maps, Share → Copy link). Guests get Get directions and Add to calendar.",
+      "Replies: the reply-by date, meal choices, and whether people not on the list may reply through an open link.",
+      "Share: Create RSVP link, then Send to the next guest opens WhatsApp with their personal link, one guest after another. Edit the message with {name}, {couple}, {link} and {date}.",
+    ],
+    tips: [
+      "Changed something after sending? The status says Needs update: press Update RSVP link and everyone's link shows the latest, without sending again.",
+      "Each guest's WhatsApp button in the list shows Sent ✓ once they've been sent theirs.",
+      "Invitations are drawn designs in your chosen colours; there are no photos to upload.",
+    ],
+    faqs: [
+      { q: "Can guests see each other's replies?", a: "No. A personal link shows only that household's invitation and reply. The open link asks for a name and phone and shows nothing about anyone else." },
+    ],
+    figure: "invite",
+    related: ["guests", "events"],
   }),
   app("plans", {
     summary: "Floor plans and seating that aren't tied to a wedding: a venue's standard layout, a mock-up for a pitch, or practice.",

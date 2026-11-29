@@ -2788,3 +2788,11 @@ a.dash-today-cell:hover { background: var(--gold-wash); }
 @media (max-width: 760px) {
   .rd-screen { height: 540px; }
 }
+
+/* the RSVP Maker's invitation cards */
+.iv-thumb { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 10px 10px; border: 1px solid var(--line); border-radius: var(--r); background: var(--paper); overflow: hidden; min-height: 108px; }
+.iv-thumb-art { width: 100%; height: 40px; overflow: hidden; position: relative; }
+.iv-thumb-art .inv-corner { position: absolute; width: 40px; height: 40px; }
+.iv-thumb-art .inv-arch { margin: 0; height: 40px; }
+.iv-thumb-names { font-family: var(--script); font-size: 28px; line-height: 1.1; color: var(--gold-text); text-align: center; }
+.iv-thumb-style { font-size: 11px; color: var(--stone); }

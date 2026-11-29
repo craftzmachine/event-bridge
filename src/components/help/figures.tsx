@@ -421,6 +421,55 @@ const FIG: Record<FigureId, { title: string; draw: () => ReactNode }> = {
       </>
     ),
   },
+  invite: {
+    title: "RSVP Maker: the design, the words, each function's details, the replies, and sending; with the guest's phone preview",
+    draw: () => (
+      <>
+        <C n={1} x={16} y={16} />
+        {["Design", "Words", "Functions", "Replies", "Share"].map((l, i) => (
+          <g key={l}>
+            <rect x={30 + i * 56} y={14} width={50} height={18} rx={4} fill={i === 0 ? "var(--gold-soft)" : "var(--card)"} stroke="var(--line)" />
+            <T x={55 + i * 56} y={26} size={8} anchor="middle">{l}</T>
+            {i > 0 && <C n={i + 2} x={55 + i * 56} y={8} />}
+          </g>
+        ))}
+        {["Kasavu", "Floral", "Temple", "Minimal"].map((l, i) => (
+          <g key={l}>
+            <Box x={30 + (i % 2) * 134} y={46 + Math.floor(i / 2) * 64} w={126} h={56} fill={i === 2 ? "var(--gold-wash)" : "var(--card)"} />
+            <rect x={38 + (i % 2) * 134} y={54 + Math.floor(i / 2) * 64} width={110} height={5} rx={2} fill="var(--gold)" />
+            <T x={38 + (i % 2) * 134} y={76 + Math.floor(i / 2) * 64} size={10} fill="var(--ink)" bold>{l}</T>
+            <Bar x={38 + (i % 2) * 134} y={84 + Math.floor(i / 2) * 64} w={80} />
+          </g>
+        ))}
+        <C n={2} x={30} y={46} />
+        <Btn x={30} y={190} w={160} label="Send to Menon family on WhatsApp →" primary />
+        <C n={6} x={190} y={190} />
+        <T x={30} y={226} size={8}>2 of 14 sent · {"{name}"}, {"{link}"} filled in</T>
+        <rect x={318} y={12} width={140} height={256} rx={20} fill="var(--espresso)" />
+        <rect x={326} y={22} width={124} height={236} rx={14} fill="var(--card)" />
+        <path d="M340 70 V52 Q340 34 388 30 Q436 34 436 52 V70" fill="none" stroke="var(--gold)" strokeWidth={1.5} />
+        <T x={388} y={62} size={7} anchor="middle">You're invited</T>
+        <T x={388} y={84} size={15} anchor="middle" fill="var(--gold-text)">Anjali</T>
+        <T x={388} y={96} size={8} anchor="middle">&amp;</T>
+        <T x={388} y={112} size={15} anchor="middle" fill="var(--gold-text)">Rahul</T>
+        <rect x={336} y={124} width={104} height={58} rx={6} fill="var(--paper)" stroke="var(--line)" />
+        <T x={388} y={138} size={9} anchor="middle" fill="var(--ink)" bold>Wedding</T>
+        <T x={388} y={150} size={7} anchor="middle">12 Feb · 6:30 pm</T>
+        <rect x={344} y={158} width={42} height={14} rx={7} fill="none" stroke="var(--gold)" />
+        <T x={365} y={168} size={6} anchor="middle">Directions</T>
+        <rect x={390} y={158} width={42} height={14} rx={7} fill="none" stroke="var(--gold)" />
+        <T x={411} y={168} size={6} anchor="middle">Calendar</T>
+        <C n={4} x={440} y={124} />
+        {["Joyfully accept", "Not sure yet", "Regretfully decline"].map((l, i) => (
+          <g key={l}>
+            <rect x={336} y={190 + i * 20} width={104} height={16} rx={8} fill={i === 0 ? "var(--primary)" : "var(--paper)"} stroke="var(--line)" />
+            <T x={388} y={201 + i * 20} size={7} anchor="middle" fill={i === 0 ? "var(--on-primary)" : "var(--ink-2)"}>{l}</T>
+          </g>
+        ))}
+        <C n={5} x={440} y={190} />
+      </>
+    ),
+  },
   crm: {
     title: "CRM: add an enquiry, move it through the stages, follow up, and create a proposal from it",
     draw: () => (
