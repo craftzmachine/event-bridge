@@ -105,6 +105,7 @@ export default function AppShell({ account, onSignOut, onOpen, proposals, hash, 
         </nav>
         <div className="side-foot">
           {link("help", "Help", "#/help", "help")}
+          {link("docs", "Documentation", "#/docs", "book")}
           {link("settings", "Settings", "#/settings", "settings")}
           <button type="button" className="side-link side-toggle" onClick={toggle} aria-expanded={!collapsed} title={collapsed ? "Show labels" : "Fold the sidebar"}>
             <Icon name={collapsed ? "expand" : "collapse"} size={19} />

@@ -31,6 +31,7 @@ const Invites = lazy(() => import("./pages/Invites"));
 const Plans = lazy(() => import("./pages/Plans"));
 // a guest's RSVP page: public, so it loads on its own
 const Rsvp = lazy(() => import("./pages/Rsvp"));
+const Docs = lazy(() => import("./pages/Docs"));
 import ClientView from "./pages/ClientView";
 import AppShell from "./components/AppShell";
 import { endSession, readSession, SERVER_SIGNIN, startSession, type Session } from "./auth/auth";
@@ -39,18 +40,19 @@ import { ApiError, api } from "./lib/api";
 /**
  * Event Bridge's top-level pages live in the URL hash so they can be linked to directly on any static host:
  * #/ (landing), #/login, the signed-in #/dashboard (team overview) and feature apps #/studio (Proposal Studio), #/venues (Venue Directory) and
- * #/visualize (Visualize Proposal), and the public #/view/<token> where a client opens a shared proposal.
+ * #/visualize (Visualize Proposal), the public #/view/<token> where a client opens a shared proposal, and the public
+ * #/docs (the documentation site).
  */
-type Route = "landing" | "login" | "dashboard" | "events" | "guests" | "invites" | "plans" | "crm" | "tasks" | "vendors" | "questionnaires" | "portal" | "expenses" | "studio" | "venues" | "visualize" | "help" | "settings" | "view" | "rsvp";
-type AppRoute = Exclude<Route, "landing" | "login" | "view" | "rsvp">;
+type Route = "landing" | "login" | "dashboard" | "events" | "guests" | "invites" | "plans" | "crm" | "tasks" | "vendors" | "questionnaires" | "portal" | "expenses" | "studio" | "venues" | "visualize" | "help" | "settings" | "view" | "rsvp" | "docs";
+type AppRoute = Exclude<Route, "landing" | "login" | "view" | "rsvp" | "docs">;
 const APP_ROUTES: Route[] = ["dashboard", "events", "guests", "invites", "plans", "crm", "tasks", "vendors", "questionnaires", "portal", "expenses", "studio", "venues", "visualize", "help", "settings"];
 const readRoute = (hash: string): Route => {
   const h = hash.replace(/^#\/?/, "").split("/")[0].toLowerCase();
-  return h === "login" || h === "view" || h === "rsvp" || APP_ROUTES.includes(h as Route) ? (h as Route) : "landing";
+  return h === "login" || h === "view" || h === "rsvp" || h === "docs" || APP_ROUTES.includes(h as Route) ? (h as Route) : "landing";
 };
 // the link token stays in the hash, so it never reaches servers or referrers
 const viewToken = (hash: string) => hash.replace(/^#\/?/, "").split("/")[1] || undefined;
-const go = (r: Exclude<Route, "view" | "rsvp">) => {
+const go = (r: Exclude<Route, "view" | "rsvp" | "docs">) => {
   window.location.hash = r === "landing" ? "/" : `/${r}`;
 };
 // where to land after signing in, when sign-in interrupted the way to a feature app
@@ -147,6 +149,10 @@ export default function App() {
         {route === "rsvp" ? (
           <Suspense fallback={<div className="boot">Loading…</div>}>
             <Rsvp key={hash} token={viewToken(hash)} code={hash.replace(/^#\/?/, "").split("/")[2] || undefined} />
+          </Suspense>
+        ) : route === "docs" ? (
+          <Suspense fallback={<div className="boot">Loading…</div>}>
+            <Docs hash={hash} signedIn={!!session} />
           </Suspense>
         ) : route === "view" ? (
           <ClientView key={viewToken(hash) ?? ""} token={viewToken(hash)} />
