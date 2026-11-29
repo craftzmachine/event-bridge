@@ -54,6 +54,7 @@ Prices are **indicative**, per company, in INR, excluding GST. Validate them wit
 | **Dashboard** (upcoming events, money, needs attention, calendar) | ✓ | ✓ | ✓ |
 | **Proposal Studio**: catalogue, qty/rate, upgrades, additional options, notes | ✓ | ✓ | ✓ |
 | **Settings**: company details, logo, money defaults, terms, catalogue editor | ✓ | ✓ | ✓ |
+| **Brand look**: your colours, fonts, corners and spacing across the app | — | ✓ | ✓ (set up for you) |
 | PDF and Excel export with your logo and terms | ✓ | ✓ | ✓ |
 | Excel → proposal import | ✓ | ✓ | ✓ |
 | Multiple event dates and functions | ✓ | ✓ | ✓ |
@@ -63,9 +64,17 @@ Prices are **indicative**, per company, in INR, excluding GST. Validate them wit
 | **Events** list and wedding workspace | ✓ | ✓ | ✓ |
 | Wedding checklist (list and board) | ✓ | ✓ | ✓ |
 | **Guests & RSVP**: guest list, personal RSVP links per function, meal choices | 300 guests | Unlimited (2,000 per wedding) | Unlimited |
+| **RSVP Maker** invitation designs (Kasavu, Floral, Temple, Minimal), WhatsApp sending | 1 design | All 4 | All 4 |
 | Open RSVP link for family groups | — | ✓ | ✓ |
 | **Venue layout**: interactive floor plan per function, starters, venue plans | ✓ | ✓ | ✓ |
+| Standalone **Floor Plans** (not tied to a wedding) | ✓ | ✓ | ✓ |
 | **Seating**: drag-and-drop, auto-seat, seating PDF with find-your-table list | — | ✓ | ✓ |
+| Templates and auto-layout | — | ✓ | ✓ |
+| Safety checks | — | ✓ | ✓ |
+| Counts and vendor inventory (PDF, Excel) | — | ✓ | ✓ |
+| Venue drawing underlay and print to scale | — | ✓ | ✓ |
+| **3D view** | — | ✓ | ✓ |
+| 3D Style panel (looks, moods, uplights, linen, chairs, flowers), dance lights, photo mode | — | ✓ | ✓ |
 | On-site coordination sheet (PDF) | — | ✓ | ✓ |
 | Payment schedule and receipts | ✓ | ✓ | ✓ |
 | **CRM**: enquiries, stages, follow-ups, activity log, clients | ✓ | ✓ | ✓ |
@@ -81,6 +90,7 @@ Prices are **indicative**, per company, in INR, excluding GST. Validate them wit
 | Handover packs and independent review | — | ✓ | ✓ |
 | **Venue Directory** | Thiruvananthapuram | Your city's list (Roadmap) | Custom directory |
 | Themes, fonts, Wedding Quest tour | ✓ | ✓ | ✓ |
+| Sidebar, Ctrl+K search, in-app help and documentation site | ✓ | ✓ | ✓ |
 | Cloud sync across devices *(Roadmap — Phase 0)* | ✓ | ✓ | ✓ |
 | Roles and permissions *(Roadmap — Phase 0)* | Owner + member | Owner, manager, planner, accounts | Custom roles, approvals |
 | Reminders by email / WhatsApp *(Roadmap — Phase 1)* | — | ✓ | ✓ |

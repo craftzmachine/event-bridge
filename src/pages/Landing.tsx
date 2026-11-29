@@ -8,7 +8,7 @@ import Icon from "../components/icons";
 import { APPS } from "../lib/nav";
 import { computeTotals } from "../lib/totals";
 import { formatINRShort } from "../lib/format";
-import { PLANS } from "../lib/plans";
+import { PLAN_FEATURES, PLANS } from "../lib/plans";
 import bridePhoto from "../assets/JK_05098.webp";
 import canopyPhoto from "../assets/AMU02965.webp";
 import mandapPhoto from "../assets/AMU02986.webp";
@@ -232,6 +232,43 @@ export default function Landing({ account, onSignOut }: { account?: string; onSi
               </li>
             ))}
           </ul>
+          <details className="lp-compare mt-8 rounded-lg border border-line bg-card">
+            <summary className="cursor-pointer px-5 py-4 text-center font-serif text-xl text-ink">Compare all features</summary>
+            <div className="grid grid-cols-[minmax(0,1fr)] border-0 border-t border-solid border-line">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[620px] border-collapse text-sm">
+                  <thead>
+                    <tr>
+                      <th scope="col" className="sticky left-0 bg-card px-4 py-3 text-left font-medium text-ink-2">Feature</th>
+                      {PLANS.map((pl) => (
+                        <th key={pl.id} scope="col" className={`px-4 py-3 text-center font-serif text-lg font-normal text-ink ${pl.highlight ? "bg-gold-wash" : ""}`}>{pl.name}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  {PLAN_FEATURES.map((g) => (
+                    <tbody key={g.group}>
+                      <tr>
+                        <th scope="colgroup" colSpan={PLANS.length + 1} className="sticky left-0 bg-paper-2 px-4 py-2 text-left text-xs font-semibold text-gold-text">{g.group}</th>
+                      </tr>
+                      {g.rows.map((r) => (
+                        <tr key={r.label} className="border-0 border-t border-solid border-line">
+                          <th scope="row" className="sticky left-0 bg-card px-4 py-2.5 text-left font-normal text-ink">{r.label}</th>
+                          {PLANS.map((pl) => {
+                            const v = r.values[pl.id];
+                            return (
+                              <td key={pl.id} className={`px-4 py-2.5 text-center ${pl.highlight ? "bg-gold-wash" : ""}`}>
+                                {v === true ? <span className="text-gold-text" aria-label="Included">✓</span> : v === false ? <span className="text-stone" aria-label="Not included">—</span> : <span className="text-ink-2">{v}</span>}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      ))}
+                    </tbody>
+                  ))}
+                </table>
+              </div>
+            </div>
+          </details>
           <p className="mx-auto mt-6 max-w-2xl text-center text-sm text-stone">14-day free trial of Professional, no card needed. Prices are indicative and exclude GST.</p>
         </section>
       </main>
