@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildScene, HEIGHTS } from "./layout3d";
+import { bottomOf, buildScene, HEIGHTS, stringLights } from "./layout3d";
 import { newItem, starterLayout } from "./layout";
 
 describe("3D scene", () => {
@@ -8,7 +8,7 @@ describe("3D scene", () => {
     const s = buildScene({ w: 20, h: 15, items: [t] });
     expect(s.chairs).toHaveLength(8);
     // every part rests on or above the floor
-    expect(s.parts.every((p) => p.y - p.h / 2 >= -1e-9)).toBe(true);
+    expect(s.parts.every((p) => bottomOf(p) >= -1e-9)).toBe(true);
     expect(s.parts.some((p) => p.paint === "linen" && Math.abs(p.y + p.h / 2 - HEIGHTS.table) < 0.01)).toBe(true);
     // a chair's back (local −z) points away from the table centre
     for (const c of s.chairs) {
@@ -41,7 +41,7 @@ describe("3D scene: new items", () => {
     const items = kinds.map((k, i) => newItem(k, { x: 4 + i * 4, y: 10 }));
     const s = buildScene({ w: 40, h: 40, items });
     for (const it of items) expect(s.parts.some((p) => p.itemId === it.id), it.kind).toBe(true);
-    expect(s.parts.every((p) => p.y - p.h / 2 >= -1e-9)).toBe(true);
+    expect(s.parts.every((p) => bottomOf(p) >= -1e-9)).toBe(true);
     const aisle = s.parts.find((p) => p.paint === "carpet")!;
     expect(aisle.h).toBeLessThan(0.05);
   });
@@ -53,5 +53,19 @@ describe("3D scene: new items", () => {
     expect(aisle).toBeDefined();
     expect(aisle!.x).toBeCloseTo(l.w / 2);
     expect(clashes(l.items).size).toBe(0);
+  });
+});
+
+describe("3D scene: dressing", () => {
+  it("lays a place setting and a glass at every dining seat, candles that glow, and string lights across the room", () => {
+    const round = { ...newItem("round", { x: 5, y: 5 }), seats: 10 };
+    const rect = { ...newItem("rect", { x: 12, y: 5 }), seats: 8 };
+    const s = buildScene({ w: 20, h: 12, items: [round, rect, newItem("row", { x: 10, y: 10 })] });
+    expect(s.parts.filter((p) => p.paint === "glass")).toHaveLength(18);
+    expect(s.parts.filter((p) => p.paint === "white" && p.shape === "cyl" && p.w === 0.12)).toHaveLength(18);
+    expect(s.glows.filter((g) => g.kind === "candle").length).toBeGreaterThan(3);
+    const bulbs = stringLights(20, 12);
+    expect(bulbs.length).toBeGreaterThan(40);
+    expect(bulbs.every((b) => b.y > 2.5 && b.y < HEIGHTS.room)).toBe(true);
   });
 });
