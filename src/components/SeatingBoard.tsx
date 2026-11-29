@@ -4,8 +4,7 @@ import { lazy, Suspense, useMemo, useRef, useState, type PointerEvent as RPointe
 import type { LayoutItem, Proposal } from "../types";
 import { useConfig } from "../config/context";
 import { KINDS } from "../lib/layout";
-import { SIDES } from "../lib/guestList";
-import { autoSeat, freeSeats, guestOf, householdsFor, issues, normalise, seatAt, seatedKeys, tablesOf, tidy, unseat, type Plan } from "../lib/seating";
+import { autoSeat, colourLegend, freeSeats, guestOf, householdsFor, issues, mealCounts, mealLine, normalise, seatAt, seatedKeys, tablesOf, tidy, toneFor as toneOfGuest, unseat, type ColourBy, type Plan } from "../lib/seating";
 import type { CanvasHandle, Tone } from "./layout/PlanCanvas";
 import { usePlanView } from "./layout/planView";
 import EmptyState from "./EmptyState";
@@ -14,6 +13,8 @@ const PlanCanvas = lazy(() => import("./layout/PlanCanvas"));
 
 type Update = (fn: (cur: Proposal) => Proposal) => void;
 const SIDE_TONE: Record<string, Tone> = { bride: "gold", groom: "ink2", both: "taupe", "": "stone" };
+/** a seat tone as its CSS token, for the legend dots */
+const TONE_VAR: Record<Tone, string> = { gold: "gold", ink2: "ink-2", taupe: "taupe", stone: "stone", danger: "danger", accent: "primary-accent" };
 
 export default function SeatingBoard({ p, fnId, onUpdate, full = false }: { p: Proposal; fnId: string; onUpdate: Update; full?: boolean }) {
   const { brand } = useConfig();
@@ -30,7 +31,7 @@ export default function SeatingBoard({ p, fnId, onUpdate, full = false }: { p: P
   const [busy, setBusy] = useState(false);
   const [over, setOver] = useState<string | null>(null);
   const canvas = useRef<CanvasHandle>(null);
-  const [view] = usePlanView();
+  const [view, setView] = usePlanView();
 
   const seated = seatedKeys(plan);
   const byId = new Map(households.map((h) => [h.guest.id, h]));
@@ -96,9 +97,12 @@ export default function SeatingBoard({ p, fnId, onUpdate, full = false }: { p: P
     );
 
   const table = openTable ? tables.find((t) => t.id === openTable) : null;
+  // seats coloured by side, group or meal, with the legend and the caterer's meal counts
+  const legend = colourLegend(plan, allGuests, view.colourBy);
+  const meals = mealCounts(plan, allGuests);
   const toneFor = (t: LayoutItem, i: number): Tone | undefined => {
     const k = plan[t.id]?.[i];
-    return k ? SIDE_TONE[allGuests.get(guestOf(k))?.side ?? ""] : undefined;
+    return k ? toneOfGuest(legend, allGuests.get(guestOf(k)), view.colourBy) : undefined;
   };
   const seatName = (t: LayoutItem, i: number) => {
     const k = plan[t.id]?.[i];
@@ -134,8 +138,30 @@ export default function SeatingBoard({ p, fnId, onUpdate, full = false }: { p: P
           ))}
           {!shown.length && <li className="py-4 text-center text-xs text-stone">{toSeat.length ? "No one matches." : totalPeople ? "Everyone has a seat." : "No confirmed guests yet. Tick the box above to seat people ahead of their reply."}</li>}
         </ul>
-        <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-stone" aria-label="Key">
-          {SIDES.filter((s) => s.id).map((s) => <span key={s.id} className="flex items-center gap-1"><span className="h-2 w-2 rounded-full" style={{ background: `var(--${SIDE_TONE[s.id] === "ink2" ? "ink-2" : SIDE_TONE[s.id]})` }} />{s.label}</span>)}
+        <div className="grid gap-2 border-0 border-t border-solid border-line pt-3">
+          <div className="flex items-center gap-2 text-xs">
+            <span className="text-ink-2">Colour by</span>
+            <div className="flex overflow-hidden rounded-sm border border-solid border-line" role="group" aria-label="Colour seats by">
+              {(["side", "group", "meal"] as ColourBy[]).map((b) => (
+                <button key={b} type="button" aria-pressed={view.colourBy === b} onClick={() => setView({ colourBy: b })}
+                  className={`border-0 px-2.5 py-1 text-xs capitalize ${view.colourBy === b ? "bg-primary text-on-primary" : "bg-card text-ink-2"}`}>{b}</button>
+              ))}
+            </div>
+          </div>
+          {legend.length > 0 ? (
+            <ul className="m-0 grid list-none gap-1 p-0 text-xs" aria-label="Key">
+              {legend.map((e) => (
+                <li key={e.key} className="flex items-center gap-2">
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: `var(--${TONE_VAR[e.tone]})` }} aria-hidden="true" />
+                  <span className="min-w-0 flex-1 truncate text-ink">{e.label}</span>
+                  <span className="tabular-nums text-stone">{e.count}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="m-0 text-xs text-stone">Seat people to see the colours.</p>
+          )}
+          {Object.keys(meals.total).length > 0 && <p className="m-0 text-xs text-ink-2"><span className="text-stone">Meals seated:</span> {mealLine(meals.total)}</p>}
         </div>
       </aside>
 
@@ -186,6 +212,7 @@ export default function SeatingBoard({ p, fnId, onUpdate, full = false }: { p: P
           <section className="mt-3 rounded-lg border border-line bg-card p-4" aria-labelledby="table-title">
             <div className="mb-2 flex items-center gap-2">
               <h3 id="table-title" className="m-0 mr-auto font-serif text-xl text-ink">{table.label || KINDS[table.kind].label} <span className="text-sm text-stone">· {(plan[table.id] ?? []).filter(Boolean).length} of {table.seats}</span></h3>
+              {meals.byTable[table.id] && <span className="text-xs text-ink-2">{mealLine(meals.byTable[table.id])}</span>}
               <button type="button" className="link-btn" onClick={() => save(unseat(plan, (plan[table.id] ?? []).filter((k): k is string => !!k)))}>Clear table</button>
               <button type="button" className="vd-close" aria-label="Close" onClick={() => setOpenTable(null)}>×</button>
             </div>

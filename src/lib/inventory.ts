@@ -81,7 +81,10 @@ export function inventory(l: VenueLayout | undefined): InventoryRow[] {
   }
   if (rounds.length) out.push({ item: "Centrepiece", size: "per round table", qty: rounds.length });
   // the rest, one line per item and size
-  const extra: Partial<Record<LayoutKind, string>> = { aisle: "runner carpet", dance: "floor panels", stage: "platform with steps and skirt", mandap: "with pillars and canopy" };
+  const extra: Partial<Record<LayoutKind, string>> = {
+    aisle: "runner carpet", dance: "floor panels", stage: "platform with steps and skirt", mandap: "with pillars and canopy",
+    light: "with power point", speaker: "with power point", genset: "kVA to confirm with the venue", lamp: "with wicks and oil", arch: "fresh or artificial flowers to confirm",
+  };
   for (const z of group(items.filter((i) => !isTable(i) && i.kind !== "label" && i.kind !== "wall"), false)) {
     const [w, h] = z.size.startsWith("Ø") ? [0, 0] : z.size.replace(" m", "").split(" × ").map(Number);
     const area = w && h ? `${m(w * h)} m²` : "";

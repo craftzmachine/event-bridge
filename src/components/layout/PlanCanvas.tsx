@@ -12,7 +12,8 @@ import { Minimap, Rulers } from "./Overlays";
 
 Konva.hitOnDragEnabled = true;
 
-export type Tone = "gold" | "ink2" | "taupe" | "stone";
+export type { SeatTone as Tone } from "../../lib/seating";
+import type { SeatTone as Tone } from "../../lib/seating";
 
 export interface Colors {
   paper: string;

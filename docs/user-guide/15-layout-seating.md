@@ -37,6 +37,11 @@ Starters are sized for your guests (the confirmed headcount, or the proposal's g
 
 On a phone or tablet the editor starts with the Hand tool, so one finger pans; tap ⬚ Select to drag a selection box. Press and hold an item for the menu; the handles are bigger for fingers.
 
+### Templates and auto-layout
+- **Templates:** a new plan starts from a gallery of seven templates, each with a preview sized for your guests: Reception rounds, Banquet long tables, Mandap with chair rows, **Sadya hall**, **Reception with dance floor**, **Engagement** and **Cocktail & lounge**. Saved venue plans show with a preview too. Later, **Templates…** in the Plan panel swaps the whole plan for another (Undo brings yours back).
+- **✨ Auto-layout** (toolbar): pick round tables, long tables, sadya lines or chair rows, the number of guests and a table size. It keeps the stage, mandap, dance floor, bars, entrances and walls where they are and lays the tables out with room to walk and serve, space in front of the stage and a clear entrance, so ✓ Checks stays clear. It says how many guests don't fit when the room is too small. Chair rows get a centre aisle.
+- **More items:** floral arch, flower wall / backdrop, nilavilakku, light stands, umbrellas, speakers and a generator, in 2D, 3D and the inventory.
+
 ### Tracing the venue's drawing
 **🗺 Background ▾ → Upload image or PDF** puts the venue's floor plan (a photo, a scan or a page of a PDF) under your plan, faded so you can draw over it.
 
@@ -108,6 +113,9 @@ With nothing selected, the **Room** panel sets the room's size and compares the 
 5. Seats are coloured by side: bride's, groom's or both.
 
 **Needs attention** lists anyone seated who has since said no, households split over tables, and people who lost their seat when a table was made smaller or removed. **Remove people not coming** tidies the first kind in one go.
+
+### Colour by side, group or meal
+**Colour by** (left of the Seating tab) switches the chairs between the guests' **side**, **group** or **meal** choice. A key lists each colour with how many people are seated with it; the five biggest groups or meals get their own colour and the rest share "Other". Open a table to see its meals (for example *Veg 6 · Non-veg 3*). The 3D view follows the same colours.
 
 ## The seating PDF
 **Download seating PDF** makes an A4 document with:

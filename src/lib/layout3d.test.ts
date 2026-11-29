@@ -37,7 +37,7 @@ describe("3D scene", () => {
 
 describe("3D scene: new items", () => {
   it("draws every kind on or above the floor, with the aisle as a flat runner", () => {
-    const kinds = ["aisle", "pillar", "plant", "sofa", "screen", "desk", "gifts", "kids"] as const;
+    const kinds = ["aisle", "pillar", "plant", "sofa", "screen", "desk", "gifts", "kids", "arch", "flowerwall", "light", "lamp", "speaker", "genset", "umbrella"] as const;
     const items = kinds.map((k, i) => newItem(k, { x: 4 + i * 4, y: 10 }));
     const s = buildScene({ w: 40, h: 40, items });
     for (const it of items) expect(s.parts.some((p) => p.itemId === it.id), it.kind).toBe(true);

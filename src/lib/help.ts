@@ -70,6 +70,8 @@ export const HELP: HelpTopic[] = [
       "Clearing the browser's site data deletes this device's work, so back up regularly.",
       "Each office app (CRM, Tasks, Vendors, Questionnaires) has its own Export and Import.",
       "Every app page has a ? button next to its title: it opens that app's guide beside your work, without leaving the page.",
+      "Press Ctrl+K (⌘K on a Mac), or Search in the top bar, to jump to any wedding, client, vendor, task, floor plan, app or help step.",
+      "On a phone, the bar along the bottom has Home, Events, Studio, Expenses and Search.",
     ],
   },
   {
@@ -89,7 +91,8 @@ export const HELP: HelpTopic[] = [
       "Below are the pipeline (draft, sent, accepted and their values), what's selling, and this month's spending, with Record expense for a quick entry.",
     ],
     tips: [
-      "The setup checklist at the top helps a new team set up: company settings, the catalogue, a first enquiry, a proposal and a share. Hide it once you're done.",
+      "The Today strip at the top shows the next event with its countdown, how many things need you, what's been received this week and the functions in the next seven days.",
+      "The setup checklist helps a new team set up: company settings, the catalogue, a first enquiry, a proposal and a share. Hide it once you're done.",
       "Client names open the wedding's workspace under Events.",
     ],
   },
@@ -293,6 +296,7 @@ export const HELP: HelpTopic[] = [
     ],
     tips: [
       "New to the editor? Start the tutorial opens a practice plan and walks you through it step by step.",
+      "Start from a template (sadya hall, reception with dance floor, engagement, cocktail and more), then ✨ Auto-layout to lay the tables out for any number of guests.",
       "⛶ Fullscreen (or F) gives the editor the whole screen; Esc or the button brings it back.",
       "✓ Checks looks for narrow aisles, tables too close together, chairs too near the stage or an entrance, and a crowded room, and fixes what it can in one click.",
       "Plans are saved on this device; Export and Import move them to another.",
@@ -311,7 +315,7 @@ export const HELP: HelpTopic[] = [
     summary: "Draw each function's floor plan, then seat the guests at its tables and print the seating plan.",
     steps: [
       "Open a wedding from Events, then the Layout tab, and pick the function.",
-      "Start from Reception rounds, Banquet long tables or Mandap with chair rows (sized for your guests), a plan saved for this venue, or an empty room.",
+      "Pick a template, each with a preview sized for your guests: Reception rounds, Banquet long tables, Mandap with chair rows, Sadya hall, Reception with dance floor, Engagement, or Cocktail & lounge. Or a plan saved for this venue, or an empty room.",
       "Add tables, chair rows, stage, mandap, dance floor, buffet and more: click an item under Add, or drag it straight onto the plan where you want it.",
       "Drag a table to move it: it snaps to the grid and lines up with its neighbours (gold guide lines); hold Alt to place it freely. Pull any of the eight handles to resize it and the top knob to rotate it; the size, angle and seats show as you drag, and the chairs follow the table's size.",
       "The small toolbar above a selected table changes its seats (− and +), rotates it 90°, duplicates, locks it in place or deletes it. Right-click (or press and hold on a phone) for more: copy, paste here, bring to front, send to back.",
@@ -322,6 +326,9 @@ export const HELP: HelpTopic[] = [
       "Download seating PDF prints the floor plan, each table's guests and an A–Z list for the welcome desk.",
     ],
     tips: [
+      "✨ Auto-layout lays the tables out for you: pick round tables, long tables, sadya lines or chair rows, the guests and a table size. It keeps the stage, mandap, dance floor, bars and entrances where they are, leaves room to walk and serve, and says how many guests don't fit. Templates… in the Plan panel swaps the whole plan for another template.",
+      "In the Seating tab, Colour by switches the chairs between the guests' side, group or meal choice, with a key and counts. Each table shows its meals, and the seating PDF adds a Meals by table page for the caterer.",
+      "More to place under Décor & lighting and Venue & services: floral arch, flower wall, nilavilakku, light stands, umbrellas, speakers and a generator.",
       "Overlapping items are outlined in red. The Room panel compares seats with the guests coming and the venue's capacity, and ✓ Checks flags narrow aisles, tight gaps between tables and blocked entrances.",
       "A dance floor, aisle or stage always sits under the tables, so tables on top of it stay easy to click.",
       "Lock the stage, mandap and walls once they're placed, so they don't move while you arrange tables round them.",
@@ -405,6 +412,7 @@ export const HELP: HelpTopic[] = [
       "Click the floor plan first, so the keys go to it rather than the page.",
     ],
     shortcuts: [
+      { keys: "Ctrl+K / ⌘K", does: "Search everything: weddings, clients, vendors, tasks, plans, apps and help" },
       { keys: "Esc", does: "Close a dialog, menu, help panel or the tour" },
       { keys: "Enter", does: "Save a field you're editing in the floor plan's panels" },
       { keys: "Floor plan: arrows, R, + / −", does: "Move, rotate, change seats (see Venue layout & seating for all of them)" },

@@ -1,6 +1,7 @@
 // Venue floor plans: tables, stage, mandap and the rest, placed in metres in a room, one plan per function.
 // Pure geometry and templates, so layout.test.ts runs it in Node; the editor is src/components/LayoutEditor.tsx.
 import type { LayoutItem, LayoutKind, Proposal, VenueLayout } from "../types";
+import { autoLayout } from "./autoLayout";
 
 export const GRID = 0.25;
 export const ROOM_MIN = 5;
@@ -41,6 +42,13 @@ export const KINDS: Record<LayoutKind, KindInfo> = {
   desk: { label: "Welcome desk", w: 2, h: 0.7, zone: true },
   gifts: { label: "Gifts table", w: 2, h: 0.8, zone: true },
   kids: { label: "Kids' area", w: 5, h: 5, zone: true },
+  arch: { label: "Floral arch", w: 3, h: 0.6, zone: true },
+  flowerwall: { label: "Flower wall / backdrop", w: 3, h: 0.4, zone: true },
+  light: { label: "Light stand", w: 0.5, h: 0.5, round: true, zone: true },
+  lamp: { label: "Nilavilakku (lamp)", w: 0.5, h: 0.5, round: true, zone: true },
+  speaker: { label: "Speaker", w: 0.6, h: 0.6, zone: true },
+  genset: { label: "Generator", w: 2.5, h: 1.2, zone: true },
+  umbrella: { label: "Umbrella", w: 2.5, h: 2.5, round: true, zone: true },
 };
 
 /** the editor's palette, in groups */
@@ -48,7 +56,8 @@ export const PALETTE_GROUPS: { title: string; kinds: LayoutKind[] }[] = [
   { title: "Seating", kinds: ["round", "rect", "row", "sofa"] },
   { title: "Ceremony & stage", kinds: ["mandap", "stage", "aisle", "screen", "dance", "dj"] },
   { title: "Food & bar", kinds: ["buffet", "bar"] },
-  { title: "Décor & venue", kinds: ["entrance", "photo", "plant", "pillar", "desk", "gifts", "kids", "wall", "label"] },
+  { title: "Décor & lighting", kinds: ["arch", "flowerwall", "photo", "plant", "lamp", "light", "umbrella"] },
+  { title: "Venue & services", kinds: ["entrance", "desk", "gifts", "kids", "speaker", "genset", "pillar", "wall", "label"] },
 ];
 export const PALETTE: LayoutKind[] = PALETTE_GROUPS.flatMap((g) => g.kinds);
 
@@ -63,6 +72,9 @@ export const SIZE_PRESETS: Partial<Record<LayoutKind, { label: string; w: number
   row: [{ label: "6 chairs", w: 3, h: 0.6, seats: 6 }, { label: "10 chairs", w: 5, h: 0.6, seats: 10 }, { label: "16 chairs", w: 8, h: 0.6, seats: 16 }],
   screen: [{ label: "3 × 0.3 m", w: 3, h: 0.3 }, { label: "4 × 0.3 m", w: 4, h: 0.3 }, { label: "6 × 0.3 m", w: 6, h: 0.3 }],
   kids: [{ label: "4 × 4 m", w: 4, h: 4 }, { label: "5 × 5 m", w: 5, h: 5 }, { label: "6 × 6 m", w: 6, h: 6 }],
+  arch: [{ label: "2.4 m", w: 2.4, h: 0.6 }, { label: "3 m", w: 3, h: 0.6 }, { label: "4 m", w: 4, h: 0.8 }],
+  flowerwall: [{ label: "2.4 × 0.4 m", w: 2.4, h: 0.4 }, { label: "3 × 0.4 m", w: 3, h: 0.4 }, { label: "4 × 0.4 m", w: 4, h: 0.4 }],
+  umbrella: [{ label: "Ø 2 m", w: 2, h: 2 }, { label: "Ø 2.5 m", w: 2.5, h: 2.5 }, { label: "Ø 3 m", w: 3, h: 3 }],
 };
 
 export const isTable = (it: Pick<LayoutItem, "kind">) => it.kind === "round" || it.kind === "rect" || it.kind === "row";
@@ -198,11 +210,15 @@ export function newItem(kind: LayoutKind, at: { x: number; y: number }, items: L
 /** a copy with fresh ids, for templates and duplicates */
 export const cloneItems = (items: LayoutItem[], dx = 0, dy = 0) => items.map((i) => ({ ...i, id: uid(), x: r2(i.x + dx), y: r2(i.y + dy) }));
 
-export type Starter = "rounds" | "banquet" | "ceremony";
+export type Starter = "rounds" | "banquet" | "ceremony" | "sadya" | "party" | "engagement" | "cocktail";
 export const STARTERS: { id: Starter; label: string; hint: string }[] = [
   { id: "rounds", label: "Reception rounds", hint: "Stage, dance floor, buffet and round tables of 10" },
   { id: "banquet", label: "Banquet long tables", hint: "Head table and long tables of 8 for a sit-down meal" },
   { id: "ceremony", label: "Mandap with chair rows", hint: "Mandap at the front, an aisle and rows of chairs" },
+  { id: "sadya", label: "Sadya hall", hint: "Long lines of tables for a served sadya, with a serving area" },
+  { id: "party", label: "Reception with dance floor", hint: "Stage and flower wall, a dance floor in the middle, rounds around it" },
+  { id: "engagement", label: "Engagement", hint: "Stage with a flower wall and lamp, rounds of 8, a gifts table" },
+  { id: "cocktail", label: "Cocktail & lounge", hint: "Bar, DJ, sofas, lights and small rounds of 6" },
 ];
 
 /**
@@ -210,6 +226,7 @@ export const STARTERS: { id: Starter; label: string; hint: string }[] = [
  */
 export function starterLayout(kind: Starter, guests: number): VenueLayout {
   const people = Math.max(10, Math.min(3000, Math.round(guests) || 100));
+  if (kind === "sadya" || kind === "party" || kind === "engagement" || kind === "cocktail") return sizedStarter(kind, people);
   const items: LayoutItem[] = [];
   const add = (k: LayoutKind, x: number, y: number, extra: Partial<LayoutItem> = {}) => {
     const it = { ...newItem(k, { x, y }, items), ...extra };
@@ -256,6 +273,52 @@ export function starterLayout(kind: Starter, guests: number): VenueLayout {
   for (let i = 0; i < tables; i++) add(kind === "rounds" ? "round" : "rect", x0 + (i % cols) * cellW, top + Math.floor(i / cols) * cellH + cellH / 2, { seats });
   add("entrance", w / 2, h - 0.25);
   return { w: snap(w), h: snap(h), items };
+}
+
+/**
+ * The newer starters: the room's fixed pieces placed for its size, then autoLayout seats the guests. The room grows
+ * until everyone fits.
+ */
+function sizedStarter(kind: "sadya" | "party" | "engagement" | "cocktail", people: number): VenueLayout {
+  const perGuest = { sadya: 1.1, party: 1.7, engagement: 1.6, cocktail: 1.5 }[kind];
+  let area = people * perGuest + 120;
+  for (let tries = 0; ; tries++) {
+    const w = snap(Math.max(20, Math.sqrt(area * 1.5)), 0.5);
+    const h = snap(Math.max(14, area / w), 0.5);
+    const items: LayoutItem[] = [];
+    const add = (k: LayoutKind, x: number, y: number, extra: Partial<LayoutItem> = {}) => {
+      items.push({ ...newItem(k, { x, y }, items), ...extra });
+    };
+    if (kind === "sadya") {
+      add("buffet", w / 2, 1.2, { w: Math.min(10, w - 6), label: "Serving area" });
+      add("entrance", w / 2, h - 0.25);
+    } else if (kind === "party") {
+      add("flowerwall", w / 2, 0.6, { w: 6 });
+      add("stage", w / 2, 3.2, { w: 8, h: 4 });
+      add("dance", w / 2, h * 0.5, { w: 6, h: 6 });
+      add("photo", 3, 2.5);
+      add("buffet", 5, h - 1.5);
+      add("bar", w - 4, h - 1.5);
+      add("entrance", w / 2, h - 0.25);
+    } else if (kind === "engagement") {
+      add("flowerwall", w / 2, 0.6, { w: 5 });
+      add("stage", w / 2, 2.8, { w: 6, h: 3 });
+      add("lamp", w / 2 + 4.2, 2.8);
+      add("gifts", w - 3, h - 2);
+      add("entrance", w / 2, h - 0.25);
+    } else {
+      add("bar", w / 2, 1.2);
+      add("dj", w - 2.5, 1.5);
+      for (const [x, y] of [[0.8, 0.8], [w - 0.8, h - 0.8], [0.8, h - 0.8], [w - 0.8, 0.8]] as const) add("light", x, y);
+      for (let i = 0; i < 3; i++) add("sofa", 1.5, 4 + i * 3.5, { rot: 90 });
+      add("entrance", w / 2, h - 0.25);
+    }
+    const style = kind === "sadya" ? "sadya" : "rounds";
+    const table = kind === "engagement" ? { w: 1.5, h: 1.5, seats: 8 } : kind === "cocktail" ? { w: 1.2, h: 1.2, seats: 6 } : undefined;
+    const r = autoLayout({ w, h, items }, { style, guests: people, ...(table ? { table } : {}) });
+    if (!r.short || tries >= 12) return r.layout;
+    area *= 1.15;
+  }
 }
 
 // ---- editing helpers for the canvas editor ----------------------------------------------------
@@ -371,7 +434,7 @@ export const distance = (a: { x: number; y: number }, b: { x: number; y: number 
  * Items draw in tiers, so a dance floor or aisle added after the tables never covers them: floor coverings, then
  * furniture, then walls and pillars, then labels. Within a tier the array order decides (later is in front).
  */
-const FLOOR_TIER = new Set<LayoutKind>(["aisle", "dance", "kids", "stage", "mandap", "entrance"]);
+const FLOOR_TIER = new Set<LayoutKind>(["aisle", "dance", "kids", "stage", "mandap", "entrance", "umbrella"]);
 export function tierOf(kind: LayoutKind): number {
   if (FLOOR_TIER.has(kind)) return 0;
   if (kind === "wall" || kind === "pillar") return 2;

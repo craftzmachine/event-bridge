@@ -94,3 +94,16 @@ export function selling(list: Proposal[], catalog: Catalog, gstPct: number) {
   }
   return [...rows.values()].sort((a, b) => b.value - a.value || b.won - a.won);
 }
+
+/** the Monday of the week a date falls in (YYYY-MM-DD), for "this week" figures */
+export function weekStart(today: string): string {
+  const d = new Date(`${today}T12:00:00`);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return todayISO(d);
+}
+
+/** money received on or after a date, across every proposal */
+export function receivedSince(list: Proposal[], from: string): { amount: number; count: number } {
+  const rows = list.flatMap((p) => (p.payments?.received ?? []).filter((x) => x.date >= from));
+  return { amount: rows.reduce((t, x) => t + x.amount, 0), count: rows.length };
+}

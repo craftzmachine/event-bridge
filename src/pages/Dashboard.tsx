@@ -5,7 +5,7 @@ import type { Proposal } from "../types";
 import { useConfig } from "../config/context";
 import { api } from "../lib/api";
 import type { Share } from "../lib/shares";
-import { marginThisMonth, monthCompare, paymentsOverview, pipeline, selling, upcoming, type UpcomingEvent } from "../lib/dashboard";
+import { marginThisMonth, monthCompare, paymentsOverview, pipeline, receivedSince, selling, upcoming, weekStart, type UpcomingEvent } from "../lib/dashboard";
 import { followUps } from "../lib/followups";
 import { statusLabel } from "../lib/status";
 import { formatDate, formatINR, formatINRShort, todayISO } from "../lib/format";
@@ -13,7 +13,7 @@ import { waLink, waNumber } from "../lib/whatsapp";
 import { listExpenses } from "../state/expenses";
 import { monthOf, summarise, type Expense } from "../lib/expenses";
 import { COMPANY_BOOK_ID, monthLabel } from "../lib/books";
-import { eventsFor } from "../lib/events";
+import { countdown, eventsFor } from "../lib/events";
 import { calendarMonth, gridRange, shiftMonth } from "../lib/calendar";
 import PageHeader from "../components/PageHeader";
 import Icon from "../components/icons";
@@ -132,6 +132,8 @@ export default function Dashboard({ list, account, onOpen, onNew }: { list: Prop
     ...waiting.map(({ proposal, q }) => ({ key: `q:${q.id}`, kind: "questionnaire" as const, title: q.title, meta: `${proposal.client.name || "Untitled client"} · waiting for answers`, alert: false, href: `#/events/${proposal.id}/questionnaires` })),
   ];
   const urgent = attention.filter((a) => a.alert).length;
+  const thisWeek = receivedSince(list, weekStart(today));
+  const next = events[0];
   const shownAttention = allAttention ? attention : attention.slice(0, SHOWN);
 
   return (
@@ -153,6 +155,36 @@ export default function Dashboard({ list, account, onOpen, onNew }: { list: Prop
           <p className="toast" role="status">
             Expense saved to {saved.title}. <a href={`#/expenses/${saved.id}`}>View ledger</a>
           </p>
+        )}
+        {list.length > 0 && (
+          <section className="dash-today" aria-label="Today">
+            <div className="dash-today-main">
+              <span className="dash-today-label">Next up</span>
+              {next ? (
+                <a href={`#/events/${next.proposal.id}`}>
+                  <strong>{next.proposal.client.name || "Untitled client"}</strong>
+                  <span>{[next.label, next.date === today ? "Today" : countdown({ client: { ...next.proposal.client, dates: [next.date], date: next.date } }, today), next.proposal.client.venue].filter(Boolean).join(" · ")}</span>
+                </a>
+              ) : (
+                <span className="dash-today-none">No events in the next three months.</span>
+              )}
+            </div>
+            <a className={`dash-today-cell${urgent ? " is-alert" : ""}`} href="#dash-att-title">
+              <span className="dash-today-label">Needs you</span>
+              <strong>{attention.length}</strong>
+              <span>{urgent ? `${urgent} overdue` : "nothing overdue"}</span>
+            </a>
+            <div className="dash-today-cell">
+              <span className="dash-today-label">Received this week</span>
+              <strong>{formatINRShort(thisWeek.amount)}</strong>
+              <span>{thisWeek.count} payment{thisWeek.count === 1 ? "" : "s"}</span>
+            </div>
+            <div className="dash-today-cell">
+              <span className="dash-today-label">This week</span>
+              <strong>{week.length}</strong>
+              <span>function{week.length === 1 ? "" : "s"} in the next 7 days</span>
+            </div>
+          </section>
         )}
         <nav className="dash-launch" aria-label="Apps" data-tour="apps">
           {APPS.map((a) => (

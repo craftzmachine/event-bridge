@@ -10,7 +10,7 @@ import { KINDS, isTable, seatPositions, tableNumber } from "../../lib/layout";
 import type { Colors, Tone } from "./PlanCanvas";
 
 export type Look = "realistic" | "simple";
-const TONE: Record<Tone, keyof Colors> = { gold: "gold", ink2: "ink2", taupe: "taupe", stone: "stone" };
+const TONE: Record<Tone, keyof Colors> = { gold: "gold", ink2: "ink2", taupe: "taupe", stone: "stone", danger: "danger", accent: "accent" };
 const FONT = "Inter, system-ui, sans-serif";
 
 /** a 1 m × 1 m chequer for the dance floor, drawn once per colour pair */
@@ -277,6 +277,52 @@ function ZoneDetail({ it, c }: { it: LayoutItem; c: Colors }) {
           {[[-0.3, -0.25], [0.25, -0.1], [-0.1, 0.3], [0.3, 0.28]].map(([fx, fy], i) => <Circle key={i} x={fx * it.w} y={fy * it.h} radius={0.25} fill={c.card} {...line} />)}
         </>
       );
+    case "arch":
+      // two flower posts and the curve between them
+      return (
+        <>
+          <Circle x={-w + 0.15} radius={0.16} fill={c.gold} listening={false} />
+          <Circle x={w - 0.15} radius={0.16} fill={c.gold} listening={false} />
+          <Line points={[-w + 0.15, 0, -w * 0.5, -h * 0.7, 0, -h * 0.85, w * 0.5, -h * 0.7, w - 0.15, 0]} tension={0.5} {...line} strokeWidth={2} />
+        </>
+      );
+    case "flowerwall": {
+      const n = Math.max(3, Math.floor(it.w / 0.35));
+      return <>{Array.from({ length: n }, (_, i) => <Circle key={i} x={-w + (it.w / n) * (i + 0.5)} y={0} radius={Math.min(0.14, h * 0.7)} fill={i % 2 ? c.card : c.goldSoft} {...line} />)}</>;
+    }
+    case "light":
+      return (
+        <>
+          <Circle radius={Math.min(w, h) * 0.45} fill={c.gold} listening={false} />
+          {Array.from({ length: 8 }, (_, i) => {
+            const a = (i / 8) * Math.PI * 2;
+            return <Line key={i} points={[Math.cos(a) * w * 0.6, Math.sin(a) * h * 0.6, Math.cos(a) * w * 0.95, Math.sin(a) * h * 0.95]} {...line} />;
+          })}
+        </>
+      );
+    case "lamp":
+      return (
+        <>
+          <Circle radius={Math.min(w, h) * 0.55} fill={c.card} {...line} />
+          {Array.from({ length: 5 }, (_, i) => <Circle key={i} x={Math.cos((i / 5) * Math.PI * 2 - Math.PI / 2) * w * 0.55} y={Math.sin((i / 5) * Math.PI * 2 - Math.PI / 2) * h * 0.55} radius={0.05} fill={c.gold} listening={false} />)}
+        </>
+      );
+    case "speaker":
+      return (
+        <>
+          <Circle y={-h * 0.35} radius={Math.min(w, h) * 0.2} {...line} />
+          <Circle y={h * 0.2} radius={Math.min(w, h) * 0.4} {...line} />
+        </>
+      );
+    case "genset":
+      return (
+        <>
+          {[-0.3, -0.1, 0.1, 0.3].map((f, i) => <Line key={i} points={[f * it.w, -h + 0.15, f * it.w, h - 0.15]} {...line} />)}
+          <Text x={-w} y={h - 0.32} width={it.w} align="center" text="⚡" fontSize={0.26} listening={false} />
+        </>
+      );
+    case "umbrella":
+      return <>{Array.from({ length: 8 }, (_, i) => <Line key={i} points={[0, 0, Math.cos((i / 8) * Math.PI * 2) * w, Math.sin((i / 8) * Math.PI * 2) * h]} {...line} />)}</>;
     case "entrance":
       return (
         <>
