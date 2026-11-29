@@ -255,6 +255,7 @@ export default function Landing({ account, onSignOut }: { account?: string; onSi
           <span>{SITE.name}, {brand.legalName}</span>
           <a href={`tel:${brand.phone.replace(/[^+0-9]/g, "")}`}>{brand.phone}</a>
           <a href={`mailto:${brand.email}`}>{brand.email}</a>
+          <a href="#/docs">Documentation</a>
         </span>
       </footer>
     </div>

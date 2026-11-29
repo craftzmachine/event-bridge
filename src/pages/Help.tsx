@@ -48,7 +48,8 @@ export default function Help({ path }: { path: string[] }) {
   return (
     <div className="hp-page">
       <PageHeader crumbs={[{ label: "Dashboard", href: "#/dashboard" }, { label: "Help", href: topic ? "#/help" : undefined }, ...(topic ? [{ label: topic.title }] : [])]} title={topic ? topic.title : "Help"}
-        subtitle={topic ? topic.summary : "How to use Event Bridge, step by step. Every app also has a ? button next to its title."} />
+        subtitle={topic ? topic.summary : "How to use Event Bridge, step by step. Every app also has a ? button next to its title."}
+        actions={<a className="btn-ghost btn-sm" href="#/docs">Full documentation</a>} />
       <main className="hp-main">
         <aside className="hp-side">
           <select className="hp-picker" aria-label="Help topic" value={topic?.id ?? ""} onChange={(e) => { location.hash = e.target.value ? `#/help/${e.target.value}` : "#/help"; }}>
