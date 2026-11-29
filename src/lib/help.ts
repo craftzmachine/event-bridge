@@ -292,11 +292,15 @@ export const HELP: HelpTopic[] = [
       "Functions: for each function, the time, venue, address and a Google Maps link (in Google Maps, Share → Copy link). Guests get Get directions and Add to calendar.",
       "Replies: the reply-by date, meal choices, and whether people not on the list may reply through an open link.",
       "Share: Create RSVP link, then Send to the next guest opens WhatsApp with their personal link, one guest after another. Edit the message with {name}, {couple}, {link} and {date}.",
+      "Or design your own card: in the Design step, Open the card editor. Start from a template, then add text, ornaments, shapes and photos, and drag, resize, rotate and restyle everything. Guests see your card above the reply form; ⤓ PNG and ⤓ PDF save it as an image or a print-ready 5 × 7 page.",
     ],
     tips: [
       "Changed something after sending? The status says Needs update: press Update RSVP link and everyone's link shows the latest, without sending again.",
       "Each guest's WhatsApp button in the list shows Sent ✓ once they've been sent theirs.",
-      "Invitations are drawn designs in your chosen colours; there are no photos to upload.",
+      "In the card editor, the Couple, Dates, Venue and Guest's name chips fill themselves in; each guest's link shows their own name.",
+      "Select a box, circle or arch, then upload a photo: the photo fills it in that shape.",
+      "Card photos stay on this device until you create or update the RSVP link; then they're stored encrypted with the invitation.",
+      "Save as template keeps a card design to reuse for the next wedding.",
     ],
     faqs: [
       { q: "Can guests see each other's replies?", a: "No. A personal link shows only that household's invitation and reply. The open link asks for a name and phone and shows nothing about anyone else." },

@@ -1,7 +1,8 @@
 // The RSVP Maker inside a wedding's Guests tab: design the invitation (look, words, each function's time and place,
 // replies), see it live in a phone-sized preview, then create or update the link and send it guest by guest on
 // WhatsApp. Everything is saved on the proposal as you type; "Update RSVP link" sends the latest to the server.
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
+import { createPortal } from "react-dom";
 import type { FunctionDetails, Guest, Proposal, RsvpSettings } from "../../types";
 import { useConfig } from "../../config/context";
 import { api, ApiError } from "../../lib/api";
@@ -12,6 +13,11 @@ import { waLink, waNumber } from "../../lib/whatsapp";
 import { THEMES as PAGE_THEMES_LIST } from "../../state/appearance";
 import { useCopy } from "../ShareResult";
 import Invitation from "./Invitation";
+import { cardImages, cardTokens } from "../../lib/inviteCard";
+import { loadCardImages, useCardImages } from "../../state/cardImages";
+import CardSvg from "./CardSvg";
+
+const CardEditor = lazy(() => import("./CardEditor"));
 import { OrnamentTop } from "./ornaments";
 
 type Update = (fn: (cur: Proposal) => Proposal) => void;
@@ -34,6 +40,7 @@ export default function RsvpDesigner({ p, onUpdate, syncNote }: { p: Proposal; o
   const { brand } = useConfig();
   const rsvp: RsvpSettings = listOf(p).rsvp ?? { meals: MEALS_DEFAULT, open: false };
   const [step, setStep] = useState<Step>("design");
+  const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const { copied, copy } = useCopy();
@@ -47,6 +54,8 @@ export default function RsvpDesigner({ p, onUpdate, syncNote }: { p: Proposal; o
   const markSent = (id: string) => onUpdate((cur) => ({ ...cur, guestList: { ...listOf(cur), guests: listOf(cur).guests.map((g) => (g.id === id ? { ...g, sentAt: new Date().toISOString() } : g)) } }));
 
   const invite = inviteSnapshot(p, brand, rsvp);
+  const cardPics = useCardImages(cardImages(rsvp.card));
+  const sampleGuest = listOf(p).guests[0]?.name || "Guest name";
   const live = !!rsvp.shareId && !!rsvp.token;
   const stale = live && rsvp.synced !== inviteKey(invite);
   const fns = guestFunctions(p);
@@ -56,9 +65,13 @@ export default function RsvpDesigner({ p, onUpdate, syncNote }: { p: Proposal; o
     setBusy(true);
     setError("");
     try {
+      // the card's pictures live on this device; they go to the server with the link
+      const ids = cardImages(invite.card);
+      const images = await loadCardImages(ids);
+      if (ids.some((i) => !images[i])) throw Object.assign(new Error("A picture on the card isn't on this device. Open Edit card and replace it, then try again."), { status: 400 });
       const r = live
-        ? await api<{ rsvp: { id: string; token: string } }>(`staff/rsvp?id=${rsvp.shareId}`, { method: "PUT", json: { invite } })
-        : await api<{ rsvp: { id: string; token: string } }>("staff/rsvp", { method: "POST", json: { invite, proposalId: p.id } });
+        ? await api<{ rsvp: { id: string; token: string } }>(`staff/rsvp?id=${rsvp.shareId}`, { method: "PUT", json: { invite, images } })
+        : await api<{ rsvp: { id: string; token: string } }>("staff/rsvp", { method: "POST", json: { invite, proposalId: p.id, images } });
       set({ shareId: r.rsvp.id, token: r.rsvp.token, synced: inviteKey(invite) });
     } catch (e) {
       const err = e as ApiError;
@@ -114,7 +127,29 @@ export default function RsvpDesigner({ p, onUpdate, syncNote }: { p: Proposal; o
 
           {step === "design" && (
             <div className="grid gap-4">
-              <div className="grid grid-cols-2 gap-2">
+              <div className="rd-cardbox">
+                {rsvp.card ? (
+                  <>
+                    <button type="button" className="rd-cardthumb" onClick={() => setEditing(true)} aria-label="Edit the invitation card">
+                      <CardSvg card={rsvp.card} tokens={cardTokens(invite, sampleGuest)} images={cardPics} label="Your invitation card" />
+                    </button>
+                    <div className="grid content-start gap-2">
+                      <strong className="font-serif text-xl text-ink">Your own card</strong>
+                      <p className="m-0 text-sm text-ink-2">Guests see this card, with the reply form under it.</p>
+                      <button type="button" className="btn-primary btn-sm justify-self-start" onClick={() => setEditing(true)}>Edit card</button>
+                      <button type="button" className="link-btn justify-self-start" onClick={() => { if (window.confirm("Stop using your card? Guests will see the drawn design below instead.")) set({ card: undefined }); }}>Use a drawn design instead</button>
+                    </div>
+                  </>
+                ) : (
+                  <div className="grid gap-2">
+                    <strong className="font-serif text-xl text-ink">Design your own card</strong>
+                    <p className="m-0 text-sm text-ink-2">Start from a template or a blank card, then move, resize and restyle everything: text, ornaments, shapes and your photos. Download it as an image or a print-ready PDF too.</p>
+                    <button type="button" className="btn-primary btn-sm justify-self-start" onClick={() => setEditing(true)}>Open the card editor</button>
+                  </div>
+                )}
+              </div>
+              {!rsvp.card && <p className="m-0 text-xs text-stone">Or pick a drawn design:</p>}
+              <div className={`grid grid-cols-2 gap-2${rsvp.card ? " hidden" : ""}`}>
                 {INVITE_DESIGNS.map((d) => {
                   const on = (rsvp.design ?? "kasavu") === d.id;
                   return (
@@ -226,11 +261,25 @@ export default function RsvpDesigner({ p, onUpdate, syncNote }: { p: Proposal; o
           <p className="m-0 mb-2 text-center text-xs text-stone">What guests see</p>
           <div className="rd-phone">
             <div className="rd-screen bg-paper" data-page-theme={p.pageTheme}>
-              <Invitation invite={invite} guestName={guests[0]?.name || "Guest name"} preview />
+              <Invitation invite={{ ...invite, images: cardPics }} guestName={guests[0]?.name || "Guest name"} preview />
             </div>
           </div>
         </div>
       </div>
+      {editing && createPortal(
+        <Suspense fallback={<div className="ce ce-loading">Opening the card editor…</div>}>
+          <CardEditor
+            initial={rsvp.card}
+            tokens={cardTokens(invite, sampleGuest)}
+            name={coupleTitle(p)}
+            brand={brand}
+            onSave={(card) => set({ card })}
+            onRemove={rsvp.card ? () => set({ card: undefined }) : undefined}
+            onClose={() => setEditing(false)}
+          />
+        </Suspense>,
+        document.fullscreenElement ?? document.body,
+      )}
     </section>
   );
 }
