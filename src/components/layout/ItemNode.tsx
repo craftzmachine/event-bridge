@@ -10,7 +10,7 @@ import { KINDS, isTable, seatPositions, tableNumber } from "../../lib/layout";
 import type { Colors, Tone } from "./PlanCanvas";
 
 export type Look = "realistic" | "simple";
-const TONE: Record<Tone, keyof Colors> = { gold: "gold", ink2: "ink2", taupe: "taupe", stone: "stone" };
+const TONE: Record<Tone, keyof Colors> = { gold: "gold", ink2: "ink2", taupe: "taupe", stone: "stone", danger: "danger", accent: "accent" };
 const FONT = "Inter, system-ui, sans-serif";
 
 /** a 1 m × 1 m chequer for the dance floor, drawn once per colour pair */

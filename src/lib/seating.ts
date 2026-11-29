@@ -183,3 +183,79 @@ export function tidy(p: Proposal, fnId: string, plan: Plan): Plan {
     }
   return drop.length ? unseat(plan, drop) : plan;
 }
+
+// ---- colour by side, group or meal; meal counts for the caterer ----------------------------------------------------
+
+export type ColourBy = "side" | "group" | "meal";
+/** seat colours: the theme tokens the canvas can draw (no extra palette, so all six themes work) */
+export type SeatTone = "gold" | "ink2" | "taupe" | "danger" | "accent" | "stone";
+const TONES: SeatTone[] = ["gold", "ink2", "taupe", "danger", "accent"];
+const SIDE_TONES: Record<string, SeatTone> = { bride: "gold", groom: "ink2", both: "taupe", "": "stone" };
+const SIDE_LABEL: Record<string, string> = { bride: "Bride's side", groom: "Groom's side", both: "Both", "": "Side not set" };
+
+export interface LegendEntry {
+  key: string;
+  label: string;
+  tone: SeatTone;
+  /** people seated with this colour */
+  count: number;
+}
+
+/** what a guest is coloured by: their side, group or meal choice ("" when not set) */
+export function colourKey(g: Pick<Guest, "side" | "group" | "meal"> | undefined, by: ColourBy): string {
+  if (!g) return "";
+  if (by === "side") return g.side ?? "";
+  const v = (by === "group" ? g.group : g.meal)?.trim() ?? "";
+  return v.toLowerCase();
+}
+
+/**
+ * The legend for the seated people: by side, the fixed side colours; by group or meal, the five biggest get their own
+ * colour in order and the rest share "Other" (grey, like "not set").
+ */
+export function colourLegend(plan: Plan, guests: Map<string, Guest>, by: ColourBy): LegendEntry[] {
+  const counts = new Map<string, { label: string; count: number }>();
+  for (const k of Object.values(plan).flat()) {
+    if (!k) continue;
+    const g = guests.get(guestOf(k));
+    const key = colourKey(g, by);
+    const label = by === "side" ? SIDE_LABEL[key] ?? key : key ? ((by === "group" ? g?.group : g?.meal) ?? key).trim() : by === "group" ? "No group" : "Meal not chosen";
+    const c = counts.get(key) ?? { label, count: 0 };
+    c.count++;
+    counts.set(key, c);
+  }
+  if (by === "side") return [...counts.entries()].map(([key, v]) => ({ key, label: v.label, tone: SIDE_TONES[key] ?? "stone", count: v.count })).sort((a, b) => b.count - a.count);
+  const named = [...counts.entries()].filter(([k]) => k).sort((a, b) => b[1].count - a[1].count);
+  const out: LegendEntry[] = named.slice(0, TONES.length).map(([key, v], i) => ({ key, label: v.label, tone: TONES[i], count: v.count }));
+  const rest = named.slice(TONES.length).reduce((n, [, v]) => n + v.count, 0) + (counts.get("")?.count ?? 0);
+  if (rest) out.push({ key: "*", label: named.length > TONES.length ? (counts.get("") ? "Other or not set" : "Other") : counts.get("")!.label, tone: "stone", count: rest });
+  return out;
+}
+
+/** a seated person's colour under the legend */
+export function toneFor(legend: LegendEntry[], g: Guest | undefined, by: ColourBy): SeatTone {
+  const key = colourKey(g, by);
+  return legend.find((e) => e.key === key)?.tone ?? "stone";
+}
+
+/** meals per table and in all, counting each seated person by their household's meal choice */
+export function mealCounts(plan: Plan, guests: Map<string, Guest>): { byTable: Record<string, Record<string, number>>; total: Record<string, number> } {
+  const byTable: Record<string, Record<string, number>> = {};
+  const total: Record<string, number> = {};
+  // "veg" and "Veg" are the same meal, shown as first written
+  const names = new Map<string, string>();
+  for (const [t, seats] of Object.entries(plan))
+    for (const k of seats) {
+      if (!k) continue;
+      const raw = guests.get(guestOf(k))?.meal?.trim() || "Not chosen";
+      if (!names.has(raw.toLowerCase())) names.set(raw.toLowerCase(), raw);
+      const meal = names.get(raw.toLowerCase())!;
+      (byTable[t] ??= {})[meal] = (byTable[t][meal] ?? 0) + 1;
+      total[meal] = (total[meal] ?? 0) + 1;
+    }
+  return { byTable, total };
+}
+
+/** "Veg 6 · Non-veg 3 · Not chosen 1" */
+export const mealLine = (m: Record<string, number> | undefined) =>
+  Object.entries(m ?? {}).sort((a, b) => (a[0] === "Not chosen" ? 1 : b[0] === "Not chosen" ? -1 : b[1] - a[1])).map(([k, n]) => `${k} ${n}`).join(" · ");

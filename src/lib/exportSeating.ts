@@ -4,7 +4,7 @@
 import type { Content, TDocumentDefinitions } from "pdfmake/interfaces";
 import type { Brand, Proposal, VenueLayout } from "../types";
 import { KINDS, drawOrder, isTable, seatPositions } from "./layout";
-import { guestOf, tablesOf, type Plan } from "./seating";
+import { guestOf, mealCounts, tablesOf, type Plan } from "./seating";
 import { listOf, guestFunctions } from "./guestList";
 import { functionHeading } from "./functions";
 import { safeFilePart } from "./format";
@@ -75,6 +75,12 @@ export function buildSeatingDoc(p: Proposal, fnId: string, l: VenueLayout, plan:
   const title = `${p.client.name || "Seating plan"}${fn?.id ? ` · ${functionHeading(fn)}` : ""}`;
   const { tables, az } = seatingLists(p, l, plan);
   const seated = tables.reduce((n, t) => n + t.people.length, 0);
+  // the caterer's count: meals at each table, when any household has chosen one
+  const meals = mealCounts(plan, new Map(listOf(p).guests.map((g) => [g.id, g])));
+  const mealNames = Object.keys(meals.total).sort((a, b) => (a === "Not chosen" ? 1 : b === "Not chosen" ? -1 : meals.total[b] - meals.total[a]));
+  const mealRows = mealNames.length > 1 || (mealNames.length === 1 && mealNames[0] !== "Not chosen")
+    ? tablesOf(l).filter((t) => meals.byTable[t.id]).map((t) => [t.label || KINDS[t.kind].label, ...mealNames.map((m) => ({ text: String(meals.byTable[t.id]?.[m] ?? ""), alignment: "right" }))])
+    : [];
   const content: Content[] = [
     {
       columns: [
@@ -99,6 +105,24 @@ export function buildSeatingDoc(p: Proposal, fnId: string, l: VenueLayout, plan:
       })),
       columnGap: 16,
     } as Content,
+    ...(mealRows.length
+      ? [
+          { text: "Meals by table", fontSize: 14, color: INK, pageBreak: "before", margin: [0, 0, 0, 8] } as Content,
+          {
+            table: {
+              headerRows: 1,
+              widths: ["*", ...mealNames.map(() => 70)],
+              body: [
+                [{ text: "Table", bold: true }, ...mealNames.map((m) => ({ text: m, bold: true, alignment: "right" }))],
+                ...mealRows,
+                [{ text: "Total", bold: true }, ...mealNames.map((m) => ({ text: String(meals.total[m]), bold: true, alignment: "right" }))],
+              ],
+            },
+            layout: { hLineColor: () => LINE, vLineColor: () => LINE, hLineWidth: () => 0.5, vLineWidth: () => 0, paddingTop: () => 4, paddingBottom: () => 4 },
+            fontSize: 9.5,
+          } as Content,
+        ]
+      : []),
     ...(az.length
       ? [
           { text: "Find your table", fontSize: 14, color: INK, pageBreak: "before", margin: [0, 0, 0, 8] } as Content,

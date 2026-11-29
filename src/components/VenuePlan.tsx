@@ -8,17 +8,15 @@ import { addFloorPlan } from "../state/floorPlans";
 import type { LayoutItem, Proposal, VenueLayout } from "../types";
 import { functionHeading } from "../lib/functions";
 import { guestFunctions } from "../lib/guestList";
-import { guestOf, normalise, tablesOf } from "../lib/seating";
+import { colourLegend, guestOf, normalise, tablesOf, toneFor } from "../lib/seating";
 import LayoutEditor from "./LayoutEditor";
 import HelpButton from "./help/HelpButton";
 import { usePlanView } from "./layout/planView";
-import type { Tone } from "./layout/PlanCanvas";
 
 const SeatingBoard = lazy(() => import("./SeatingBoard"));
 const Plan3D = lazy(() => import("./layout/Plan3D"));
 
 type Update = (fn: (cur: Proposal) => Proposal) => void;
-const SIDE_TONE: Record<string, Tone> = { bride: "gold", groom: "ink2", both: "taupe", "": "stone" };
 
 export function setLayout(cur: Proposal, fnId: string, l: VenueLayout | undefined): Proposal {
   const layouts = { ...(cur.layouts ?? {}) };
@@ -54,6 +52,7 @@ export default function VenuePlan({ p, mode, onUpdate, tutorial: startOn = false
   // in 3D, the seating tab colours the chairs by side and names who sits where
   const guests = useMemo(() => new Map((p.guestList?.guests ?? []).map((g) => [g.id, g])), [p.guestList]);
   const plan = useMemo(() => (layout ? normalise(p.seating?.[fn.id], tablesOf(layout)).plan : {}), [layout, p.seating, fn.id]);
+  const legend3d = useMemo(() => colourLegend(plan, guests, view.colourBy), [plan, guests, view.colourBy]);
   const who = (it: LayoutItem, i: number) => {
     const k = plan[it.id]?.[i];
     return k ? guests.get(guestOf(k)) : undefined;
@@ -157,7 +156,7 @@ export default function VenuePlan({ p, mode, onUpdate, tutorial: startOn = false
           <div className={isFull ? "min-h-0 flex-1" : undefined}>
           <Plan3D key={fn.id} full={isFull} layout={layout} title={[p.client.name, fn.id ? fn.label : ""].filter(Boolean).join(" ")}
             {...(mode === "seating"
-              ? { seatTone: (it: LayoutItem, i: number) => { const g = who(it, i); return g ? SIDE_TONE[g.side] : undefined; }, seatName: (it: LayoutItem, i: number) => who(it, i)?.name }
+              ? { seatTone: (it: LayoutItem, i: number) => { const g = who(it, i); return g ? toneFor(legend3d, g, view.colourBy) : undefined; }, seatName: (it: LayoutItem, i: number) => who(it, i)?.name }
               : {})} />
           </div>
           <p className="m-0 text-xs text-stone">3D is for looking round. Switch to 2D to {mode === "layout" ? "move or change things" : "seat guests"}.</p>

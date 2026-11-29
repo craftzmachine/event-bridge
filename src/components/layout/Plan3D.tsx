@@ -22,7 +22,7 @@ const PAINT: Record<Paint, { color: string; roughness: number; metalness?: numbe
   wall: { color: "#e6dfd3", roughness: 0.95 },
   dance: { color: "#ffffff", roughness: 0.25 },
 };
-const TONE_COLOR: Record<Tone, string> = { gold: "#c3a46e", ink2: "#5b6f8a", taupe: "#9aa38b", stone: "#a59a8e" };
+const TONE_COLOR: Record<Tone, string> = { gold: "#c3a46e", ink2: "#5b6f8a", taupe: "#9aa38b", stone: "#a59a8e", danger: "#b4533f", accent: "#4f8a8b" };
 
 type Preset = "overview" | "top" | "entrance" | "stage" | "walk";
 
