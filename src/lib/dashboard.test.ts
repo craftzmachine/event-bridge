@@ -4,7 +4,7 @@ import type { Brand, Catalog, Proposal, VenueDirectory } from "../types";
 import { lineFromElement, newProposal } from "../state/proposals";
 import type { Share } from "./shares";
 import { followUps } from "./followups";
-import { marginThisMonth, monthCompare, paymentsOverview, pipeline, selling, upcoming } from "./dashboard";
+import { marginThisMonth, monthCompare, paymentsOverview, pipeline, receivedSince, selling, upcoming, weekStart } from "./dashboard";
 import { computeTotals } from "./totals";
 
 const catalog: Catalog = JSON.parse(readFileSync("public/config/catalog.json", "utf8"));
@@ -109,5 +109,14 @@ describe("dashboard figures", () => {
     const m = marginThisMonth([p, prop("Draft")], brand.gstPct, NOW)!;
     expect(m.count).toBe(1);
     expect(m.pct).toBeGreaterThan(0.5);
+  });
+});
+
+describe("today strip", () => {
+  it("finds the week's Monday and what came in since", () => {
+    expect(weekStart("2026-11-29")).toBe("2026-11-23");
+    expect(weekStart("2026-11-23")).toBe("2026-11-23");
+    const p = { payments: { received: [{ date: "2026-11-20", amount: 500 }, { date: "2026-11-24", amount: 1000 }] } } as unknown as Proposal;
+    expect(receivedSince([p], "2026-11-23")).toEqual({ amount: 1000, count: 1 });
   });
 });
