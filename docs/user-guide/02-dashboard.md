@@ -6,7 +6,7 @@ The Dashboard is where you start every day. It answers three questions: what's c
 
 ## What's on it
 1. **Greeting and quick actions** — **New proposal** and **Record expense**.
-2. **Apps bar** — one button per app.
+2. **Apps bar**: one button per app (the same apps as the sidebar, handy on a tablet).
 3. **Four figures:**
    - **Upcoming events** — weddings with a date ahead
    - **Awaiting decision** — proposals sent but not yet accepted or lost

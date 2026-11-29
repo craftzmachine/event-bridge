@@ -9,21 +9,39 @@
 - After 5 wrong passwords, sign-in pauses for a short while. Ask your admin if you've forgotten your password.
 - Opened a link to a page while signed out? After signing in you're taken straight back to it.
 
-[Screenshot: sign-in page]
-
 ## Finding your way around
-There are no menus. The **Dashboard is the hub**:
-- The **apps bar** at the top of the Dashboard opens every app.
-- Every page's breadcrumb starts with **← Dashboard** to come back.
-- The **top bar** on every page has:
-  - the **crest** — back to the Dashboard
-  - the **theme** button — Dark, Parinay, Solarized Light, Solarized Dark, Nord, White
-  - **Aa** — cycles the font (Classic, Sans, Mono)
-  - **Settings** (the gear) — company details, logo, terms and catalogue; see [Admin setup](admin-setup.md)
-  - **Help** — the in-app guide, searchable
-  - your email and **Sign out**
 
-Both theme and font are remembered on this device.
+### The sidebar
+Every app is in the sidebar on the left, in three groups:
+
+| Group | Apps |
+|---|---|
+| **Weddings** | Events, Guests & Seating, RSVP Maker, Floor Plans |
+| **Sales** | Proposal Studio, CRM, Client Portal, Visualize Proposal |
+| **Operations** | Tasks, Vendors, Questionnaires, Expenses, Venue Directory |
+
+**Home** (the Dashboard) is at the top; **Help** and **Settings** are at the bottom. The page you're on is highlighted.
+
+- **Fold the sidebar** (at the bottom) shrinks it to icons, which gives a page more room. Hover an icon to see its name. The choice is remembered on this device.
+- On a **tablet** or a narrow window, the sidebar slides in from the left: press **☰** in the top bar. Choosing a page, pressing Esc or tapping outside closes it.
+- On a **phone**, the bar at the bottom has Home, Events, Studio, Expenses and Search; the rest is behind **☰**.
+
+### Search anything: Ctrl+K
+Press **Ctrl+K** (**⌘K** on a Mac), or the search box in the top bar, and start typing. It finds:
+- apps and pages
+- proposals and weddings (by client, reference or venue)
+- enquiries, vendors, team tasks and floor plans
+- steps in the Help guide
+
+Use ↑ ↓ to move and Enter to open. Esc closes it.
+
+### The top bar
+- **Search** (Ctrl+K)
+- **Appearance**: the theme (**Our brand** if your company has made one, then Dark, Parinay, Solarized Light, Solarized Dark, Nord, White) and **Aa**, which cycles the font (Classic, Sans, Mono). Both are remembered on this device.
+- your account, and **Sign out**
+
+### Page headers
+Each page starts with a breadcrumb (**← Dashboard › …**), its title and a **?** that opens the help for that page beside it.
 
 ## Where your work is saved
 Your proposals, enquiries, tasks, vendors and questionnaires are saved **in this browser, on this device**, automatically as you work. Expenses and their screenshots are saved in the browser too.
@@ -37,12 +55,14 @@ That means:
 2. Press **Back up all**. A file downloads with every proposal.
 3. On the other device, press **Import** and choose that file.
 
-The CRM, Tasks, Vendors and Questionnaires each have their own **Export** and **Import**. A reminder appears on the Studio home if you haven't backed up for 7 days.
+The CRM, Tasks, Vendors and Questionnaires each have their own **Export** and **Import**. Company settings (including your brand look) export from **Settings → Backup**. A reminder appears on the Studio home if you haven't backed up for 7 days.
 
 > Cloud sync across devices is on the roadmap. Until then, backups are the safety net.
 
 ## Getting help
-- **Help** in the top bar: a step-by-step guide for every app, plus common questions. Type in the search box to filter.
+- **?** next to a page title: the guide for that page, beside your work.
+- **Help** in the sidebar: a step-by-step guide for every app, plus common questions, with search.
+- **Documentation**: this manual, online at `#/docs` on your Event Bridge address (it's also linked from the landing page and Help).
 - **Wedding Quest** (the gold button, bottom right): a two-minute tour. See [Wedding Quest](13-wedding-quest.md).
 
-Next: [The Dashboard](02-dashboard.md)
+Next: [Make it yours: Brand look](17-brand-look.md)
