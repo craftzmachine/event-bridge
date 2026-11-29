@@ -41,6 +41,13 @@ export const KINDS: Record<LayoutKind, KindInfo> = {
   desk: { label: "Welcome desk", w: 2, h: 0.7, zone: true },
   gifts: { label: "Gifts table", w: 2, h: 0.8, zone: true },
   kids: { label: "Kids' area", w: 5, h: 5, zone: true },
+  arch: { label: "Floral arch", w: 3, h: 0.6, zone: true },
+  flowerwall: { label: "Flower wall / backdrop", w: 3, h: 0.4, zone: true },
+  light: { label: "Light stand", w: 0.5, h: 0.5, round: true, zone: true },
+  lamp: { label: "Nilavilakku (lamp)", w: 0.5, h: 0.5, round: true, zone: true },
+  speaker: { label: "Speaker", w: 0.6, h: 0.6, zone: true },
+  genset: { label: "Generator", w: 2.5, h: 1.2, zone: true },
+  umbrella: { label: "Umbrella", w: 2.5, h: 2.5, round: true, zone: true },
 };
 
 /** the editor's palette, in groups */
@@ -48,7 +55,8 @@ export const PALETTE_GROUPS: { title: string; kinds: LayoutKind[] }[] = [
   { title: "Seating", kinds: ["round", "rect", "row", "sofa"] },
   { title: "Ceremony & stage", kinds: ["mandap", "stage", "aisle", "screen", "dance", "dj"] },
   { title: "Food & bar", kinds: ["buffet", "bar"] },
-  { title: "Décor & venue", kinds: ["entrance", "photo", "plant", "pillar", "desk", "gifts", "kids", "wall", "label"] },
+  { title: "Décor & lighting", kinds: ["arch", "flowerwall", "photo", "plant", "lamp", "light", "umbrella"] },
+  { title: "Venue & services", kinds: ["entrance", "desk", "gifts", "kids", "speaker", "genset", "pillar", "wall", "label"] },
 ];
 export const PALETTE: LayoutKind[] = PALETTE_GROUPS.flatMap((g) => g.kinds);
 
@@ -63,6 +71,9 @@ export const SIZE_PRESETS: Partial<Record<LayoutKind, { label: string; w: number
   row: [{ label: "6 chairs", w: 3, h: 0.6, seats: 6 }, { label: "10 chairs", w: 5, h: 0.6, seats: 10 }, { label: "16 chairs", w: 8, h: 0.6, seats: 16 }],
   screen: [{ label: "3 × 0.3 m", w: 3, h: 0.3 }, { label: "4 × 0.3 m", w: 4, h: 0.3 }, { label: "6 × 0.3 m", w: 6, h: 0.3 }],
   kids: [{ label: "4 × 4 m", w: 4, h: 4 }, { label: "5 × 5 m", w: 5, h: 5 }, { label: "6 × 6 m", w: 6, h: 6 }],
+  arch: [{ label: "2.4 m", w: 2.4, h: 0.6 }, { label: "3 m", w: 3, h: 0.6 }, { label: "4 m", w: 4, h: 0.8 }],
+  flowerwall: [{ label: "2.4 × 0.4 m", w: 2.4, h: 0.4 }, { label: "3 × 0.4 m", w: 3, h: 0.4 }, { label: "4 × 0.4 m", w: 4, h: 0.4 }],
+  umbrella: [{ label: "Ø 2 m", w: 2, h: 2 }, { label: "Ø 2.5 m", w: 2.5, h: 2.5 }, { label: "Ø 3 m", w: 3, h: 3 }],
 };
 
 export const isTable = (it: Pick<LayoutItem, "kind">) => it.kind === "round" || it.kind === "rect" || it.kind === "row";
@@ -371,7 +382,7 @@ export const distance = (a: { x: number; y: number }, b: { x: number; y: number 
  * Items draw in tiers, so a dance floor or aisle added after the tables never covers them: floor coverings, then
  * furniture, then walls and pillars, then labels. Within a tier the array order decides (later is in front).
  */
-const FLOOR_TIER = new Set<LayoutKind>(["aisle", "dance", "kids", "stage", "mandap", "entrance"]);
+const FLOOR_TIER = new Set<LayoutKind>(["aisle", "dance", "kids", "stage", "mandap", "entrance", "umbrella"]);
 export function tierOf(kind: LayoutKind): number {
   if (FLOOR_TIER.has(kind)) return 0;
   if (kind === "wall" || kind === "pillar") return 2;

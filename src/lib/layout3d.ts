@@ -153,6 +153,33 @@ export function buildScene(l: VenueLayout): Scene3D {
       case "kids":
         add(it, "box", 0, 0, 0.01, it.w, 0.02, it.h, "floral");
         break;
+      case "arch":
+        for (const dx of [-1, 1]) add(it, "cyl", dx * (hw - 0.15), 0, 1.25, 0.12, 2.5, 0, "floral");
+        add(it, "box", 0, 0, 2.55, it.w, 0.3, Math.max(0.2, it.h * 0.5), "floral");
+        break;
+      case "flowerwall":
+        add(it, "box", 0, 0, 1.2, it.w, 2.4, Math.max(0.1, it.h * 0.5), "floral");
+        add(it, "box", 0, 0, 0.05, it.w, 0.1, it.h, "wood");
+        break;
+      case "light":
+        add(it, "cyl", 0, 0, 1.5, 0.05, 3, 0, "dark");
+        add(it, "box", 0, 0, 3.05, Math.min(0.5, it.w), 0.2, Math.min(0.5, it.h), "gold");
+        break;
+      case "lamp":
+        add(it, "cyl", 0, 0, 0.6, 0.05, 1.2, 0, "gold");
+        add(it, "cyl", 0, 0, 0.05, Math.min(hw, hd) * 0.6, 0.1, 0, "gold");
+        add(it, "cyl", 0, 0, 1.22, Math.min(hw, hd) * 0.5, 0.05, 0, "gold");
+        break;
+      case "speaker":
+        add(it, "box", 0, 0, 0.8, it.w, 1.6, it.h, "dark");
+        break;
+      case "genset":
+        add(it, "box", 0, 0, 0.7, it.w, 1.4, it.h, "dark");
+        break;
+      case "umbrella":
+        add(it, "cyl", 0, 0, 1.2, 0.04, 2.4, 0, "wood");
+        add(it, "cyl", 0, 0, 2.45, Math.min(hw, hd), 0.1, 0, "linen");
+        break;
       default:
         break;
     }

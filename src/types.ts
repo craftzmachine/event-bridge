@@ -412,7 +412,8 @@ export interface GuestList {
 
 export type LayoutKind =
   | "round" | "rect" | "row" | "stage" | "mandap" | "dance" | "bar" | "buffet" | "entrance" | "dj" | "photo" | "wall" | "label"
-  | "aisle" | "pillar" | "sofa" | "screen" | "plant" | "desk" | "gifts" | "kids";
+  | "aisle" | "pillar" | "sofa" | "screen" | "plant" | "desk" | "gifts" | "kids"
+  | "arch" | "flowerwall" | "light" | "lamp" | "speaker" | "genset" | "umbrella";
 
 /** one thing on the floor plan, in metres from the room's top-left corner; x, y is its centre */
 export interface LayoutItem {
