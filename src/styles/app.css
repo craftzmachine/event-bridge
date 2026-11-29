@@ -2688,3 +2688,25 @@ a.dash-today-cell:hover { background: var(--gold-wash); }
   .dash-today > * { padding: 12px 14px; }
   .dash-today-cell strong { font-size: 22px; }
 }
+
+/* the floor plan templates gallery */
+.tg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.tg-card, .tg-pick {
+  display: flex; flex-direction: column; gap: 4px; padding: 10px; border: 1px solid var(--line); border-radius: var(--r); background: var(--paper);
+  color: var(--ink); text-align: left; cursor: pointer; font: inherit;
+}
+.tg-card:hover, .tg-card:focus-visible { border-color: var(--gold); }
+.tg-saved { padding: 0; cursor: default; }
+.tg-saved .tg-pick { border: 0; background: transparent; }
+.tg-remove { align-self: flex-end; margin: 0 10px 8px; font-size: 12px; }
+.tg-thumb { display: block; width: 100%; aspect-ratio: 3 / 2; border-radius: 6px; background: var(--paper-2); }
+.tg-name { margin-top: 4px; font-family: var(--serif); font-size: 18px; line-height: 1.2; }
+.tg-hint { font-size: 12.5px; color: var(--ink-2); }
+.tg-meta { margin-top: auto; padding-top: 4px; font-size: 12px; color: var(--stone); }
+.tg-modal { position: fixed; inset: 0; z-index: 80; display: grid; place-items: start center; padding: 6vh 12px; overflow-y: auto; background: color-mix(in srgb, var(--espresso) 50%, transparent); }
+.tg-modal-box { width: min(980px, 100%); padding: 20px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--card); }
+@media (max-width: 760px) {
+  .tg-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .tg-name { font-size: 16px; }
+  .tg-hint { display: none; }
+}

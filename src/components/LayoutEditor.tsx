@@ -4,17 +4,19 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import type { LayoutItem, LayoutKind, Proposal, VenueLayout } from "../types";
 import { useConfig } from "../config/context";
-import { GRID, ITEMS_MAX, KINDS, PALETTE_GROUPS, ROOM_MAX, SIZE_PRESETS, ROOM_MIN, SEATS_MAX, STARTERS, arrayItems, reorder as reorderItems, clampToRoom, clashes, cloneItems, emptyLayout, isTable, layoutCapacity, newItem, renumberTables, resizeItem, snap, starterLayout } from "../lib/layout";
+import { GRID, ITEMS_MAX, KINDS, PALETTE_GROUPS, ROOM_MAX, SIZE_PRESETS, ROOM_MIN, SEATS_MAX, arrayItems, reorder as reorderItems, clampToRoom, clashes, cloneItems, emptyLayout, isTable, layoutCapacity, newItem, renumberTables, resizeItem, snap } from "../lib/layout";
 import { safeFilePart } from "../lib/format";
 import { usePlanView } from "./layout/planView";
 import { confirmedHeadcount } from "../lib/guestList";
 import { venueCapacity } from "../lib/guests";
-import { removeTemplate, saveTemplate, templatesFor } from "../state/layouts";
+import { saveTemplate } from "../state/layouts";
 import type { CanvasHandle, MenuRequest } from "./layout/PlanCanvas";
 import type { TutorialEvent } from "../lib/planTutorial";
 import { fitSeats, setSeatsFor } from "../lib/inventory";
 import CountsPanel from "./layout/CountsPanel";
 import KindIcon from "./layout/KindIcon";
+import TemplateGallery from "./layout/Templates";
+import AutoLayoutDialog from "./layout/AutoLayoutDialog";
 import LayersPanel from "./layout/LayersPanel";
 import ChecksPanel from "./layout/ChecksPanel";
 import { checkPlan } from "../lib/safety";
@@ -32,38 +34,16 @@ export default function LayoutEditor({ p, fnId, onSave, onEvent, full = false }:
   return saved ? <Editor key={fnId} initial={saved} p={p} onSave={onSave} onEvent={onEvent} full={full} /> : <div className={full ? "min-h-0 flex-1 overflow-auto" : undefined}><Start p={p} onPick={onSave} /></div>;
 }
 
-/** No plan yet: pick a starter sized for the guests, a saved venue plan, or an empty room. */
+/** No plan yet: pick a template sized for the guests (each with a preview), a saved venue plan, or an empty room. */
 function Start({ p, onPick }: { p: Proposal; onPick: (l: VenueLayout) => void }) {
   const guests = Math.max(confirmedHeadcount(p), p.client.guests ?? 0) || 100;
-  const [, refresh] = useState(0);
-  const templates = templatesFor(p.client.venue);
   return (
     <section className="rounded-lg border border-line bg-card p-5 sm:p-6">
       <h2 className="m-0 font-serif text-2xl text-ink">Start the floor plan</h2>
-      <p className="m-0 mt-1 text-sm text-ink-2">Sized for {guests} guests. Everything can be moved, resized and changed afterwards.</p>
-      <div className="mt-5 grid gap-3 sm:grid-cols-3">
-        {STARTERS.map((s) => (
-          <button key={s.id} type="button" className="rounded-md border border-solid border-line bg-paper p-4 text-left transition-colors hover:border-gold" onClick={() => onPick(starterLayout(s.id, guests))}>
-            <span className="block font-serif text-xl text-ink">{s.label}</span>
-            <span className="mt-1 block text-xs text-ink-2">{s.hint}</span>
-          </button>
-        ))}
+      <p className="m-0 mt-1 text-sm text-ink-2">Pick a template, sized for {guests} guests. Everything can be moved, resized and changed afterwards, and ✨ Auto-layout can lay the tables out again any time.</p>
+      <div className="mt-5">
+        <TemplateGallery guests={guests} venue={p.client.venue} onPick={(l) => onPick(l)} />
       </div>
-      {templates.length > 0 && (
-        <>
-          <h3 className="m-0 mt-6 text-sm font-medium text-ink-2">Saved plans</h3>
-          <ul className="m-0 mt-2 grid list-none gap-2 p-0 sm:grid-cols-2">
-            {templates.map((t) => (
-              <li key={t.id} className="flex items-center gap-2 rounded-md border border-line px-3 py-2">
-                <button type="button" className="link-btn min-w-0 flex-1 truncate text-left text-ink no-underline" onClick={() => onPick({ ...t.layout, items: cloneItems(t.layout.items) })}>
-                  {t.name} <span className="text-xs text-stone">· {t.venue || "any venue"} · {t.layout.items.length} items</span>
-                </button>
-                <button type="button" className="link-btn link-danger" aria-label={`Delete saved plan ${t.name}`} onClick={() => { removeTemplate(t.id); refresh((n) => n + 1); }}>×</button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
       <button type="button" className="btn-ghost mt-5" onClick={() => onPick(emptyLayout())}>Start with an empty 30 × 20 m room</button>
     </section>
   );
@@ -97,6 +77,8 @@ function Editor({ initial, p, onSave, onEvent, full }: { initial: VenueLayout; p
   // phones and tablets start with the hand (one finger pans); a mouse starts with box selection
   const [tool, setTool] = useState<"select" | "hand" | "measure">(() => (window.matchMedia?.("(pointer: coarse)").matches ? "hand" : "select"));
   const [arrayOpen, setArrayOpen] = useState(false);
+  const [autoOpen, setAutoOpen] = useState(false);
+  const [galleryOpen, setGalleryOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [find, setFind] = useState("");
   const canvas = useRef<CanvasHandle>(null);
@@ -366,6 +348,7 @@ function Editor({ initial, p, onSave, onEvent, full }: { initial: VenueLayout; p
           </span>
           <ToolBtn label="Measure a distance (M)" pressed={tool === "measure"} onClick={() => setTool(tool === "measure" ? "select" : "measure")}>📏 Measure</ToolBtn>
           <span className="mx-1 h-6 w-px bg-line" aria-hidden="true" />
+          <ToolBtn label="Lay out the tables for the guests automatically" pressed={autoOpen} onClick={() => setAutoOpen(true)}>✨ Auto-layout</ToolBtn>
           <ToolBtn label="Add a grid of tables" onClick={() => setArrayOpen(true)}>▦ Grid of tables</ToolBtn>
           <ToolBtn label="Number the tables left to right, top to bottom" onClick={() => setItems(renumberTables(layout.items))}>1·2·3 Renumber</ToolBtn>
           <span data-tutorial="bulk-seats"><ToolBtn label="Set chairs for many tables" pressed={pop === "tables"} onClick={() => setPop(pop === "tables" ? null : "tables")}>Tables ▾</ToolBtn></span>
@@ -653,6 +636,7 @@ function Editor({ initial, p, onSave, onEvent, full }: { initial: VenueLayout; p
         <section className="rounded-lg border border-line bg-card p-4">
           <h3 className="m-0 mb-2 text-sm font-medium text-ink-2">Plan</h3>
           <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn-ghost btn-sm" onClick={() => setGalleryOpen(true)}>Templates…</button>
             <button type="button" className="btn-ghost btn-sm" onClick={() => {
               const name = window.prompt("Name this plan, to reuse it for weddings at this venue:", `${p.client.venue || "Venue"} plan`);
               if (name?.trim()) setNote(saveTemplate({ name: name.trim().slice(0, 80), venue: p.client.venue, layout }) ? "Saved. It's offered when a new plan starts." : "This browser wouldn't save it.");
@@ -689,6 +673,29 @@ function Editor({ initial, p, onSave, onEvent, full }: { initial: VenueLayout; p
               <MenuItem onClick={() => { canvas.current?.fit(); setMenu(null); }}>Fit the room</MenuItem>
             </>
           )}
+        </div>
+      )}
+      {autoOpen && (
+        <AutoLayoutDialog layout={layout} guests={Math.max(coming, p.client.guests ?? 0) || 100} onClose={() => setAutoOpen(false)}
+          onApply={(l, msg) => { commit(l); setSel([]); setAutoOpen(false); setNote(msg); }} />
+      )}
+      {galleryOpen && (
+        <div className="tg-modal" role="dialog" aria-modal="true" aria-label="Templates" onKeyDown={(e) => { if (e.key === "Escape") setGalleryOpen(false); }}>
+          <div className="tg-modal-box">
+            <div className="mb-3 flex items-center gap-2">
+              <h3 className="m-0 mr-auto font-serif text-2xl text-ink">Templates</h3>
+              <button type="button" className="btn-ghost btn-sm" autoFocus onClick={() => setGalleryOpen(false)}>Close</button>
+            </div>
+            <p className="m-0 mb-4 text-sm text-ink-2">Replaces this plan with the template, sized for {Math.max(coming, p.client.guests ?? 0) || 100} guests. Undo brings your plan back.</p>
+            <TemplateGallery guests={Math.max(coming, p.client.guests ?? 0) || 100} venue={p.client.venue} onPick={(l, name) => {
+              if (!window.confirm(`Replace this plan with "${name}"? Undo brings it back.`)) return;
+              commit(l);
+              setSel([]);
+              setGalleryOpen(false);
+              setNote(`${name} applied.`);
+              canvas.current?.fit();
+            }} />
+          </div>
         </div>
       )}
       {arrayOpen && (
