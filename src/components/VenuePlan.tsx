@@ -155,6 +155,7 @@ export default function VenuePlan({ p, mode, onUpdate, tutorial: startOn = false
         <Suspense fallback={<div className="grid h-80 place-items-center rounded-lg border border-line bg-paper-2 text-sm text-stone">Building the 3D view…</div>}>
           <div className={isFull ? "min-h-0 flex-1" : undefined}>
           <Plan3D key={fn.id} full={isFull} layout={layout} title={[p.client.name, fn.id ? fn.label : ""].filter(Boolean).join(" ")}
+            onDecor={(decor) => onUpdate((cur) => (cur.layouts?.[fn.id] ? setLayout(cur, fn.id, { ...cur.layouts[fn.id], decor }) : cur))}
             {...(mode === "seating"
               ? { seatTone: (it: LayoutItem, i: number) => { const g = who(it, i); return g ? toneFor(legend3d, g, view.colourBy) : undefined; }, seatName: (it: LayoutItem, i: number) => who(it, i)?.name }
               : {})} />

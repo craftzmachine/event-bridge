@@ -69,3 +69,15 @@ describe("3D scene: dressing", () => {
     expect(bulbs.every((b) => b.y > 2.5 && b.y < HEIGHTS.room)).toBe(true);
   });
 });
+
+describe("3D scene: chair style", () => {
+  it("draws Chiavari chairs by default, cross-backs when the décor or the hint asks", () => {
+    const t = { ...newItem("round", { x: 5, y: 5 }), seats: 6 };
+    const plain = buildScene({ w: 10, h: 10, items: [t] });
+    expect(plain.chairStyle).toBe("chiavari");
+    expect(plain.chairs.every((c) => c.style === "chiavari")).toBe(true);
+    const decor = buildScene({ w: 10, h: 10, items: [t], decor: { chair: "crossback" } });
+    expect(decor.chairs.every((c) => c.style === "crossback")).toBe(true);
+    expect(buildScene({ w: 10, h: 10, items: [t], decor: { chair: "crossback" } }, { chair: "chiavari" }).chairStyle).toBe("chiavari");
+  });
+});

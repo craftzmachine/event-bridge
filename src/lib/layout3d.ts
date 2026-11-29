@@ -40,7 +40,11 @@ export interface Chair {
   rotY: number;
   itemId: string;
   seat: number;
+  /** the frame the renderer draws */
+  style: ChairKind;
 }
+
+export type ChairKind = "chiavari" | "crossback";
 
 export interface Label3D {
   text: string;
@@ -68,6 +72,7 @@ export interface Scene3D {
   chairs: Chair[];
   labels: Label3D[];
   glows: Glow[];
+  chairStyle: ChairKind;
   /** where people come in, and where they look (the stage or mandap), for the camera presets */
   entrance: { x: number; z: number };
   focus: { x: number; z: number };
@@ -92,7 +97,9 @@ export function bottomOf(p: Part): number {
   return p.y - p.h / 2;
 }
 
-export function buildScene(l: VenueLayout): Scene3D {
+/** `chair` overrides the plan's own choice (a cross-back décor gives cross-back chairs, anything else Chiavari) */
+export function buildScene(l: VenueLayout, opts: { chair?: ChairKind } = {}): Scene3D {
+  const style: ChairKind = opts.chair ?? (l.decor?.chair === "crossback" ? "crossback" : "chiavari");
   const parts: Part[] = [];
   const chairs: Chair[] = [];
   const labels: Label3D[] = [];
@@ -111,7 +118,7 @@ export function buildScene(l: VenueLayout): Scene3D {
     const seats = isTable(it) ? seatPositions(it) : [];
     seats.forEach((s, i) => {
       const p = place(it, s.x, s.y);
-      chairs.push({ x: p.x, z: p.z, rotY: -deg(s.a + it.rot), itemId: it.id, seat: i });
+      chairs.push({ x: p.x, z: p.z, rotY: -deg(s.a + it.rot), itemId: it.id, seat: i, style });
     });
     // a place setting in front of each chair at a dining table: charger, plate, napkin, glass
     const setting = (s: { x: number; y: number }) => {
@@ -341,6 +348,7 @@ export function buildScene(l: VenueLayout): Scene3D {
     chairs,
     labels,
     glows,
+    chairStyle: style,
     entrance: ent ? { x: ent.x, z: ent.y } : { x: l.w / 2, z: l.h },
     focus: foc ? { x: foc.x, z: foc.y } : { x: l.w / 2, z: 0 },
   };
