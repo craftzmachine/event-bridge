@@ -1,6 +1,7 @@
 // The couple's guest list and RSVP: who's invited to which function, how many, and what they answered.
 // Pure, so guestList.test.ts runs it in Node. The server keeps its own copy of the reply rules in server/rsvp.ts.
-import type { Brand, EventFunction, Guest, GuestList, GuestSide, Proposal, RsvpSettings, RsvpStatus } from "../types";
+import type { Brand, EventFunction, Guest, GuestList, GuestSide, InviteDesign, Proposal, RsvpSettings, RsvpStatus } from "../types";
+import { cleanDetails, INVITE_DESIGNS } from "./invite";
 import { sheetFunctions } from "./coordination";
 import { waNumber } from "./whatsapp";
 
@@ -37,7 +38,12 @@ export interface RsvpInvite {
   meals: string[];
   open: boolean;
   theme?: string;
-  fns: { id: string; label: string; date: string; venue: string }[];
+  design?: InviteDesign;
+  couple?: [string, string];
+  headline?: string;
+  story?: string;
+  dress?: string;
+  fns: { id: string; label: string; date: string; venue: string; time?: string; venueName?: string; address?: string; map?: string }[];
   guests: { code: string; name: string; invited: number; fns: string[] }[];
 }
 
@@ -246,7 +252,13 @@ export function inviteSnapshot(p: Proposal, brand: Pick<Brand, "company">, s: Rs
     meals: s.meals.map((m) => m.trim()).filter(Boolean).slice(0, 8),
     open: s.open,
     ...(p.pageTheme ? { theme: p.pageTheme } : {}),
-    fns: fns.map((f) => ({ id: f.id, label: f.label, date: f.date, venue: [p.client.venue, p.client.location].filter(Boolean).join(", ") })),
+    // the designed parts, only when set, so an invitation made before the designer keeps its fingerprint
+    ...(s.design && INVITE_DESIGNS.some((d) => d.id === s.design) ? { design: s.design } : {}),
+    ...(s.couple && (s.couple[0].trim() || s.couple[1].trim()) ? { couple: [s.couple[0].trim().slice(0, 60), s.couple[1].trim().slice(0, 60)] as [string, string] } : {}),
+    ...(s.headline?.trim() ? { headline: s.headline.trim().slice(0, 120) } : {}),
+    ...(s.story?.trim() ? { story: s.story.trim().slice(0, 1500) } : {}),
+    ...(s.dress?.trim() ? { dress: s.dress.trim().slice(0, 200) } : {}),
+    fns: fns.map((f) => ({ id: f.id, label: f.label, date: f.date, venue: [p.client.venue, p.client.location].filter(Boolean).join(", "), ...cleanDetails(s.details?.[f.id]) })),
     // households that added themselves through the open link have no personal code, so no personal link
     guests: listOf(p)
       .guests.filter((g) => isCode(g.code) && g.name.trim())
@@ -256,9 +268,20 @@ export function inviteSnapshot(p: Proposal, brand: Pick<Brand, "company">, s: Rs
 
 export const rsvpLink = (token: string, code?: string) => `${location.origin}${location.pathname}#/rsvp/${token}${code ? `/${code}` : ""}`;
 
-export function inviteMessage(guest: Pick<Guest, "name">, coupleTitle: string, link: string, deadline?: string) {
-  const by = deadline ? ` Please reply by ${new Date(`${deadline}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "long" })}.` : "";
-  return `Dear ${guest.name.trim() || "there"}, you're warmly invited to celebrate with ${coupleTitle}. Please let us know if you can join us: ${link}${by}`;
+export const WA_TEXT_DEFAULT = "Dear {name}, you're warmly invited to celebrate with {couple}. Please let us know if you can join us: {link}";
+
+/** the WhatsApp message for one guest: the planner's text (or the default) with {name}, {couple}, {link} and {date} filled in */
+export function inviteMessage(guest: Pick<Guest, "name">, coupleTitle: string, link: string, deadline?: string, template?: string) {
+  const date = deadline ? new Date(`${deadline}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "long" }) : "";
+  const text = template?.trim() || WA_TEXT_DEFAULT;
+  const out = text
+    .split("{name}").join(guest.name.trim() || "there")
+    .split("{couple}").join(coupleTitle)
+    .split("{link}").join(link)
+    .split("{date}").join(date);
+  // the default asks for a reply date when there is one; a template that leaves {link} out still gets it
+  const withLink = text.includes("{link}") ? out : `${out} ${link}`;
+  return !template?.trim() && date ? `${withLink} Please reply by ${date}.` : withLink;
 }
 
 /** a short fingerprint of an invitation, so the Guests tab can tell when the live link is out of date */
