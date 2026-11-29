@@ -12,10 +12,16 @@ Open **Guests & Seating** from the Dashboard. Every wedding is listed (drafts to
 
 Everyone starts invited to every function. Open a guest to untick the ones they're not invited to.
 
-## The RSVP link
-1. In **RSVP link**, set a **reply-by** date, the **meal choices** (or leave blank), and an optional message.
-2. Press **Create RSVP link**.
-3. Each guest's **WhatsApp** button opens a message with their **personal link**. Nothing is sent until you press Send in WhatsApp.
+## The RSVP invitation (RSVP Maker)
+The **RSVP invitation** section is a designer with a live phone preview of exactly what guests see. Every wedding's invitation is also listed in the **RSVP Maker** app on the Dashboard.
+
+1. **Design:** pick **Kasavu** (ivory and gold), **Floral**, **Temple** (a gold arch and lamps) or **Minimal**, and the colours.
+2. **Words:** the couple's names (shown in script), an opening line, a message, the dress code and their story.
+3. **Functions:** each function's time, venue, address and a **Google Maps link** (in Google Maps: Share → Copy link). Guests get **Get directions** and **Add to calendar** buttons. Only Google Maps links are shown to guests.
+4. **Replies:** the **reply-by** date, the **meal choices** (or leave blank), and the open link.
+5. Press **Create RSVP link**, then **Share**: **Send to the next guest** opens WhatsApp with that guest's personal link, one after another. Edit the message with *{name}*, *{couple}*, *{link}* and *{date}*. Each guest's **WhatsApp** button in the list shows **Sent ✓** once they've had theirs. Nothing is sent until you press Send in WhatsApp.
+
+Guests see the designed invitation with a countdown, then reply:
 4. The guest sees only their own invitation. For each function they choose **Joyfully accept**, **Not sure yet** or **Regretfully decline**, how many are coming, and their meal and dietary needs. They can change their answer until the reply-by date.
 5. Replies come back when you open the Guests tab.
 

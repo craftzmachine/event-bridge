@@ -93,12 +93,16 @@ The **Counts** panel (right-hand side) totals tables by size and seats, chairs, 
 | **⤓ Image** | Downloads the plan as a PNG on white, with the client's name, to send to the family or the venue |
 
 ### 3D view
-Press **3D** at the top right of the Layout or Seating tab to look round the room in 3D: tables with linens and centrepieces, gold chairs, the stage with its steps, the mandap's pillars and canopy, the dance floor and table numbers.
+Press **3D** at the top right of the Layout or Seating tab to look round the dressed room: tablecloths to the floor, a gold charger, plate, napkin and glass at every seat, centrepieces with candles, Chiavari chairs, a pleated stage drape with a floral arch and the couple's seat, the mandap with carved pillars, a draped canopy, marigold strings, the fire and a nilavilakku, petals on the aisle, a polished floor, draped walls and string lights.
 
-- **Overview**, **Top**, **From the entrance** and **From the stage** move the camera; drag to orbit, right-drag to pan, scroll or pinch to zoom.
+- **Overview**, **Top**, **From the entrance** and **From the stage** glide the camera there; drag to orbit, right-drag to pan, scroll or pinch to zoom.
+- **◎ Showcase** slowly circles the room, for showing the family; touch or drag to take over.
+- **Evening** (warm light, glowing candles, string lights and uplights) or **Day** (bright daylight).
+- **High** quality adds a soft glow round the lights in the evening; **Standard** is faster on phones and older computers (phones start on it).
+- **Labels** shows or hides the table numbers and names.
 - **Walk** puts you at eye height at the entrance: drag to look around, **W A S D** or the arrow keys to walk.
-- **Save image** downloads what you see, ready to send to the family.
-- In the **Seating** tab the chairs are coloured by side, and hovering one shows who sits there.
+- **Save image** downloads what you see at twice the size, with the plan's name along the bottom, ready to send to the family.
+- In the **Seating** tab the chair cushions follow **Colour by** (side, group or meal), and hovering one shows who sits there.
 - 3D is for looking round: switch back to **2D** to move things or seat guests. If a browser can't show 3D, it says so and the 2D plan works as usual.
 
 With nothing selected, the **Room** panel sets the room's size and compares the seats in the plan with the guests coming and the venue's capacity. Items that overlap are outlined in red.
