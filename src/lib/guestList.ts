@@ -1,7 +1,8 @@
 // The couple's guest list and RSVP: who's invited to which function, how many, and what they answered.
 // Pure, so guestList.test.ts runs it in Node. The server keeps its own copy of the reply rules in server/rsvp.ts.
-import type { Brand, EventFunction, Guest, GuestList, GuestSide, InviteDesign, Proposal, RsvpSettings, RsvpStatus } from "../types";
+import type { Brand, EventFunction, Guest, GuestList, GuestSide, InviteCard, InviteDesign, Proposal, RsvpSettings, RsvpStatus } from "../types";
 import { cleanDetails, INVITE_DESIGNS } from "./invite";
+import { cleanCard } from "./inviteCard";
 import { sheetFunctions } from "./coordination";
 import { waNumber } from "./whatsapp";
 
@@ -43,6 +44,8 @@ export interface RsvpInvite {
   headline?: string;
   story?: string;
   dress?: string;
+  /** a freeform card from the card editor (pictures by id; their data travels separately) */
+  card?: InviteCard;
   fns: { id: string; label: string; date: string; venue: string; time?: string; venueName?: string; address?: string; map?: string }[];
   guests: { code: string; name: string; invited: number; fns: string[] }[];
 }
@@ -258,6 +261,7 @@ export function inviteSnapshot(p: Proposal, brand: Pick<Brand, "company">, s: Rs
     ...(s.headline?.trim() ? { headline: s.headline.trim().slice(0, 120) } : {}),
     ...(s.story?.trim() ? { story: s.story.trim().slice(0, 1500) } : {}),
     ...(s.dress?.trim() ? { dress: s.dress.trim().slice(0, 200) } : {}),
+    ...(s.card && cleanCard(s.card) ? { card: cleanCard(s.card)! } : {}),
     fns: fns.map((f) => ({ id: f.id, label: f.label, date: f.date, venue: [p.client.venue, p.client.location].filter(Boolean).join(", "), ...cleanDetails(s.details?.[f.id]) })),
     // households that added themselves through the open link have no personal code, so no personal link
     guests: listOf(p)

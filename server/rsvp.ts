@@ -7,6 +7,7 @@ import { decrypt, encrypt, keyedHash, randomId, randomToken } from "./crypto.js"
 import { HttpError, assertMethod, assertSameOrigin, clientIp, json, readJson } from "./http.js";
 import { requireStaff } from "./sessions.js";
 import { PAGE_THEMES } from "./page.js";
+import { cardImageIds, validateCard, validateImages, type Card } from "./card.js";
 
 export const RSVP_GUESTS_MAX = 2000;
 export const RSVP_OPEN_MAX = 1000;
@@ -43,6 +44,7 @@ interface Invite {
   headline?: string;
   story?: string;
   dress?: string;
+  card?: Card;
   fns: { id: string; label: string; date: string; venue: string; time?: string; venueName?: string; address?: string; map?: string }[];
   guests: { code: string; name: string; invited: number; fns: string[] }[];
 }
@@ -62,6 +64,8 @@ const tokKey = (d: Deps, token: string) => `rsvp:tok:${keyedHash(d.env.sessionSe
 const replyKey = (id: string, who: string) => `rsvp:${id}:r:${who}`;
 const whoSet = (id: string) => `rsvp:${id}:who`;
 const openCount = (id: string) => `rsvp:${id}:open`;
+/** the card's pictures, encrypted JSON in the file store (too big for Redis) */
+const imagesPath = (id: string) => `rsvp/${id}/images.bin`;
 
 const isId = (s: unknown): s is string => typeof s === "string" && /^[0-9a-f]{32}$/.test(s);
 const isToken = (s: unknown): s is string => typeof s === "string" && /^[A-Za-z0-9_-]{43}$/.test(s);
@@ -134,6 +138,7 @@ export function validateInvite(raw: unknown): { invite: Invite } | { error: stri
       ...(text(x.headline, 120) ? { headline: text(x.headline, 120) } : {}),
       ...(text(x.story, 1500) ? { story: text(x.story, 1500) } : {}),
       ...(text(x.dress, 200) ? { dress: text(x.dress, 200) } : {}),
+      ...(x.card !== undefined && validateCard(x.card) ? { card: validateCard(x.card)! } : {}),
       fns: cleanFns,
       guests: cleanGuests,
     },
@@ -161,6 +166,15 @@ export function cleanReply(x: unknown, fns: string[], invited: number, meals: st
 // ---- storage helpers ------------------------------------------------------------------------
 
 const readInvite = (d: Deps, r: RsvpRecord): Invite => JSON.parse(decrypt(d.env.fileKey, Buffer.from(r.inviteEnc, "base64")).toString()) as Invite;
+async function readImages(d: Deps, id: string): Promise<Record<string, string> | null> {
+  const buf = await d.files.get(imagesPath(id));
+  if (!buf) return null;
+  try {
+    return JSON.parse(decrypt(d.env.fileKey, buf).toString()) as Record<string, string>;
+  } catch {
+    return null;
+  }
+}
 const sealInvite = (d: Deps, i: Invite) => encrypt(d.env.fileKey, Buffer.from(JSON.stringify(i))).toString("base64");
 const sealReply = (d: Deps, r: Reply) => encrypt(d.env.fileKey, Buffer.from(JSON.stringify(r))).toString("base64");
 const openReply = (d: Deps, s: string | null): Reply | null => {
@@ -222,19 +236,27 @@ export async function rsvpLinks(req: Request, d: Deps) {
       // replies are kept until the link record goes, so a planner who turns it off by mistake hasn't lost them in Studio
       await d.kv.del(recKey(id), tokKey(d, token));
     }
+    await d.files.del([imagesPath(id)]);
     return json(200, { ok: true });
   }
 
-  const body = await readJson<{ invite: unknown; proposalId: string }>(req);
+  const body = await readJson<{ invite: unknown; proposalId: string; images: unknown }>(req);
   const check = validateInvite(body.invite);
   if ("error" in check) throw new HttpError(415, check.error);
+  const pics = validateImages(body.images, cardImageIds(check.invite.card));
+  if ("error" in pics) throw new HttpError(415, pics.error);
   const now = d.now();
+  const storePics = async (id: string) => {
+    if (Object.keys(pics.images).length) await d.files.put(imagesPath(id), encrypt(d.env.fileKey, Buffer.from(JSON.stringify(pics.images))));
+    else await d.files.del([imagesPath(id)]);
+  };
 
   if (req.method === "PUT") {
     const id = url.searchParams.get("id");
     const r = isId(id) ? await d.kv.get<RsvpRecord>(recKey(id)) : null;
     if (!r) throw new HttpError(404, "That RSVP link no longer exists. Create a new one.");
     const next: RsvpRecord = { ...r, inviteEnc: sealInvite(d, check.invite), updatedAt: now };
+    await storePics(r.id);
     await d.kv.set(recKey(r.id), next, LINK_DAYS * 86400);
     return json(200, { rsvp: forStaff(d, next) });
   }
@@ -254,6 +276,7 @@ export async function rsvpLinks(req: Request, d: Deps) {
     updatedAt: now,
     inviteEnc: sealInvite(d, check.invite),
   };
+  await storePics(id);
   await d.kv.set(recKey(id), record, LINK_DAYS * 86400);
   await d.kv.set(tokKey(d, token), id, LINK_DAYS * 86400);
   return json(201, { rsvp: forStaff(d, record) });
@@ -286,8 +309,10 @@ export async function rsvpRespond(req: Request, d: Deps) {
 
   if (!saving) {
     const last = guest ? openReply(d, await d.kv.get<string>(replyKey(r.id, guest.code))) : null;
+    const images = invite.card && cardImageIds(invite.card).length ? await readImages(d, r.id) : null;
     return json(200, {
       invite: { ...publicInvite, closed },
+      ...(images ? { images } : {}),
       ...(guest ? { guest: { name: guest.name, invited: guest.invited, fns: guest.fns, ...(last ? { reply: last } : {}) } } : {}),
     });
   }

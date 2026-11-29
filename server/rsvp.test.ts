@@ -155,4 +155,30 @@ describe("rsvp", () => {
     const plain = validateInvite(invite());
     expect("invite" in plain && plain.invite).not.toHaveProperty("design");
   });
+
+  it("keeps a designed card's pictures encrypted and gives them only to a valid link", async () => {
+    const pic = "data:image/webp;base64," + Buffer.from("fake-webp-bytes").toString("base64");
+    const card = { bg: { color: "#ffffff" }, els: [{ id: "t1", t: "text", text: "Dear {guest}" }, { id: "i1", t: "image", src: "photo0001", x: 500, y: 400, w: 400, h: 300 }] };
+    // a card whose picture didn't come along is refused
+    const missing = await call(rsvpLinks, "/api/staff/rsvp", { method: "POST", cookie, json: { invite: invite({ card }) } });
+    expect(missing.status).toBe(415);
+    const bad = await call(rsvpLinks, "/api/staff/rsvp", { method: "POST", cookie, json: { invite: invite({ card }), images: { photo0001: "javascript:alert(1)" } } });
+    expect(bad.status).toBe(415);
+
+    const r = await call(rsvpLinks, "/api/staff/rsvp", { method: "POST", cookie, json: { invite: invite({ card }), images: { photo0001: pic, other0001: pic } } });
+    expect(r.status).toBe(201);
+    const { id, token } = r.body.rsvp;
+    const stored = await d.files.get(`rsvp/${id}/images.bin`);
+    expect(stored!.toString("latin1")).not.toContain("base64");
+
+    const mine = await call(rsvpRespond, "/api/rsvp", { method: "POST", json: { token, code: "ABCDEFGH23" } });
+    expect(mine.body.invite.card.els).toHaveLength(2);
+    expect(mine.body.images).toEqual({ photo0001: pic });
+    const wrong = await call(rsvpRespond, "/api/rsvp", { method: "POST", json: { token, code: "ZZZZZZZZZZ" } });
+    expect(wrong.body.images).toBeUndefined();
+
+    // turning the link off removes the pictures
+    await call(rsvpLinks, `/api/staff/rsvp?id=${id}`, { method: "DELETE", cookie });
+    expect(await d.files.get(`rsvp/${id}/images.bin`)).toBeNull();
+  });
 });

@@ -7,7 +7,7 @@ import { formatDate } from "../lib/format";
 import type { RsvpInvite, WireReply } from "../lib/guestList";
 import Invitation from "../components/rsvp/Invitation";
 
-type Invite = Omit<RsvpInvite, "guests"> & { closed: boolean };
+type Invite = Omit<RsvpInvite, "guests"> & { closed: boolean; images?: Record<string, string> };
 type Household = { name: string; invited: number; fns: string[]; reply?: WireReply };
 type Answer = Record<string, { status: RsvpStatus; count: number }>;
 
@@ -37,9 +37,9 @@ export default function Rsvp({ token, code }: { token?: string; code?: string })
       setError("This RSVP link is incomplete. Please open the full link you were sent.");
       return;
     }
-    api<{ invite: Invite; guest?: Household }>("rsvp", { json: { token, code } })
+    api<{ invite: Invite; guest?: Household; images?: Record<string, string> }>("rsvp", { json: { token, code } })
       .then((r) => {
-        setInvite(r.invite);
+        setInvite({ ...r.invite, ...(r.images ? { images: r.images } : {}) });
         setGuest(r.guest ?? null);
         const last = r.guest?.reply;
         if (last) {
