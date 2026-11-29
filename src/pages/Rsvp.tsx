@@ -5,6 +5,7 @@ import type { RsvpStatus } from "../types";
 import { api, ApiError } from "../lib/api";
 import { formatDate } from "../lib/format";
 import type { RsvpInvite, WireReply } from "../lib/guestList";
+import Invitation from "../components/rsvp/Invitation";
 
 type Invite = Omit<RsvpInvite, "guests"> & { closed: boolean };
 type Household = { name: string; invited: number; fns: string[]; reply?: WireReply };
@@ -73,7 +74,7 @@ export default function Rsvp({ token, code }: { token?: string; code?: string })
 
   return (
     <div className="min-h-dvh bg-paper text-ink" data-page-theme={invite?.theme}>
-      <main className="mx-auto w-full max-w-xl px-4 py-10 sm:py-16">
+      <main className="mx-auto w-full max-w-xl px-3 py-6 sm:px-4 sm:py-14">
         {error ? (
           <Card>
             <h1 className="m-0 font-serif text-3xl">This invitation isn't available</h1>
@@ -82,14 +83,7 @@ export default function Rsvp({ token, code }: { token?: string; code?: string })
         ) : !invite ? (
           <p className="text-center text-ink-2" role="status">Opening your invitation…</p>
         ) : (
-          <>
-            <header className="mb-8 text-center">
-              <p className="m-0 font-script text-3xl text-gold-text">You're invited</p>
-              <h1 className="m-0 mt-2 font-serif text-4xl leading-tight sm:text-5xl">{invite.title}</h1>
-              {guest && <p className="m-0 mt-3 text-lg text-ink-2">Dear {guest.name}</p>}
-              {invite.message && <p className="mx-auto m-0 mt-4 max-w-md whitespace-pre-line text-ink-2">{invite.message}</p>}
-              {invite.deadline && !invite.closed && <p className="m-0 mt-4 text-sm text-stone">Kindly reply by {formatDate(invite.deadline)}</p>}
-            </header>
+          <Invitation invite={{ ...invite, ...(invite.closed ? { deadline: undefined } : {}) }} guestName={guest?.name}>
 
             {sent ? (
               <Card>
@@ -167,8 +161,7 @@ export default function Rsvp({ token, code }: { token?: string; code?: string })
                 <button type="submit" className="btn-primary btn-lg w-full justify-center" disabled={busy}>{busy ? "Sending…" : "Send my reply"}</button>
               </form>
             )}
-            {invite.host && <p className="m-0 mt-10 text-center text-xs text-stone">Planned with {invite.host}</p>}
-          </>
+          </Invitation>
         )}
       </main>
     </div>
