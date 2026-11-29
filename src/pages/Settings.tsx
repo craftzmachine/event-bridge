@@ -191,7 +191,7 @@ export default function Settings({ onSaved }: { onSaved: () => void }) {
       )}
 
       {/* the save bar stays in view while editing */}
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-card/95 backdrop-blur">
+      <div className="settings-bar fixed inset-x-0 bottom-0 z-20 border-t border-line bg-card/95 backdrop-blur">
         <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-3 px-[var(--gutter)] py-3 pr-[84px] sm:pr-[220px]">
           <div className="min-w-0 flex-1 text-sm" aria-live="polite">
             {errors.length ? (

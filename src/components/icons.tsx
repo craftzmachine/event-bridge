@@ -1,7 +1,7 @@
 // A small set of line icons for the app shell, drawn inline so they take the text colour in every theme.
 import type { IconName } from "../lib/nav";
 
-type Name = IconName | "more" | "collapse" | "expand" | "logout" | "chevron" | "search";
+type Name = IconName | "more" | "collapse" | "expand" | "logout" | "chevron" | "search" | "menu" | "close";
 
 const PATHS: Record<Name, string> = {
   home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z",
@@ -22,6 +22,8 @@ const PATHS: Record<Name, string> = {
   logout: "M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 8l-4 4 4 4M6 12h10",
   chevron: "M9 6l6 6-6 6",
   search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4",
+  menu: "M4 6h16M4 12h16M4 18h16",
+  close: "M6 6l12 12M18 6 6 18",
   mail: "M3 6h18v12H3zM3 7l9 6 9-6",
   plan: "M3 4h18v16H3zM3 10h7M10 4v16M15 13a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM15 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
   seats: "M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8",
