@@ -465,6 +465,31 @@ export interface VenueLayout {
   items: LayoutItem[];
   /** a venue drawing under the plan, to trace over (the image is in IndexedDB on this device) */
   backdrop?: Backdrop;
+  /** how the 3D view is dressed and lit (src/lib/decor3d.ts); every field optional, unset reads as the default look */
+  decor?: Decor3D;
+}
+
+export type DecorMood = "golden" | "candle" | "royal" | "garden" | "party" | "day";
+export type ChairStyle = "gold" | "silver" | "white" | "crossback";
+export type FlowerTone = "blush" | "white" | "marigold" | "red" | "purple";
+export type FloorFinish = "stone" | "wood" | "marble" | "carpet";
+
+export interface Decor3D {
+  mood?: DecorMood;
+  /** uplight colour against the walls, "#rrggbb" */
+  uplight?: string;
+  stringLights?: "off" | "warm" | "colour";
+  /** table linen, wall drape and carpet colours, "#rrggbb" */
+  linen?: string;
+  chair?: ChairStyle;
+  flowers?: FlowerTone;
+  drape?: string;
+  carpet?: string;
+  floor?: FloorFinish;
+  /** moving coloured beams over the dance floor */
+  danceLights?: boolean;
+  /** 0 sunrise, 0.5 midday, 0.85 sunset, 1 night */
+  timeOfDay?: number;
 }
 
 export interface Backdrop {

@@ -1,9 +1,12 @@
 // The floor plan in 3D (WebGL, three.js through @react-three/fiber), as a viewer for planners and families: dressed
-// tables (cloths to the floor, chargers, plates, glasses, centrepieces with candles), Chiavari chairs, a draped stage,
-// a decorated mandap, a polished floor, draped walls and string lights. Evening or Day light, soft shadows,
-// reflections from three's own RoomEnvironment, and on High quality a soft glow round every light (bloom). Camera
-// presets glide; Showcase circles the room; Save image renders at twice the size with a caption. Everything is
-// instanced, so a big plan stays smooth. Lazy-loaded with three.js; nothing is fetched from outside the site.
+// tables (cloths to the floor, chargers, plates, glasses, centrepieces with candles), Chiavari or cross-back chairs, a
+// draped stage, a decorated mandap, a stone, wood, marble or carpet floor, draped walls, string lights, coloured
+// uplights and, on request, moving beams over the dance floor. The plan's décor (VenueLayout.decor, edited in the
+// 🎨 Style panel and saved through onDecor) picks the colours, the mood and the time of day (src/lib/decor3d.ts).
+// Soft shadows, reflections from three's own RoomEnvironment, and on High quality after dark a soft glow round every
+// light (bloom). Camera presets glide; Showcase circles the room; Photo mode hides the controls and adds a vignette;
+// ✨ sets off sparklers; Save image renders at twice the size with a caption. Everything is instanced, so a big plan
+// stays smooth. Lazy-loaded with three.js; nothing is fetched from outside the site.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
@@ -13,13 +16,13 @@ import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
-import type { LayoutItem, VenueLayout } from "../../types";
+import type { Decor3D, LayoutItem, VenueLayout } from "../../types";
 import { buildScene, HEIGHTS, stringLights, type Glow, type Paint, type Part, type Scene3D, type Shape } from "../../lib/layout3d";
+import { decorPaints, moodLights, uplightSpots, type DecorPaints, type MoodLights } from "../../lib/decor3d";
 import { saveBlob } from "../../lib/files";
 import type { Tone } from "./PlanCanvas";
-import { usePlanView, type PlanView } from "./planView";
-
-type Mood = PlanView["mood"];
+import { usePlanView } from "./planView";
+import Decor3DPanel from "./Decor3DPanel";
 
 const PAINT: Record<Paint, { color: string; roughness: number; metalness?: number; emissive?: string; glow?: number; opacity?: number }> = {
   linen: { color: "#f7f1e6", roughness: 0.92 },
@@ -41,8 +44,10 @@ const PAINT: Record<Paint, { color: string; roughness: number; metalness?: numbe
   flame: { color: "#ffb347", roughness: 1, emissive: "#ff9a2e", glow: 4 },
   screen: { color: "#1c2b3a", roughness: 0.3, emissive: "#8fb6ff", glow: 1.4 },
 };
+/** the paints the plan's décor recolours */
+const colourOf = (paint: Paint, d: DecorPaints) =>
+  paint === "linen" ? d.linen : paint === "drape" ? d.drape : paint === "carpet" ? d.carpet : paint === "floral" ? d.floral : paint === "petal" ? d.petal : PAINT[paint].color;
 const TONE_COLOR: Record<Tone, string> = { gold: "#d8b878", ink2: "#6a7f9c", taupe: "#a3ab92", stone: "#c9bfb0", danger: "#c0604a", accent: "#5b9a9b" };
-const CUSHION = "#f3ead8";
 
 type Preset = "overview" | "top" | "entrance" | "stage" | "walk" | "showcase" | "free";
 const PRESETS: { id: Preset; label: string }[] = [
@@ -65,19 +70,59 @@ export function hasWebGL(): boolean {
 /** renders one frame at a chosen pixel ratio and returns the canvas (set by the scene, used by Save image) */
 type Snapshot = (scale: number) => HTMLCanvasElement | null;
 
-export default function Plan3D({ layout, title, seatTone, seatName, full = false }: {
+export default function Plan3D({ layout, title, seatTone, seatName, full = false, onDecor }: {
   layout: VenueLayout;
   /** fullscreen: fill the space below the toolbar */
   full?: boolean;
   title: string;
   seatTone?: (it: LayoutItem, seat: number) => Tone | undefined;
   seatName?: (it: LayoutItem, seat: number) => string | undefined;
+  /** saves the plan's décor (debounced); without it, style changes last for this visit */
+  onDecor?: (decor: Decor3D) => void;
 }) {
-  const scene = useMemo(() => buildScene(layout), [layout]);
   const [view, setView] = usePlanView();
+  // the décor: shown at once, saved a moment after the last change (the time slider moves continuously)
+  const [decor, setDecorNow] = useState<Decor3D>(() => layout.decor ?? {});
+  const savedDecor = useRef(JSON.stringify(layout.decor ?? {}));
+  const pending = useRef<{ t: number; d: Decor3D } | null>(null);
+  const onDecorRef = useRef(onDecor);
+  onDecorRef.current = onDecor;
+  useEffect(() => {
+    const s = JSON.stringify(layout.decor ?? {});
+    if (s !== savedDecor.current && !pending.current) {
+      savedDecor.current = s;
+      setDecorNow(layout.decor ?? {});
+    }
+  }, [layout.decor]);
+  const flush = useCallback(() => {
+    const p = pending.current;
+    if (!p) return;
+    window.clearTimeout(p.t);
+    pending.current = null;
+    savedDecor.current = JSON.stringify(p.d);
+    onDecorRef.current?.(p.d);
+  }, []);
+  useEffect(() => flush, [flush]);
+  const changeDecor = (d: Decor3D) => {
+    setDecorNow(d);
+    if (pending.current) window.clearTimeout(pending.current.t);
+    pending.current = { d, t: window.setTimeout(flush, 350) };
+  };
+
+  const paints = useMemo(() => decorPaints(decor), [decor]);
+  // an older plan without a mood follows the device's Evening/Day choice
+  const mood = decor.mood ?? (view.mood === "day" ? "day" : "golden");
+  const ml = useMemo(() => moodLights(mood, decor.timeOfDay), [mood, decor.timeOfDay]);
+  const uplight = decor.uplight ?? ml.uplight;
+  const scene = useMemo(() => buildScene(layout, { chair: paints.chairStyle }),
+    // the décor is saved on the layout, so rebuild only when the room or the furniture changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [layout.w, layout.h, layout.items, paints.chairStyle]);
   const [preset, setPreset] = useState<Preset>("overview");
   const [tip, setTip] = useState<{ text: string; x: number; y: number } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [photo, setPhoto] = useState(false);
+  const [burst, setBurst] = useState(0);
   const snapshot = useRef<Snapshot | null>(null);
   const items = useMemo(() => new Map(layout.items.map((i) => [i.id, i])), [layout.items]);
   const ok = useMemo(hasWebGL, []);
@@ -86,8 +131,22 @@ export default function Plan3D({ layout, title, seatTone, seatName, full = false
     const it = items.get(c.itemId);
     return it && seatTone ? seatTone(it, c.seat) : undefined;
   }, [items, seatTone]);
-  const evening = view.mood === "evening";
-  const bg = evening ? "#15110e" : "#d9d2c6";
+  const night = ml.night;
+  const bg = ml.sky;
+  const dance = useMemo(() => scene.parts.filter((p) => p.paint === "dance"), [scene.parts]);
+
+  // photo mode: Esc leaves it
+  useEffect(() => {
+    if (!photo) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        setPhoto(false);
+      }
+    };
+    window.addEventListener("keydown", key, true);
+    return () => window.removeEventListener("keydown", key, true);
+  }, [photo]);
 
   if (!ok)
     return (
@@ -96,7 +155,7 @@ export default function Plan3D({ layout, title, seatTone, seatName, full = false
       </div>
     );
 
-  // twice the size on screen, with the plan's name in a caption strip along the bottom
+  // twice the size on screen, with the plan's name in a caption strip along the bottom (and the vignette in photo mode)
   const save = () => {
     setSaving(true);
     requestAnimationFrame(() => {
@@ -109,6 +168,14 @@ export default function Plan3D({ layout, title, seatTone, seatName, full = false
         out.height = src.height + strip;
         const g = out.getContext("2d")!;
         g.drawImage(src, 0, 0);
+        if (photo) {
+          const r = Math.hypot(src.width, src.height) / 2;
+          const v = g.createRadialGradient(src.width / 2, src.height / 2, r * 0.45, src.width / 2, src.height / 2, r);
+          v.addColorStop(0, "rgba(0,0,0,0)");
+          v.addColorStop(1, "rgba(0,0,0,0.6)");
+          g.fillStyle = v;
+          g.fillRect(0, 0, src.width, src.height);
+        }
         g.fillStyle = "#1d1915";
         g.fillRect(0, src.height, out.width, strip);
         g.fillStyle = "#e9dcc3";
@@ -127,32 +194,31 @@ export default function Plan3D({ layout, title, seatTone, seatName, full = false
   };
 
   const seg = (on: boolean) => `border-0 px-3 py-1.5 text-sm ${on ? "bg-primary text-on-primary" : "bg-card text-ink-2"}`;
+  const toggle = (on: boolean) => `rounded-sm border border-solid px-3 py-1.5 text-sm ${on ? "border-gold bg-gold-soft text-ink" : "border-line bg-card text-ink"}`;
   return (
     <div className={full ? "relative flex h-full min-h-0 flex-col" : "relative"}>
-      <div className="mb-2 flex flex-wrap items-center gap-1.5" role="toolbar" aria-label="3D views">
-        {PRESETS.map((p) => (
-          <button key={p.id} type="button" aria-pressed={preset === p.id} onClick={() => setPreset(p.id)}
-            className={`rounded-sm border border-solid px-3 py-1.5 text-sm ${preset === p.id ? "border-gold bg-gold-soft text-ink" : "border-line bg-card text-ink"}`}>
-            {p.label}
+      {!photo && (
+        <div className="mb-2 flex flex-wrap items-center gap-1.5" role="toolbar" aria-label="3D views">
+          {PRESETS.map((p) => (
+            <button key={p.id} type="button" aria-pressed={preset === p.id} onClick={() => setPreset(p.id)} className={toggle(preset === p.id)}>
+              {p.label}
+            </button>
+          ))}
+          <button type="button" aria-pressed={preset === "showcase"} onClick={() => setPreset(preset === "showcase" ? "free" : "showcase")} title="Slowly circle the room, for showing the family"
+            className={toggle(preset === "showcase")}>
+            ◎ Showcase
           </button>
-        ))}
-        <button type="button" aria-pressed={preset === "showcase"} onClick={() => setPreset(preset === "showcase" ? "free" : "showcase")} title="Slowly circle the room, for showing the family"
-          className={`rounded-sm border border-solid px-3 py-1.5 text-sm ${preset === "showcase" ? "border-gold bg-gold-soft text-ink" : "border-line bg-card text-ink"}`}>
-          ◎ Showcase
-        </button>
-        <span className="ml-auto flex flex-wrap items-center gap-1.5">
-          <span className="flex overflow-hidden rounded-sm border border-solid border-line" role="group" aria-label="Lighting">
-            <button type="button" aria-pressed={evening} className={seg(evening)} onClick={() => setView({ mood: "evening" })}>Evening</button>
-            <button type="button" aria-pressed={!evening} className={seg(!evening)} onClick={() => setView({ mood: "day" })}>Day</button>
+          <span className="ml-auto flex flex-wrap items-center gap-1.5">
+            <span className="flex overflow-hidden rounded-sm border border-solid border-line" role="group" aria-label="Quality">
+              <button type="button" aria-pressed={view.quality === "high"} className={seg(view.quality === "high")} onClick={() => setView({ quality: "high" })} title="Soft glow round the lights; best on a laptop">High</button>
+              <button type="button" aria-pressed={view.quality === "standard"} className={seg(view.quality === "standard")} onClick={() => setView({ quality: "standard" })} title="Faster on phones and older computers">Standard</button>
+            </span>
+            <button type="button" className={toggle(burst > 0)} onClick={() => setBurst(Date.now())} title="Sparklers by the stage and a few bursts overhead">✨ Sparklers</button>
+            <button type="button" className={toggle(false)} onClick={() => { setPhoto(true); setTip(null); }} title="Hide the controls and labels for a clean picture (Esc to leave)">📷 Photo mode</button>
+            <button type="button" className="btn-ghost btn-sm" disabled={saving} onClick={save}>{saving ? "Saving…" : "⤓ Save image"}</button>
           </span>
-          <span className="flex overflow-hidden rounded-sm border border-solid border-line" role="group" aria-label="Quality">
-            <button type="button" aria-pressed={view.quality === "high"} className={seg(view.quality === "high")} onClick={() => setView({ quality: "high" })} title="Soft glow round the lights; best on a laptop">High</button>
-            <button type="button" aria-pressed={view.quality === "standard"} className={seg(view.quality === "standard")} onClick={() => setView({ quality: "standard" })} title="Faster on phones and older computers">Standard</button>
-          </span>
-          <button type="button" aria-pressed={view.labels} className={`rounded-sm border border-solid px-3 py-1.5 text-sm ${view.labels ? "border-gold bg-gold-soft text-ink" : "border-line bg-card text-ink-2"}`} onClick={() => setView({ labels: !view.labels })}>Labels</button>
-          <button type="button" className="btn-ghost btn-sm" disabled={saving} onClick={save}>{saving ? "Saving…" : "⤓ Save image"}</button>
-        </span>
-      </div>
+        </div>
+      )}
       <div className={`relative ${full ? "min-h-[320px] flex-1" : "h-[min(72vh,640px)] min-h-[320px]"} overflow-hidden rounded-lg border border-line`} style={{ background: bg, touchAction: "none" }}
         onPointerLeave={() => setTip(null)}>
         <Canvas shadows={{ type: THREE.PCFSoftShadowMap }} dpr={[1, 2]} gl={{ preserveDrawingBuffer: true, antialias: true }} camera={{ fov: 45, near: 0.1, far: 1000 }}
@@ -163,33 +229,47 @@ export default function Plan3D({ layout, title, seatTone, seatName, full = false
           }}>
           <color attach="background" args={[bg]} />
           <fog attach="fog" args={[bg, Math.max(scene.w, scene.d) * 1.6, Math.max(scene.w, scene.d) * 4]} />
-          <Environment mood={view.mood} />
-          <Lights scene={scene} mood={view.mood} />
-          <Room scene={scene} mood={view.mood} />
-          <Parts parts={scene.parts} />
-          <Glows glows={scene.glows} mood={view.mood} />
-          <Chairs scene={scene} tone={toneOf} onHover={seatName ? (i, e) => {
+          <Environment intensity={ml.env} />
+          <Lights scene={scene} ml={ml} />
+          <Uplights scene={scene} color={uplight} ml={ml} />
+          {decor.danceLights && dance.length > 0 && <DanceBeams floors={dance} ml={ml} />}
+          <Room scene={scene} ml={ml} paints={paints} />
+          <Parts parts={scene.parts} paints={paints} />
+          <Glows glows={scene.glows} ml={ml} />
+          <Chairs scene={scene} paints={paints} tone={toneOf} onHover={seatName && !photo ? (i, e) => {
             const c = scene.chairs[i];
             const it = items.get(c.itemId);
             const name = it ? seatName(it, c.seat) : undefined;
             setTip(name ? { text: name, x: e.nativeEvent.offsetX, y: e.nativeEvent.offsetY } : null);
           } : undefined} />
-          {view.labels && <Labels scene={scene} />}
+          {view.labels && !photo && <Labels scene={scene} />}
+          {burst > 0 && <Sparks key={burst} scene={scene} onDone={() => setBurst(0)} />}
           <Camera scene={scene} preset={preset} onInteract={() => setPreset((p) => (p === "showcase" ? "free" : p))} />
-          {/* the glow only matters in evening light; in daylight it would bloom every bright surface */}
-          {view.quality === "high" && evening ? <Bloom snapshot={snapshot} /> : <PlainSnapshot snapshot={snapshot} />}
+          {/* the glow only matters after dark; in daylight it would bloom every bright surface */}
+          {view.quality === "high" && night ? <Bloom snapshot={snapshot} /> : <PlainSnapshot snapshot={snapshot} />}
         </Canvas>
+        {photo && <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: "radial-gradient(ellipse at center, rgba(0,0,0,0) 45%, rgba(0,0,0,0.6) 100%)" }} />}
         {tip && <div className="pointer-events-none absolute z-10 whitespace-nowrap rounded-sm bg-espresso px-2 py-1 text-xs text-on-espresso" style={{ left: tip.x + 12, top: tip.y - 28 }}>{tip.text}</div>}
-        <p className="pointer-events-none absolute bottom-2 left-3 m-0 text-xs" style={{ color: evening ? "#cfc5b6" : "#4a4038" }}>
-          {preset === "walk" ? "Drag to look around · W A S D or arrow keys to walk" : preset === "showcase" ? "Showcase: touch or drag to take over" : "Drag to orbit · right-drag to pan · scroll or pinch to zoom"}
-        </p>
+        {photo ? (
+          <div className="absolute right-2 top-2 z-10 flex gap-1.5">
+            <button type="button" className="btn-ghost btn-sm" disabled={saving} onClick={save}>{saving ? "Saving…" : "⤓ Save image"}</button>
+            <button type="button" className="btn-ghost btn-sm" onClick={() => setPhoto(false)}>✕ Leave photo mode</button>
+          </div>
+        ) : (
+          <>
+            <Decor3DPanel decor={decor} onChange={changeDecor} labels={view.labels} onLabels={(labels) => setView({ labels })} />
+            <p className="pointer-events-none absolute bottom-2 left-3 m-0 text-xs" style={{ color: night ? "#cfc5b6" : "#4a4038" }}>
+              {preset === "walk" ? "Drag to look around · W A S D or arrow keys to walk" : preset === "showcase" ? "Showcase: touch or drag to take over" : "Drag to orbit · right-drag to pan · scroll or pinch to zoom"}
+            </p>
+          </>
+        )}
       </div>
     </div>
   );
 }
 
 /** three's own studio lighting as an environment map, so gold, glass and the dance floor reflect */
-function Environment({ mood }: { mood: Mood }) {
+function Environment({ intensity }: { intensity: number }) {
   const { gl, scene } = useThree();
   useEffect(() => {
     const pmrem = new THREE.PMREMGenerator(gl);
@@ -207,8 +287,8 @@ function Environment({ mood }: { mood: Mood }) {
     };
   }, [gl, scene]);
   useEffect(() => {
-    (scene as THREE.Scene & { environmentIntensity?: number }).environmentIntensity = mood === "evening" ? 0.18 : 0.45;
-  }, [scene, mood]);
+    (scene as THREE.Scene & { environmentIntensity?: number }).environmentIntensity = intensity;
+  }, [scene, intensity]);
   return null;
 }
 
@@ -218,10 +298,9 @@ function pickLights(glows: Glow[], focus: { x: number; z: number }, max: number)
   return [...glows].sort((a, b) => rank[a.kind] - rank[b.kind] || Math.hypot(a.x - focus.x, a.z - focus.z) - Math.hypot(b.x - focus.x, b.z - focus.z)).slice(0, max);
 }
 
-function Lights({ scene, mood }: { scene: Scene3D; mood: Mood }) {
+function Lights({ scene, ml }: { scene: Scene3D; ml: MoodLights }) {
   const size = Math.max(scene.w, scene.d);
   const light = useRef<THREE.DirectionalLight>(null);
-  const evening = mood === "evening";
   useEffect(() => {
     const l = light.current;
     if (!l) return;
@@ -235,30 +314,116 @@ function Lights({ scene, mood }: { scene: Scene3D; mood: Mood }) {
     cam.far = size * 4;
     cam.updateProjectionMatrix();
   }, [scene.w, scene.d, size]);
-  const points = useMemo(() => (evening ? pickLights(scene.glows, scene.focus, 10) : []), [evening, scene.glows, scene.focus]);
+  // the sun from the east (+x) at sunrise over to the west, a little towards the front of the room
+  const { elevation: el, azimuth: az } = ml.sun;
+  const r = size * 1.3;
+  const sun: [number, number, number] = [scene.w / 2 + Math.cos(az) * Math.cos(el) * r, Math.max(1.5, Math.sin(el) * r), scene.d / 2 + Math.cos(el) * r * 0.35];
+  // the point lights are always there (counted once), so changing the mood never recompiles every material
+  const points = useMemo(() => pickLights(scene.glows, scene.focus, 8), [scene.glows, scene.focus]);
+  const k = ml.night ? ml.lamps : ml.lamps * 0.4;
   return (
     <>
-      <hemisphereLight args={[evening ? "#ffd9a8" : "#fff8ec", evening ? "#2a1d14" : "#8d7e6a", evening ? 0.22 : 0.65]} />
-      <directionalLight ref={light} position={[scene.w * 0.35, size * 1.2, scene.d * 0.25]} intensity={evening ? 0.55 : 1.5} color={evening ? "#ffe2b8" : "#fffaf0"} castShadow
+      <hemisphereLight args={[ml.hemi.sky, ml.hemi.ground, ml.hemi.intensity]} />
+      <directionalLight ref={light} position={sun} intensity={ml.sun.intensity} color={ml.sun.color} castShadow
         shadow-mapSize-width={2048} shadow-mapSize-height={2048} shadow-bias={-0.0003} shadow-normalBias={0.02} shadow-radius={4} />
-      {evening && (
-        <>
-          {/* warm light from the string lights overhead */}
-          <pointLight position={[scene.w * 0.25, HEIGHTS.room - 0.6, scene.d / 2]} intensity={7} distance={size} decay={1.2} color="#ffcf8a" />
-          <pointLight position={[scene.w * 0.75, HEIGHTS.room - 0.6, scene.d / 2]} intensity={7} distance={size} decay={1.2} color="#ffcf8a" />
-          {points.map((g, i) => (
-            <pointLight key={i} position={[g.x, g.y + (g.kind === "uplight" ? 0.4 : 0.15), g.z]} intensity={g.kind === "candle" ? 0.35 : g.kind === "uplight" ? 2.5 : 1.6} distance={g.reach * 2.2} decay={2}
-              color={g.kind === "uplight" ? "#ffb36b" : g.kind === "spot" ? "#fff0d6" : "#ffab4a"} />
-          ))}
-        </>
-      )}
+      {/* light from the string lights overhead */}
+      <pointLight position={[scene.w * 0.25, HEIGHTS.room - 0.6, scene.d / 2]} intensity={7 * k} distance={size} decay={1.2} color={ml.lampColor} />
+      <pointLight position={[scene.w * 0.75, HEIGHTS.room - 0.6, scene.d / 2]} intensity={7 * k} distance={size} decay={1.2} color={ml.lampColor} />
+      {points.map((g, i) => (
+        <pointLight key={i} position={[g.x, g.y + (g.kind === "uplight" ? 0.4 : 0.15), g.z]} intensity={(g.kind === "candle" ? 0.35 : g.kind === "uplight" ? 2.5 : 1.6) * k} distance={g.reach * 2.2} decay={2}
+          color={g.kind === "uplight" ? "#ffb36b" : g.kind === "spot" ? "#fff0d6" : "#ffab4a"} />
+      ))}
     </>
   );
 }
 
-/** a canvas texture drawn once: polished stone tiles for the floor, soft pleats for the drapes */
+const PUCK = new THREE.CylinderGeometry(0.12, 0.14, 0.12, 20);
+/** coloured uplights standing along the long walls, washing them with colour (capped: each is a real spotlight) */
+function Uplights({ scene, color, ml }: { scene: Scene3D; color: string; ml: MoodLights }) {
+  const spots = useMemo(() => uplightSpots(scene.w, scene.d, Math.max(2, Math.min(8, Math.round((scene.w + scene.d) / 6)))), [scene.w, scene.d]);
+  const k = ml.night ? ml.lamps : ml.lamps * 0.3;
+  return (
+    <>
+      {spots.map((s, i) => <Uplight key={i} s={s} color={color} intensity={26 * k} glow={ml.night ? 3 : 0.6} />)}
+    </>
+  );
+}
+
+function Uplight({ s, color, intensity, glow }: { s: { x: number; z: number; tx: number; tz: number }; color: string; intensity: number; glow: number }) {
+  const ref = useRef<THREE.SpotLight>(null);
+  useEffect(() => {
+    const l = ref.current;
+    if (!l) return;
+    l.target.position.set(s.tx, 3, s.tz);
+    l.target.updateMatrixWorld();
+  }, [s]);
+  return (
+    <>
+      <spotLight ref={ref} position={[s.x, 0.15, s.z]} color={color} intensity={intensity} distance={7} angle={0.5} penumbra={0.7} decay={1.4} />
+      <mesh position={[s.x, 0.06, s.z]} geometry={PUCK}>
+        <meshStandardMaterial color="#1b1816" emissive={color} emissiveIntensity={glow} toneMapped={false} roughness={0.4} />
+      </mesh>
+    </>
+  );
+}
+
+// a beam: an open cone with its tip at the origin, pointing down −y, one unit long
+const BEAM = (() => {
+  const g = new THREE.ConeGeometry(1, 1, 24, 1, true);
+  g.translate(0, -0.5, 0);
+  return g;
+})();
+/** moving coloured beams over the dance floor: spotlights from the ceiling sweeping the floor, with glowing cones */
+function DanceBeams({ floors, ml }: { floors: Part[]; ml: MoodLights }) {
+  const f = floors[0];
+  const n = 4;
+  const lights = useRef<(THREE.SpotLight | null)[]>([]);
+  const cones = useRef<(THREE.Mesh | null)[]>([]);
+  const from = useMemo(() => Array.from({ length: n }, (_, i) => {
+    const a = (i / n) * Math.PI * 2 + Math.PI / 4;
+    return new THREE.Vector3(f.x + Math.cos(a) * f.w * 0.35, HEIGHTS.room - 0.15, f.z + Math.sin(a) * f.d * 0.35);
+  }), [f.x, f.z, f.w, f.d]);
+  const dir = useMemo(() => new THREE.Vector3(), []);
+  const down = useMemo(() => new THREE.Vector3(0, -1, 0), []);
+  const col = useMemo(() => new THREE.Color(), []);
+  useFrame(({ clock }) => {
+    const t = clock.getElapsedTime();
+    for (let i = 0; i < n; i++) {
+      const l = lights.current[i];
+      const c = cones.current[i];
+      if (!l || !c) continue;
+      // each beam traces its own figure over the floor
+      const tx = f.x + Math.sin(t * (0.7 + i * 0.13) + i * 1.7) * f.w * 0.45;
+      const tz = f.z + Math.cos(t * (0.9 + i * 0.11) + i) * f.d * 0.45;
+      l.target.position.set(tx, 0, tz);
+      l.target.updateMatrixWorld();
+      col.setHSL((t * 0.08 + i / n) % 1, 1, 0.55);
+      l.color.copy(col);
+      dir.set(tx - from[i].x, -from[i].y, tz - from[i].z);
+      const len = dir.length();
+      c.position.copy(from[i]);
+      c.quaternion.setFromUnitVectors(down, dir.normalize());
+      c.scale.set(len * 0.18, len, len * 0.18);
+      (c.material as THREE.MeshBasicMaterial).color.copy(col).multiplyScalar(ml.night ? 0.5 : 0.25);
+    }
+  });
+  return (
+    <>
+      {from.map((p, i) => (
+        <group key={i}>
+          <spotLight ref={(r) => { lights.current[i] = r; }} position={p} intensity={ml.night ? 40 : 15} distance={HEIGHTS.room * 2.5} angle={0.22} penumbra={0.4} decay={1.2} />
+          <mesh ref={(r) => { cones.current[i] = r; }} geometry={BEAM} renderOrder={2}>
+            <meshBasicMaterial transparent opacity={0.35} blending={THREE.AdditiveBlending} depthWrite={false} side={THREE.DoubleSide} toneMapped={false} fog={false} />
+          </mesh>
+        </group>
+      ))}
+    </>
+  );
+}
+
+/** a canvas texture drawn once: the floor finish, soft pleats for the drapes */
 function useCanvasTexture(draw: (g: CanvasRenderingContext2D, n: number) => void, repeat: [number, number], deps: unknown[]) {
-  return useMemo(() => {
+  const t = useMemo(() => {
     const n = 256;
     const cv = document.createElement("canvas");
     cv.width = cv.height = n;
@@ -271,29 +436,100 @@ function useCanvasTexture(draw: (g: CanvasRenderingContext2D, n: number) => void
     return t;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
+  useEffect(() => () => t.dispose(), [t]);
+  return t;
 }
 
-function Room({ scene, mood }: { scene: Scene3D; mood: Mood }) {
-  const floor = useCanvasTexture((g, n) => {
-    // 1 m stone tiles with a soft veining and thin grout
-    g.fillStyle = "#d6c8b1";
+/** the floor finishes: one tile of each, repeated */
+function drawFloor(finish: DecorPaints["floor"], carpet: string, g: CanvasRenderingContext2D, n: number) {
+  if (finish === "wood") {
+    // four planks a tile, each its own shade, with a grain and staggered ends
+    for (let i = 0; i < 4; i++) {
+      const y = (i * n) / 4;
+      g.fillStyle = ["#8a5d3b", "#7d5334", "#946643", "#835838"][i];
+      g.fillRect(0, y, n, n / 4);
+      for (let k = 0; k < 7; k++) {
+        g.strokeStyle = `rgba(60,36,20,${0.08 + (k % 3) * 0.04})`;
+        g.lineWidth = 1;
+        g.beginPath();
+        const gy = y + 4 + k * 4.5;
+        g.moveTo(0, gy);
+        g.bezierCurveTo(n * 0.3, gy + 2, n * 0.7, gy - 2, n, gy + 1);
+        g.stroke();
+      }
+      g.fillStyle = "rgba(40,24,12,0.55)";
+      g.fillRect(0, y, n, 1.5);
+      g.fillRect(((i * 97) % n) | 0, y, 1.5, n / 4);
+    }
+    return;
+  }
+  if (finish === "marble") {
+    g.fillStyle = "#cdc8c0";
     g.fillRect(0, 0, n, n);
-    for (let i = 0; i < 26; i++) {
-      g.strokeStyle = `rgba(160,140,110,${0.05 + (i % 5) * 0.02})`;
-      g.lineWidth = 1 + (i % 3);
+    for (let i = 0; i < 9; i++) {
+      g.strokeStyle = `rgba(120,118,125,${0.12 + (i % 3) * 0.08})`;
+      g.lineWidth = 0.6 + (i % 3) * 0.7;
       g.beginPath();
-      const y = (i * 53) % n;
-      g.moveTo(0, y);
-      g.bezierCurveTo(n * 0.3, y + 30, n * 0.6, y - 25, n, y + 10);
+      const x = (i * 71) % n;
+      g.moveTo(x, 0);
+      g.bezierCurveTo(x + 40, n * 0.3, x - 50, n * 0.6, x + 20, n);
       g.stroke();
     }
-    g.strokeStyle = "rgba(120,104,84,0.45)";
-    g.lineWidth = 2;
+    g.strokeStyle = "rgba(150,140,130,0.35)";
+    g.lineWidth = 1;
     g.strokeRect(0, 0, n, n);
-  }, [scene.w, scene.d], [scene.w, scene.d]);
+    return;
+  }
+  if (finish === "carpet") {
+    g.fillStyle = carpet;
+    g.fillRect(0, 0, n, n);
+    // a soft lattice and a little pile
+    g.strokeStyle = "rgba(255,230,180,0.14)";
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(n / 2, 0);
+    g.lineTo(n, n / 2);
+    g.lineTo(n / 2, n);
+    g.lineTo(0, n / 2);
+    g.closePath();
+    g.stroke();
+    for (let i = 0; i < 900; i++) {
+      g.fillStyle = i % 2 ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.04)";
+      g.fillRect((i * 7919) % n, (i * 104729) % n, 2, 2);
+    }
+    return;
+  }
+  // 1 m stone tiles with a soft veining and thin grout
+  g.fillStyle = "#d6c8b1";
+  g.fillRect(0, 0, n, n);
+  for (let i = 0; i < 26; i++) {
+    g.strokeStyle = `rgba(160,140,110,${0.05 + (i % 5) * 0.02})`;
+    g.lineWidth = 1 + (i % 3);
+    g.beginPath();
+    const y = (i * 53) % n;
+    g.moveTo(0, y);
+    g.bezierCurveTo(n * 0.3, y + 30, n * 0.6, y - 25, n, y + 10);
+    g.stroke();
+  }
+  g.strokeStyle = "rgba(120,104,84,0.45)";
+  g.lineWidth = 2;
+  g.strokeRect(0, 0, n, n);
+}
+
+const FLOOR_FEEL: Record<DecorPaints["floor"], { roughness: number; metalness: number; env: number; tile: number }> = {
+  stone: { roughness: 0.32, metalness: 0.05, env: 0.7, tile: 1 },
+  wood: { roughness: 0.45, metalness: 0, env: 0.5, tile: 1.6 },
+  marble: { roughness: 0.16, metalness: 0, env: 0.45, tile: 1.2 },
+  carpet: { roughness: 1, metalness: 0, env: 0, tile: 1.5 },
+};
+
+function Room({ scene, ml, paints }: { scene: Scene3D; ml: MoodLights; paints: DecorPaints }) {
+  const feel = FLOOR_FEEL[paints.floor];
+  const floor = useCanvasTexture((g, n) => drawFloor(paints.floor, paints.carpet, g, n), [scene.w / feel.tile, scene.d / feel.tile],
+    [scene.w, scene.d, paints.floor, paints.floor === "carpet" ? paints.carpet : ""]);
   const drape = useCanvasTexture((g, n) => {
     const grad = g.createLinearGradient(0, 0, n, 0);
-    for (let i = 0; i <= 8; i++) grad.addColorStop(i / 8, i % 2 ? "#efe6d6" : "#fffaf1");
+    for (let i = 0; i <= 8; i++) grad.addColorStop(i / 8, i % 2 ? "#e9e0d0" : "#ffffff");
     g.fillStyle = grad;
     g.fillRect(0, 0, n, n);
   }, [1, 1], []);
@@ -304,17 +540,18 @@ function Room({ scene, mood }: { scene: Scene3D; mood: Mood }) {
     [0, scene.d / 2, scene.d, Math.PI / 2],
     [scene.w, scene.d / 2, scene.d, -Math.PI / 2],
   ];
+  const ground = useMemo(() => new THREE.Color(ml.sky).multiplyScalar(0.8).getStyle(), [ml.sky]);
   return (
     <group>
       <mesh rotation-x={-Math.PI / 2} position={[scene.w / 2, -0.02, scene.d / 2]} receiveShadow>
         <planeGeometry args={[scene.w * 4, scene.d * 4]} />
-        <meshStandardMaterial color={mood === "evening" ? "#1f1915" : "#b7aa96"} roughness={1} />
+        <meshStandardMaterial color={ground} roughness={1} />
       </mesh>
       <mesh rotation-x={-Math.PI / 2} position={[scene.w / 2, 0, scene.d / 2]} receiveShadow>
         <planeGeometry args={[scene.w, scene.d]} />
-        <meshStandardMaterial map={floor} roughness={0.32} metalness={0.05} envMapIntensity={0.7} />
+        <meshStandardMaterial map={floor} roughness={feel.roughness} metalness={feel.metalness} envMapIntensity={feel.env} />
       </mesh>
-      {walls.map(([x, z, len, turn], i) => <Wall key={i} x={x} z={z} len={len} turn={turn} drape={drape} mood={mood} />)}
+      {walls.map(([x, z, len, turn], i) => <Wall key={i} x={x} z={z} len={len} turn={turn} drape={drape} color={paints.drape} />)}
       {/* a gold skirting round the room's edge */}
       {[
         [scene.w / 2, 0.04, scene.w, 0.08],
@@ -327,13 +564,13 @@ function Room({ scene, mood }: { scene: Scene3D; mood: Mood }) {
           <meshStandardMaterial color="#b89a60" roughness={0.35} metalness={0.7} />
         </mesh>
       ))}
-      <StringLights scene={scene} mood={mood} />
+      {paints.stringLights !== "off" && <StringLights scene={scene} ml={ml} colour={paints.stringLights === "colour" || ml.cycle} />}
     </group>
   );
 }
 
 /** one draped wall, facing into the room (its own copy of the drape, pleated to its length) */
-function Wall({ x, z, len, turn, drape, mood }: { x: number; z: number; len: number; turn: number; drape: THREE.Texture; mood: Mood }) {
+function Wall({ x, z, len, turn, drape, color }: { x: number; z: number; len: number; turn: number; drape: THREE.Texture; color: string }) {
   const map = useMemo(() => {
     const t = drape.clone();
     t.repeat.set(Math.max(1, len / 1.2), 1);
@@ -343,15 +580,23 @@ function Wall({ x, z, len, turn, drape, mood }: { x: number; z: number; len: num
   return (
     <mesh position={[x, HEIGHTS.room / 2, z]} rotation-y={turn} receiveShadow>
       <planeGeometry args={[len, HEIGHTS.room]} />
-      <meshStandardMaterial map={map} roughness={1} side={THREE.FrontSide} color={mood === "evening" ? "#f4e2c8" : "#ffffff"} />
+      <meshStandardMaterial map={map} roughness={1} side={THREE.FrontSide} color={color} />
     </mesh>
   );
 }
 
 const BULB = new THREE.SphereGeometry(0.035, 10, 8);
-function StringLights({ scene, mood }: { scene: Scene3D; mood: Mood }) {
+/** the string lights: warm bulbs, or coloured ones (which cycle through the colours in the party mood) */
+function StringLights({ scene, ml, colour }: { scene: Scene3D; ml: MoodLights; colour: boolean }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const bulbs = useMemo(() => stringLights(scene.w, scene.d), [scene.w, scene.d]);
+  const col = useMemo(() => new THREE.Color(), []);
+  const paint = useCallback((t: number) => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    bulbs.forEach((_, i) => mesh.setColorAt(i, colour ? col.setHSL((i / 9 + t) % 1, 0.9, 0.6) : col.set(ml.lampColor)));
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }, [bulbs, colour, col, ml.lampColor]);
   useEffect(() => {
     const mesh = ref.current;
     if (!mesh) return;
@@ -359,11 +604,16 @@ function StringLights({ scene, mood }: { scene: Scene3D; mood: Mood }) {
     bulbs.forEach((b, i) => mesh.setMatrixAt(i, m.makeTranslation(b.x, b.y, b.z)));
     mesh.instanceMatrix.needsUpdate = true;
     mesh.computeBoundingSphere();
-  }, [bulbs]);
-  const evening = mood === "evening";
+    paint(0);
+  }, [bulbs, paint]);
+  useFrame(({ clock }) => {
+    if (colour && ml.cycle) paint(clock.getElapsedTime() * 0.15);
+  });
+  // brighter than white after dark, so the bloom picks them up
+  const glow = ml.night ? 2.6 * Math.max(0.6, ml.lamps) : 1;
   return (
-    <instancedMesh ref={ref} args={[BULB, undefined, bulbs.length]}>
-      <meshStandardMaterial color={evening ? "#ffe2a6" : "#f4efe4"} emissive="#ffc46b" emissiveIntensity={evening ? 3 : 0.2} toneMapped={!evening} />
+    <instancedMesh key={bulbs.length} ref={ref} args={[BULB, undefined, bulbs.length]}>
+      <meshBasicMaterial color={new THREE.Color(glow, glow, glow)} toneMapped={!ml.night} />
     </instancedMesh>
   );
 }
@@ -379,7 +629,7 @@ const GEOMETRY: Record<Shape, THREE.BufferGeometry> = {
 };
 
 /** all parts of one shape and material as one instanced mesh each */
-function Parts({ parts }: { parts: Part[] }) {
+function Parts({ parts, paints }: { parts: Part[]; paints: DecorPaints }) {
   const groups = useMemo(() => {
     const m = new Map<string, Part[]>();
     for (const p of parts) {
@@ -392,13 +642,13 @@ function Parts({ parts }: { parts: Part[] }) {
   const dance = parts.filter((p) => p.paint === "dance");
   return (
     <>
-      {groups.map(([k, list]) => <InstancedParts key={k} list={list} />)}
+      {groups.map(([k, list]) => <InstancedParts key={k} list={list} color={colourOf(list[0].paint, paints)} />)}
       {dance.map((p, i) => <DanceFloor key={i} p={p} />)}
     </>
   );
 }
 
-function InstancedParts({ list }: { list: Part[] }) {
+function InstancedParts({ list, color }: { list: Part[]; color: string }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const shape = list[0].shape;
   const paint = PAINT[list[0].paint];
@@ -423,7 +673,7 @@ function InstancedParts({ list }: { list: Part[] }) {
   const tiny = list[0].paint === "glass" || list[0].paint === "petal" || list[0].paint === "white";
   return (
     <instancedMesh ref={ref} args={[GEOMETRY[shape], undefined, list.length]} castShadow={!tiny && paint.opacity === undefined} receiveShadow>
-      <meshStandardMaterial color={paint.color} roughness={paint.roughness} metalness={paint.metalness ?? 0}
+      <meshStandardMaterial color={color} roughness={paint.roughness} metalness={paint.metalness ?? 0}
         {...(paint.emissive ? { emissive: paint.emissive, emissiveIntensity: paint.glow ?? 1, toneMapped: false } : {})}
         {...(paint.opacity !== undefined ? { transparent: true, opacity: paint.opacity, depthWrite: false } : {})}
         side={shape === "skirt" ? THREE.DoubleSide : THREE.FrontSide} />
@@ -457,7 +707,7 @@ function DanceFloor({ p }: { p: Part }) {
 
 const FLAME = new THREE.SphereGeometry(1, 12, 10);
 /** the visible flames and light heads; they glow under the bloom */
-function Glows({ glows, mood }: { glows: Glow[]; mood: Mood }) {
+function Glows({ glows, ml }: { glows: Glow[]; ml: MoodLights }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   useEffect(() => {
     const mesh = ref.current;
@@ -472,22 +722,22 @@ function Glows({ glows, mood }: { glows: Glow[]; mood: Mood }) {
     mesh.computeBoundingSphere();
   }, [glows]);
   if (!glows.length) return null;
-  const evening = mood === "evening";
   return (
     <instancedMesh ref={ref} args={[FLAME, undefined, glows.length]}>
-      <meshStandardMaterial color="#ffd089" emissive="#ffa23a" emissiveIntensity={evening ? 4 : 1.2} toneMapped={false} />
+      <meshStandardMaterial color="#ffd089" emissive="#ffa23a" emissiveIntensity={ml.night ? 4 * Math.max(0.7, ml.lamps) : 1.2} toneMapped={false} />
     </instancedMesh>
   );
 }
 
-// a Chiavari chair: a gold frame with a ladder back and slim legs, and a cushion in the seat's colour
+// a Chiavari chair (a frame with a ladder back and slim legs) or a wooden cross-back (an X in the back under a top
+// rail), with a cushion in the seat's colour; both use the same meshes, so switching only moves the back's rails
 const CUSH = new THREE.BoxGeometry(0.4, 0.05, 0.38);
 const FRAME = new THREE.BoxGeometry(0.44, 0.03, 0.42);
 const POST = new THREE.CylinderGeometry(0.014, 0.016, 0.5, 8);
 const RAIL = new THREE.BoxGeometry(0.38, 0.022, 0.022);
 const LEG = new THREE.CylinderGeometry(0.014, 0.018, HEIGHTS.chairSeat, 8);
 
-function Chairs({ scene, tone, onHover }: { scene: Scene3D; tone: (c: Scene3D["chairs"][number]) => Tone | undefined; onHover?: (i: number, e: ThreeEvent<PointerEvent>) => void }) {
+function Chairs({ scene, paints, tone, onHover }: { scene: Scene3D; paints: DecorPaints; tone: (c: Scene3D["chairs"][number]) => Tone | undefined; onHover?: (i: number, e: ThreeEvent<PointerEvent>) => void }) {
   const cushion = useRef<THREE.InstancedMesh>(null);
   const frame = useRef<THREE.InstancedMesh>(null);
   const posts = useRef<THREE.InstancedMesh>(null);
@@ -502,36 +752,118 @@ function Chairs({ scene, tone, onHover }: { scene: Scene3D; tone: (c: Scene3D["c
     const one = new THREE.Vector3(1, 1, 1);
     const col = new THREE.Color();
     const S = HEIGHTS.chairSeat;
+    // the back's four rails: a ladder, or a top rail, a low rail and the two bars of the X
+    const back: { y: number; tilt: number; len: number }[] = scene.chairStyle === "crossback"
+      ? [{ y: 0.48, tilt: 0, len: 1.05 }, { y: 0.06, tilt: 0, len: 1 }, { y: 0.27, tilt: 0.86, len: 1.4 }, { y: 0.27, tilt: -0.86, len: 1.4 }]
+      : [0.12, 0.24, 0.36, 0.48].map((y) => ({ y, tilt: 0, len: 1 }));
+    const railM = back.map((r) => new THREE.Matrix4().compose(new THREE.Vector3(0, S + r.y, -0.2), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), r.tilt), new THREE.Vector3(r.len, 1, 1)));
     scene.chairs.forEach((c, i) => {
       base.compose(new THREE.Vector3(c.x, 0, c.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), c.rotY), one);
       frame.current!.setMatrixAt(i, m.multiplyMatrices(base, off.makeTranslation(0, S - 0.015, 0)));
       cushion.current!.setMatrixAt(i, m.multiplyMatrices(base, off.makeTranslation(0, S + 0.025, 0.01)));
       [-0.19, 0.19].forEach((lx, k) => posts.current!.setMatrixAt(i * 2 + k, m.multiplyMatrices(base, off.makeTranslation(lx, S + 0.25, -0.2))));
-      [0.12, 0.24, 0.36, 0.48].forEach((y, k) => rails.current!.setMatrixAt(i * 4 + k, m.multiplyMatrices(base, off.makeTranslation(0, S + y, -0.2))));
+      railM.forEach((r, k) => rails.current!.setMatrixAt(i * 4 + k, m.multiplyMatrices(base, r)));
       [[-0.19, -0.19], [0.19, -0.19], [-0.19, 0.19], [0.19, 0.19]].forEach(([lx, lz], k) =>
         legs.current!.setMatrixAt(i * 4 + k, m.multiplyMatrices(base, off.makeTranslation(lx, S / 2, lz))));
       const t = tone(c);
-      cushion.current!.setColorAt(i, col.set(t ? TONE_COLOR[t] : CUSHION));
+      cushion.current!.setColorAt(i, col.set(t ? TONE_COLOR[t] : paints.chairCushion));
     });
     for (const mesh of [cushion.current, frame.current, posts.current, rails.current, legs.current]) {
       mesh.instanceMatrix.needsUpdate = true;
       mesh.computeBoundingSphere();
     }
     if (cushion.current.instanceColor) cushion.current.instanceColor.needsUpdate = true;
-  }, [scene.chairs, tone, n]);
+  }, [scene.chairs, scene.chairStyle, tone, n, paints.chairCushion]);
   if (!n) return null;
-  const gold = <meshStandardMaterial color="#d4b36f" roughness={0.3} metalness={0.85} />;
+  const metal = <meshStandardMaterial color={paints.chairFrame} roughness={paints.chairMetal ? 0.3 : 0.6} metalness={paints.chairMetal ? 0.85 : 0} />;
   return (
     <>
       <instancedMesh ref={cushion} args={[CUSH, undefined, n]} castShadow receiveShadow
         onPointerMove={onHover ? (e) => { e.stopPropagation(); if (e.instanceId !== undefined) onHover(e.instanceId, e); } : undefined}>
         <meshStandardMaterial roughness={0.85} />
       </instancedMesh>
-      <instancedMesh ref={frame} args={[FRAME, undefined, n]} castShadow>{gold}</instancedMesh>
-      <instancedMesh ref={posts} args={[POST, undefined, n * 2]} castShadow>{gold}</instancedMesh>
-      <instancedMesh ref={rails} args={[RAIL, undefined, n * 4]} castShadow>{gold}</instancedMesh>
-      <instancedMesh ref={legs} args={[LEG, undefined, n * 4]} castShadow>{gold}</instancedMesh>
+      <instancedMesh ref={frame} args={[FRAME, undefined, n]} castShadow>{metal}</instancedMesh>
+      <instancedMesh ref={posts} args={[POST, undefined, n * 2]} castShadow>{metal}</instancedMesh>
+      <instancedMesh ref={rails} args={[RAIL, undefined, n * 4]} castShadow>{metal}</instancedMesh>
+      <instancedMesh ref={legs} args={[LEG, undefined, n * 4]} castShadow>{metal}</instancedMesh>
     </>
+  );
+}
+
+const SPARK = new THREE.SphereGeometry(1, 6, 4);
+const SPARK_LIFE = 4.5;
+/**
+ * ✨ a one-shot burst: two cold-spark fountains in front of the stage (or the room's focus) and a few bursts overhead.
+ * One instanced mesh of particles with simple gravity; it unmounts itself when the last spark is out.
+ */
+function Sparks({ scene, onDone }: { scene: Scene3D; onDone: () => void }) {
+  const ref = useRef<THREE.InstancedMesh>(null);
+  const start = useRef<number | null>(null);
+  const done = useRef(false);
+  const ps = useMemo(() => {
+    const out: { born: number; life: number; p: THREE.Vector3; v: THREE.Vector3; g: number; drag: number; color: THREE.Color; size: number }[] = [];
+    const fx = Math.max(1, Math.min(scene.w - 1, scene.focus.x));
+    const fz = Math.max(1, Math.min(scene.d - 1, scene.focus.z + 2.5));
+    // fountains: a steady jet of gold sparks for 2.5 s
+    for (const dx of [-1.6, 1.6]) {
+      for (let i = 0; i < 220; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const s = 0.25 + Math.random() * 0.45;
+        out.push({ born: (i / 220) * 2.5, life: 0.9 + Math.random() * 0.6, p: new THREE.Vector3(fx + dx, 0.15, fz), v: new THREE.Vector3(Math.cos(a) * s, 3.4 + Math.random() * 1.2, Math.sin(a) * s),
+          g: 5.5, drag: 0.3, color: new THREE.Color().setHSL(0.11 + Math.random() * 0.03, 1, 0.65), size: 0.018 });
+      }
+    }
+    // bursts: a sphere of coloured sparks just under the ceiling
+    for (let b = 0; b < 4; b++) {
+      const at = new THREE.Vector3(scene.w * (0.25 + Math.random() * 0.5), HEIGHTS.room - 0.9 - Math.random() * 0.5, scene.d * (0.25 + Math.random() * 0.5));
+      const hue = Math.random();
+      for (let i = 0; i < 140; i++) {
+        const v = new THREE.Vector3().randomDirection().multiplyScalar(1.6 + Math.random() * 0.6);
+        out.push({ born: 0.4 + b * 0.55, life: 1.4 + Math.random() * 0.6, p: at.clone(), v, g: 1.2, drag: 1.6, color: new THREE.Color().setHSL((hue + Math.random() * 0.08) % 1, 1, 0.6), size: 0.025 });
+      }
+    }
+    return out;
+  }, [scene.w, scene.d, scene.focus.x, scene.focus.z]);
+  const m = useMemo(() => new THREE.Matrix4(), []);
+  const q = useMemo(() => new THREE.Quaternion(), []);
+  const pos = useMemo(() => new THREE.Vector3(), []);
+  const sc = useMemo(() => new THREE.Vector3(), []);
+  useEffect(() => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    ps.forEach((s, i) => mesh.setColorAt(i, s.color.clone().multiplyScalar(3)));
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }, [ps]);
+  useFrame(({ clock }) => {
+    const mesh = ref.current;
+    if (!mesh || done.current) return;
+    const now = clock.getElapsedTime();
+    if (start.current === null) start.current = now;
+    const t = now - start.current;
+    ps.forEach((s, i) => {
+      const age = t - s.born;
+      if (age < 0 || age > s.life) {
+        mesh.setMatrixAt(i, m.makeScale(0, 0, 0));
+        return;
+      }
+      // closed form for gravity with a light drag
+      const k = (1 - Math.exp(-s.drag * age)) / s.drag;
+      pos.set(s.p.x + s.v.x * k, s.p.y + s.v.y * k - 0.5 * s.g * age * age, s.p.z + s.v.z * k);
+      if (pos.y < 0.02) pos.y = 0.02;
+      const fade = 1 - age / s.life;
+      sc.setScalar(s.size * (0.4 + fade));
+      mesh.setMatrixAt(i, m.compose(pos, q, sc));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    if (t > SPARK_LIFE + 0.5) {
+      done.current = true;
+      onDone();
+    }
+  });
+  return (
+    <instancedMesh ref={ref} args={[SPARK, undefined, ps.length]} frustumCulled={false}>
+      <meshBasicMaterial toneMapped={false} />
+    </instancedMesh>
   );
 }
 

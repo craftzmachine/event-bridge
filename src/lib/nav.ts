@@ -1,4 +1,4 @@
-// The signed-in apps. There's no menu: the Dashboard shows them as tiles, and every other page links back to it.
+// The signed-in apps: the sidebar lists them in groups (APP_GROUPS), and the Dashboard shows them as tiles.
 export type NavId = "dashboard" | "events" | "guests" | "invites" | "plans" | "studio" | "crm" | "tasks" | "vendors" | "questionnaires" | "portal" | "expenses" | "venues" | "visualize" | "help" | "settings";
 export type IconName = "home" | "calendar" | "file" | "wallet" | "pin" | "eye" | "users" | "check" | "book" | "list" | "heart" | "help" | "settings" | "seats" | "plan" | "mail";
 
@@ -27,9 +27,16 @@ export const APPS: AppItem[] = [
   { id: "visualize", label: "Visualize Proposal", description: "Password-protected, view-only links for clients", href: "#/visualize", icon: "eye" },
 ];
 
+/** the sidebar's groups, in order; every app appears in exactly one (nav.test.ts) */
+export const APP_GROUPS: { label: string; apps: AppItem["id"][] }[] = [
+  { label: "Weddings", apps: ["events", "guests", "invites", "plans"] },
+  { label: "Sales", apps: ["studio", "crm", "portal", "visualize"] },
+  { label: "Operations", apps: ["tasks", "vendors", "questionnaires", "expenses", "venues"] },
+];
+
 /** "#/expenses/company" → "expenses"; a hash outside the app (landing, login, a client's link) → null. */
 export function navCurrent(hash: string): NavId | null {
   const head = hash.replace(/^#\/?/, "").split("/")[0].toLowerCase();
-  if (head === "dashboard" || head === "help") return head;
+  if (head === "dashboard" || head === "help" || head === "settings") return head;
   return APPS.find((x) => x.id === head)?.id ?? null;
 }

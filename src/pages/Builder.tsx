@@ -29,7 +29,7 @@ import { byFunction, fnOf, functionHeading, functionsOf } from "../lib/functions
 import { functionTotals } from "../lib/totals";
 import { packageFromProposal, usePackages } from "../state/packages";
 import { applyGuests, capacityWarning, guestQty } from "../lib/guests";
-import { THEMES, useAppearance, type ThemeId } from "../state/appearance";
+import { THEMES, pageThemeOf, useAppearance, type ThemeId } from "../state/appearance";
 
 export default function Builder({
   proposal: p,
@@ -357,7 +357,7 @@ function Deliver({ p, set, onReauth }: StepProps & { onReauth: () => void }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   // the page keeps the theme picked for it last time, else the one the planner is using
-  const theme: ThemeId = THEMES.some((t) => t.id === p.pageTheme) ? (p.pageTheme as ThemeId) : siteTheme;
+  const theme: ThemeId = THEMES.some((t) => t.id === p.pageTheme) ? (p.pageTheme as ThemeId) : pageThemeOf(siteTheme);
   const setTheme = (t: ThemeId) => set({ pageTheme: t });
   const empty = !p.lines.length;
 

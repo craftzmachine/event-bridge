@@ -1,5 +1,6 @@
 // Company settings edited in the app (Settings page). They're saved on this device and laid over the files in
 // public/config: a field set here wins over brand.json, and a saved catalogue replaces catalog.json. Pure, so it's tested.
+import { validateLook, type BrandLook } from "./brandLook";
 import type { Brand, Catalog, CatalogElement, Category, ProposalPackage } from "../types";
 import { validateBrand, validateCatalog, validatePackages } from "../config/validate";
 
@@ -11,6 +12,8 @@ export type BrandOverrides = Partial<Pick<Brand, BrandField>>;
 export interface CompanySettings {
   brand?: BrandOverrides;
   catalog?: Catalog;
+  /** the company's own colours, fonts, corners and density (the "brand" theme) */
+  look?: BrandLook;
   savedAt?: string;
 }
 
@@ -118,6 +121,8 @@ export function readSettingsFile(x: unknown): CompanySettings | { error: string 
   if (!f || typeof f !== "object" || f.format !== SETTINGS_FORMAT) return { error: "That isn't an Event Bridge settings file." };
   const out: CompanySettings = {};
   if (f.brand) out.brand = cleanBrandOverrides(f.brand);
+  const look = validateLook((x as { look?: unknown }).look);
+  if (look) out.look = look;
   if (f.catalog) {
     const errs = validateCatalog(f.catalog);
     if (errs.length) return { error: `The catalogue in that file has a problem: ${errs[0]}` };

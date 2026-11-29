@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useState } from "react";
+import { readSavedLook } from "./brandLook";
 
 export const THEMES = [
   { id: "parinay", label: "Parinay", swatch: ["#fbf8f2", "#b79a68", "#241d18"] },
@@ -17,9 +18,11 @@ export const FONTS = [
 ] as const;
 
 export type ThemeId = (typeof THEMES)[number]["id"];
+/** the site's theme: one of THEMES, or "brand", the company's own look from Settings (staff only, never on client pages) */
+export type AppTheme = ThemeId | "brand";
 export type FontId = (typeof FONTS)[number]["id"];
 export interface Appearance {
-  theme: ThemeId;
+  theme: AppTheme;
   font: FontId;
 }
 
@@ -30,17 +33,26 @@ const OLD_KEY = "proposal-builder.appearance.v1";
 const DEFAULT: Appearance = { theme: "dark", font: "classic" };
 
 export function readAppearance(): Appearance {
+  const look = readSavedLook();
   try {
     const saved = localStorage.getItem(KEY);
     const old = saved === null ? (JSON.parse(localStorage.getItem(OLD_KEY) ?? "null") as Partial<Appearance> | null) : null;
     const a = saved !== null ? (JSON.parse(saved) as Partial<Appearance> | null) : { font: old?.font };
+    // a company that has made its own look opens in it, until someone picks another theme
+    const fallback: AppTheme = look ? "brand" : DEFAULT.theme;
     return {
-      theme: THEMES.some((t) => t.id === a?.theme) ? (a!.theme as ThemeId) : DEFAULT.theme,
+      theme: a?.theme === "brand" ? (look ? "brand" : DEFAULT.theme) : THEMES.some((t) => t.id === a?.theme) ? (a!.theme as ThemeId) : fallback,
       font: FONTS.some((f) => f.id === a?.font) ? (a!.font as FontId) : DEFAULT.font,
     };
   } catch {
-    return DEFAULT;
+    return { ...DEFAULT, theme: look ? "brand" : DEFAULT.theme };
   }
+}
+
+/** the theme to use for a page a client sees: the brand look stays inside the app, so it maps to its nearest built-in */
+export function pageThemeOf(theme: AppTheme): ThemeId {
+  if (theme !== "brand") return theme;
+  return readSavedLook()?.base === "dark" ? "dark" : "parinay";
 }
 
 /** Sets the data attributes the theme/font CSS keys off. Called before first render to avoid a flash. */
@@ -71,7 +83,7 @@ export function useAppearanceState() {
   return {
     ...a,
     nextFont,
-    setTheme: (theme: ThemeId) => update({ theme }),
+    setTheme: (theme: AppTheme) => update({ theme }),
     cycleFont: () => update({ font: nextFont.id }),
   };
 }

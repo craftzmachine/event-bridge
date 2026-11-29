@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { APPS, navCurrent } from "./nav";
+import { APP_GROUPS, APPS, navCurrent } from "./nav";
 
 describe("app navigation", () => {
   it("knows which app a URL belongs to", () => {
@@ -8,6 +8,7 @@ describe("app navigation", () => {
     expect(navCurrent("#/expenses/review/h-1")).toBe("expenses");
     expect(navCurrent("#/events/abc")).toBe("events");
     expect(navCurrent("#/Venues")).toBe("venues");
+    expect(navCurrent("#/settings")).toBe("settings");
     expect(navCurrent("#/")).toBeNull();
     expect(navCurrent("#/login")).toBeNull();
     expect(navCurrent("#/view/tok")).toBeNull();
@@ -21,5 +22,10 @@ describe("app navigation", () => {
       expect(a.href).toBe(`#/${a.id}`);
       expect(a.description.length).toBeGreaterThan(10);
     }
+  });
+
+  it("puts every app in exactly one sidebar group", () => {
+    const grouped = APP_GROUPS.flatMap((g) => g.apps);
+    expect([...grouped].sort()).toEqual(APPS.map((a) => a.id).sort());
   });
 });

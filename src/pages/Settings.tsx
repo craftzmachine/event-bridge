@@ -1,6 +1,6 @@
 // Company settings: the details, logo, money defaults, terms and catalogue a company would otherwise edit in
 // public/config. Saved on this device and laid over the files (src/lib/settings.ts); the layout uses Tailwind utilities.
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useMemo, useRef, useState, type ReactNode } from "react";
 import { useConfig } from "../config/context";
 import PageHeader from "../components/PageHeader";
 import { assetUrl } from "../lib/asset";
@@ -8,11 +8,17 @@ import { saveBlob } from "../lib/files";
 import { todayISO } from "../lib/format";
 import { BRAND_FIELDS, checkSettings, LOGO_MAX_BYTES, newElement, readSettingsFile, settingsFile, uniqueId, type BrandOverrides, type CompanySettings } from "../lib/settings";
 import { readSettings, writeSettings } from "../state/settings";
+import { applyBrandLook } from "../state/brandLook";
+import { useAppearance } from "../state/appearance";
+import type { BrandLook } from "../lib/brandLook";
+
+const BrandLookStudio = lazy(() => import("../components/settings/BrandLookStudio"));
 import type { Brand, Catalog, CatalogElement, Choice } from "../types";
 
-type Tab = "company" | "money" | "terms" | "catalogue" | "backup";
+type Tab = "company" | "look" | "money" | "terms" | "catalogue" | "backup";
 const TABS: { id: Tab; label: string }[] = [
   { id: "company", label: "Company" },
+  { id: "look", label: "Brand look" },
   { id: "money", label: "Logo & money" },
   { id: "terms", label: "Terms" },
   { id: "catalogue", label: "Catalogue" },
@@ -34,14 +40,18 @@ export default function Settings({ onSaved }: { onSaved: () => void }) {
   const [tab, setTab] = useState<Tab>("company");
   const [brand, setBrand] = useState<Brand>(config.brand);
   const [catalog, setCatalog] = useState<Catalog>(config.catalog);
+  const savedLook = useMemo(() => readSettings().look ?? null, []);
+  const [look, setLook] = useState<BrandLook | null>(savedLook);
+  const [lookSaved, setLookSaved] = useState<BrandLook | null>(savedLook);
+  const { setTheme } = useAppearance();
   const [errors, setErrors] = useState<string[]>([]);
   const [notice, setNotice] = useState("");
-  const dirty = !same(brand, config.brand) || !same(catalog, config.catalog);
+  const dirty = !same(brand, config.brand) || !same(catalog, config.catalog) || !same(look, lookSaved);
 
   const settings = (): CompanySettings => {
     const b = overridesOf(base.brand, brand);
     const c = same(catalog, base.catalog) ? undefined : catalog;
-    return { ...(b ? { brand: b } : {}), ...(c ? { catalog: c } : {}) };
+    return { ...(b ? { brand: b } : {}), ...(c ? { catalog: c } : {}), ...(look ? { look } : {}) };
   };
 
   const save = () => {
@@ -53,6 +63,11 @@ export default function Settings({ onSaved }: { onSaved: () => void }) {
       setErrors(["This browser wouldn't save the settings (storage is full or blocked). Try a smaller logo."]);
       return;
     }
+    // the brand look applies straight away; switching to it shows the result
+    const lookChanged = !same(look, lookSaved);
+    applyBrandLook(look);
+    setLookSaved(look);
+    if (lookChanged) setTheme(look ? "brand" : "dark");
     setNotice("Saved. New proposals and exports use these settings on this device.");
     onSaved();
   };
@@ -60,6 +75,10 @@ export default function Settings({ onSaved }: { onSaved: () => void }) {
   const resetAll = () => {
     if (!window.confirm("Go back to the company's original details and catalogue on this device? Your saved settings will be removed.")) return;
     writeSettings({});
+    applyBrandLook(null);
+    if (lookSaved) setTheme("dark");
+    setLook(null);
+    setLookSaved(null);
     setBrand(base.brand);
     setCatalog(base.catalog);
     setErrors([]);
@@ -127,6 +146,12 @@ export default function Settings({ onSaved }: { onSaved: () => void }) {
         </div>
       )}
 
+      {tab === "look" && (
+        <Suspense fallback={<p className="text-sm text-stone">Loading…</p>}>
+          <BrandLookStudio look={look} onChange={(l) => { setNotice(""); setLook(l); }} />
+        </Suspense>
+      )}
+
       {tab === "money" && (
         <div className="grid gap-6">
           <LogoCard logo={brand.logo} company={brand.company} baseLogo={base.brand.logo} onChange={(logo) => setB({ logo })} onError={(m) => setErrors([m])} />
@@ -155,6 +180,7 @@ export default function Settings({ onSaved }: { onSaved: () => void }) {
           onImport={(s) => {
             setBrand({ ...base.brand, ...(s.brand ?? {}), contact: { ...base.brand.contact, ...(s.brand?.contact ?? {}) } });
             setCatalog(s.catalog ?? base.catalog);
+            if (s.look) setLook(s.look);
             setErrors([]);
             setNotice("Imported. Check the sections, then Save changes.");
           }}
@@ -165,7 +191,7 @@ export default function Settings({ onSaved }: { onSaved: () => void }) {
       )}
 
       {/* the save bar stays in view while editing */}
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-card/95 backdrop-blur">
+      <div className="settings-bar fixed inset-x-0 bottom-0 z-20 border-t border-line bg-card/95 backdrop-blur">
         <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-3 px-[var(--gutter)] py-3 pr-[84px] sm:pr-[220px]">
           <div className="min-w-0 flex-1 text-sm" aria-live="polite">
             {errors.length ? (
