@@ -38,7 +38,12 @@ interface Invite {
   meals: string[];
   open: boolean;
   theme?: string;
-  fns: { id: string; label: string; date: string; venue: string }[];
+  design?: string;
+  couple?: [string, string];
+  headline?: string;
+  story?: string;
+  dress?: string;
+  fns: { id: string; label: string; date: string; venue: string; time?: string; venueName?: string; address?: string; map?: string }[];
   guests: { code: string; name: string; invited: number; fns: string[] }[];
 }
 
@@ -65,6 +70,12 @@ const isFnId = (s: unknown): s is string => typeof s === "string" && /^[A-Za-z0-
 const isDate = (s: unknown): s is string => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
 const text = (s: unknown, n: number) => (typeof s === "string" ? s.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, n) : "");
 const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
+// the invitation's designed parts; mirrored in src/lib/invite.ts, keep both in step
+const DESIGNS = ["kasavu", "floral", "temple", "minimal"];
+const isTime = (s: unknown): s is string => typeof s === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
+/** only Google Maps links, over https: a guest taps it, so nothing else is let through */
+export const isMapUrl = (s: unknown): s is string =>
+  typeof s === "string" && s.length <= 500 && /^https:\/\/((www\.)?google\.[a-z.]{2,8}\/maps|maps\.google\.[a-z.]{2,8}|maps\.app\.goo\.gl|goo\.gl\/maps)([/?#]|$)/i.test(s) && !/[\s"'<>]/.test(s);
 
 /** The same answer for a link that never existed, was turned off, or has a wrong code. */
 const GONE = "This RSVP link isn't active. Please ask the family for the latest link.";
@@ -85,7 +96,13 @@ export function validateInvite(raw: unknown): { invite: Invite } | { error: stri
   const fns = Array.isArray(x.fns) ? x.fns.slice(0, FNS_MAX).filter(isObj) : [];
   const cleanFns = fns
     .filter((f) => isFnId(f.id))
-    .map((f) => ({ id: f.id as string, label: text(f.label, 60) || "Celebration", date: isDate(f.date) ? f.date : "", venue: text(f.venue, 200) }));
+    .map((f) => ({
+      id: f.id as string, label: text(f.label, 60) || "Celebration", date: isDate(f.date) ? f.date : "", venue: text(f.venue, 200),
+      ...(isTime(f.time) ? { time: f.time } : {}),
+      ...(text(f.venueName, 120) ? { venueName: text(f.venueName, 120) } : {}),
+      ...(text(f.address, 300) ? { address: text(f.address, 300) } : {}),
+      ...(isMapUrl(f.map) ? { map: f.map } : {}),
+    }));
   if (!cleanFns.length) return { error: "Add at least one function to invite guests to." };
   const fnIds = new Set(cleanFns.map((f) => f.id));
   const guests = Array.isArray(x.guests) ? x.guests : [];
@@ -112,6 +129,11 @@ export function validateInvite(raw: unknown): { invite: Invite } | { error: stri
       meals,
       open: x.open === true,
       ...(theme ? { theme } : {}),
+      ...(x.design !== undefined ? { design: DESIGNS.includes(x.design as string) ? (x.design as string) : "kasavu" } : {}),
+      ...(Array.isArray(x.couple) && (text(x.couple[0], 60) || text(x.couple[1], 60)) ? { couple: [text(x.couple[0], 60), text(x.couple[1], 60)] as [string, string] } : {}),
+      ...(text(x.headline, 120) ? { headline: text(x.headline, 120) } : {}),
+      ...(text(x.story, 1500) ? { story: text(x.story, 1500) } : {}),
+      ...(text(x.dress, 200) ? { dress: text(x.dress, 200) } : {}),
       fns: cleanFns,
       guests: cleanGuests,
     },

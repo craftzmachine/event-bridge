@@ -387,6 +387,8 @@ export interface Guest {
   note?: string;
   /** when they last answered (ISO) */
   repliedAt?: string;
+  /** when the team last sent them their invitation on WhatsApp (ISO) */
+  sentAt?: string;
   /** "rsvp" when they added themselves through an open RSVP link */
   source?: "team" | "rsvp";
 }
@@ -403,6 +405,28 @@ export interface RsvpSettings {
   message?: string;
   /** a fingerprint of what was last sent to the server, to tell when the link needs updating */
   synced?: string;
+  /** the invitation's look (drawn designs; no photos) */
+  design?: InviteDesign;
+  /** the two names, shown in script */
+  couple?: [string, string];
+  headline?: string;
+  story?: string;
+  dress?: string;
+  /** per function id: when and where exactly */
+  details?: Record<string, FunctionDetails>;
+  /** the WhatsApp message; {name}, {link} and {date} are filled in for each guest */
+  waText?: string;
+}
+
+export type InviteDesign = "kasavu" | "floral" | "temple" | "minimal";
+
+export interface FunctionDetails {
+  /** HH:MM, 24-hour */
+  time?: string;
+  venueName?: string;
+  address?: string;
+  /** a Google Maps link */
+  map?: string;
 }
 
 export interface GuestList {

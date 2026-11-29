@@ -1,17 +1,16 @@
 // The wedding workspace's Guests tab: the guest list, RSVP totals per function, and the RSVP link guests answer on.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import type { Guest, Proposal, RsvpSettings, RsvpStatus } from "../types";
-import { useConfig } from "../config/context";
+import type { Guest, Proposal, RsvpStatus } from "../types";
 import { api, ApiError } from "../lib/api";
 import { functionHeading } from "../lib/functions";
 import {
-  GUEST_LIMIT, MEALS_DEFAULT, PARTY_MAX, SIDES, STATUS_LABEL, confirmedHeadcount, guestFunctions, inviteKey, importGuests, inviteMessage, inviteSnapshot,
+  GUEST_LIMIT, PARTY_MAX, SIDES, STATUS_LABEL, confirmedHeadcount, guestFunctions, importGuests, inviteMessage,
   invitedTo, listOf, mergeRsvp, newGuest, rsvpLink, rsvpSummary, statusOf, type WireReply,
 } from "../lib/guestList";
 import { waLink, waNumber } from "../lib/whatsapp";
-import { useCopy } from "./ShareResult";
 import EmptyState from "./EmptyState";
+import RsvpDesigner, { coupleTitle } from "./rsvp/RsvpDesigner";
 
 type Update = (fn: (cur: Proposal) => Proposal) => void;
 const STATUS_TONE: Record<RsvpStatus | "pending", string> = {
@@ -80,7 +79,7 @@ export default function GuestList({ p, onUpdate }: { p: Proposal; onUpdate: Upda
         ))}
       </section>
 
-      <RsvpCard p={p} onUpdate={onUpdate} syncNote={syncNote} />
+      <RsvpDesigner p={p} onUpdate={onUpdate} syncNote={syncNote} />
 
       <section className="rounded-lg border border-line bg-card p-4 sm:p-5" aria-labelledby="guests-title">
         <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -124,7 +123,7 @@ export default function GuestList({ p, onUpdate }: { p: Proposal; onUpdate: Upda
                 </thead>
                 <tbody>
                   {shown.map((g) => (
-                    <GuestRow key={g.id} p={p} g={g} onEdit={() => setEditing(g)} />
+                    <GuestRow key={g.id} p={p} g={g} onEdit={() => setEditing(g)} onSent={() => setGuests((gs) => gs.map((x) => (x.id === g.id ? { ...x, sentAt: new Date().toISOString() } : x)))} />
                   ))}
                 </tbody>
               </table>
@@ -165,7 +164,7 @@ export default function GuestList({ p, onUpdate }: { p: Proposal; onUpdate: Upda
   );
 }
 
-function GuestRow({ p, g, onEdit }: { p: Proposal; g: Guest; onEdit: () => void }) {
+function GuestRow({ p, g, onEdit, onSent }: { p: Proposal; g: Guest; onEdit: () => void; onSent: () => void }) {
   const fns = guestFunctions(p);
   const invited = invitedTo(p, g);
   const token = p.guestList?.rsvp?.token;
@@ -195,97 +194,13 @@ function GuestRow({ p, g, onEdit }: { p: Proposal; g: Guest; onEdit: () => void 
       <td className="text-sm text-ink-2">{g.meal ?? ""}{g.dietary ? <div className="text-xs text-stone">{g.dietary}</div> : null}</td>
       <td className="whitespace-nowrap text-right">
         {link && (
-          <a className="btn-ghost btn-sm" href={waLink(wa, inviteMessage(g, p.client.name || "our wedding", link, p.guestList?.rsvp?.deadline))} target="_blank" rel="noopener noreferrer" title="Send their personal RSVP link">
-            WhatsApp
+          <a className="btn-ghost btn-sm" href={waLink(wa, inviteMessage(g, coupleTitle(p), link, p.guestList?.rsvp?.deadline, p.guestList?.rsvp?.waText))} target="_blank" rel="noopener noreferrer"
+            title={g.sentAt ? `Sent ${new Date(g.sentAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}; send again` : "Send their personal RSVP link"} onClick={onSent}>
+            {g.sentAt ? "Sent ✓" : "WhatsApp"}
           </a>
         )}
       </td>
     </tr>
-  );
-}
-
-function RsvpCard({ p, onUpdate, syncNote }: { p: Proposal; onUpdate: Update; syncNote: string }) {
-  const { brand } = useConfig();
-  const rsvp: RsvpSettings = listOf(p).rsvp ?? { meals: MEALS_DEFAULT, open: false };
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const { copied, copy } = useCopy();
-  const set = (patch: Partial<RsvpSettings>) => onUpdate((cur) => ({ ...cur, guestList: { ...listOf(cur), rsvp: { ...(listOf(cur).rsvp ?? { meals: MEALS_DEFAULT, open: false }), ...patch } } }));
-  const live = !!rsvp.shareId && !!rsvp.token;
-  const fingerprint = inviteKey(inviteSnapshot(p, brand, rsvp));
-  const stale = live && rsvp.synced !== fingerprint;
-
-  const send = async () => {
-    setBusy(true);
-    setError("");
-    try {
-      const invite = inviteSnapshot(p, brand, rsvp);
-      const r = live
-        ? await api<{ rsvp: { id: string; token: string } }>(`staff/rsvp?id=${rsvp.shareId}`, { method: "PUT", json: { invite } })
-        : await api<{ rsvp: { id: string; token: string } }>("staff/rsvp", { method: "POST", json: { invite, proposalId: p.id } });
-      set({ shareId: r.rsvp.id, token: r.rsvp.token, synced: inviteKey(invite) });
-    } catch (e) {
-      const err = e as ApiError;
-      if (err.status === 404) set({ shareId: undefined, token: undefined, synced: undefined });
-      setError(err.status === 0 ? "Couldn't reach the RSVP service. Check the connection, or ask your admin to set up sharing." : err.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const turnOff = async () => {
-    if (!window.confirm("Turn off the RSVP link? Guests won't be able to open it. Replies already in stay on the list.")) return;
-    setBusy(true);
-    try {
-      await api(`staff/rsvp?id=${rsvp.shareId}`, { method: "DELETE" });
-    } catch {
-      /* already gone */
-    }
-    set({ shareId: undefined, token: undefined, synced: undefined });
-    setBusy(false);
-  };
-
-  const openLink = live ? rsvpLink(rsvp.token!) : "";
-  return (
-    <section className="rounded-lg border border-line bg-card p-4 sm:p-5" aria-labelledby="rsvp-title">
-      <div className="mb-4 flex flex-wrap items-start gap-3">
-        <div className="mr-auto">
-          <h2 id="rsvp-title" className="m-0 font-serif text-2xl text-ink">RSVP link</h2>
-          <p className="m-0 mt-1 text-sm text-ink-2">
-            {live ? "Live. Each guest's WhatsApp button sends their personal link; they see only their own invitation." : "Guests answer per function on their phone, and their replies come back here."}
-          </p>
-        </div>
-        {live && <button type="button" className="link-btn link-danger" disabled={busy} onClick={turnOff}>Turn off</button>}
-        <button type="button" className="btn-primary btn-sm" disabled={busy || !listOf(p).guests.length && !rsvp.open} onClick={send}>
-          {busy ? "Saving…" : live ? (stale ? "Update RSVP link" : "Up to date") : "Create RSVP link"}
-        </button>
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="field">
-          <span>Reply by</span>
-          <input type="date" value={rsvp.deadline ?? ""} onChange={(e) => set({ deadline: e.target.value || undefined })} />
-        </label>
-        <label className="field">
-          <span>Meal choices <small className="text-stone">(comma separated; blank for none)</small></span>
-          <input value={rsvp.meals.join(", ")} onChange={(e) => set({ meals: e.target.value.split(",").map((m) => m.trimStart()) })} />
-        </label>
-        <label className="field sm:col-span-2">
-          <span>Message to guests <small className="text-stone">(optional)</small></span>
-          <textarea rows={2} maxLength={1000} value={rsvp.message ?? ""} onChange={(e) => set({ message: e.target.value })} />
-        </label>
-        <label className="check sm:col-span-2">
-          <input type="checkbox" checked={rsvp.open} onChange={(e) => set({ open: e.target.checked })} />
-          Let people who aren't on the list reply with their name and phone (an open link to share in a group)
-        </label>
-      </div>
-      {live && rsvp.open && (
-        <div className="mt-4 flex flex-wrap items-center gap-2 rounded-md border border-line bg-paper-2 p-3 text-sm">
-          <code className="min-w-0 flex-1 truncate">{openLink}</code>
-          <button type="button" className="btn-ghost btn-sm" onClick={() => copy("open", openLink)}>{copied === "open" ? "Copied" : "Copy open link"}</button>
-        </div>
-      )}
-      {stale && <p className="m-0 mt-3 text-xs text-gold-text">You've changed guests or details since the link was last updated. Update it so guests see the latest.</p>}
-      {(error || syncNote) && <p className="m-0 mt-3 text-sm text-danger-ink" role="alert">{error || syncNote}</p>}
-    </section>
   );
 }
 

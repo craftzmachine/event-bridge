@@ -14,7 +14,7 @@ export interface HelpShortcut {
 }
 
 /** the drawn illustrations (src/components/help/figures.tsx); their numbered callouts match the topic's steps */
-export const FIGURES = ["dashboard", "studio", "share", "events", "guests", "layout", "seating", "expenses", "portal", "crm"] as const;
+export const FIGURES = ["dashboard", "studio", "share", "events", "guests", "layout", "seating", "expenses", "portal", "crm", "invite"] as const;
 export type FigureId = (typeof FIGURES)[number];
 
 export type HelpGroup = "start" | "apps" | "more";
@@ -265,7 +265,7 @@ export const HELP: HelpTopic[] = [
       "Open Guests & Seating from the Dashboard. Every wedding is listed with its guests, replies and seating; Guests, Layout and Seating open that wedding's tab. (They're also tabs in each wedding's workspace under Events.)",
       "Add guests one household at a time (name, phone, side, group, how many people), or Paste a list straight from Excel or Google Sheets.",
       "Untick the functions a household isn't invited to. Everyone starts invited to all of them.",
-      "In RSVP link, set a reply-by date and meal choices, then Create RSVP link.",
+      "In RSVP invitation, design it step by step (design, words, each function's time and place, replies) with a live phone preview beside it, then Create RSVP link. See RSVP Maker for the details.",
       "Each guest's WhatsApp button opens a message with their personal link. They see only their own invitation and answer Coming, Not sure or Not coming for each function, with how many and their meal.",
       "Replies come back when you open the Guests tab. The cards at the top count who's coming to each function.",
     ],
@@ -281,6 +281,27 @@ export const HELP: HelpTopic[] = [
     ],
     figure: "guests",
     related: ["layout", "events"],
+  }),
+  app("invites", {
+    summary: "Design each wedding's invitation, see it as guests will on their phone, and send everyone their own RSVP link.",
+    steps: [
+      "Open RSVP Maker from the Dashboard to see every wedding's invitation: its design, whether the link is live or needs updating, who's coming and who hasn't replied. Open designer takes you to the wedding's Guests tab.",
+      "Design: pick Kasavu, Floral, Temple or Minimal and the colours. The preview beside the steps shows exactly what guests see.",
+      "Words: the couple's names (shown in script), an opening line, a message, the dress code and their story.",
+      "Functions: for each function, the time, venue, address and a Google Maps link (in Google Maps, Share → Copy link). Guests get Get directions and Add to calendar.",
+      "Replies: the reply-by date, meal choices, and whether people not on the list may reply through an open link.",
+      "Share: Create RSVP link, then Send to the next guest opens WhatsApp with their personal link, one guest after another. Edit the message with {name}, {couple}, {link} and {date}.",
+    ],
+    tips: [
+      "Changed something after sending? The status says Needs update: press Update RSVP link and everyone's link shows the latest, without sending again.",
+      "Each guest's WhatsApp button in the list shows Sent ✓ once they've been sent theirs.",
+      "Invitations are drawn designs in your chosen colours; there are no photos to upload.",
+    ],
+    faqs: [
+      { q: "Can guests see each other's replies?", a: "No. A personal link shows only that household's invitation and reply. The open link asks for a name and phone and shows nothing about anyone else." },
+    ],
+    figure: "invite",
+    related: ["guests", "events"],
   }),
   app("plans", {
     summary: "Floor plans and seating that aren't tied to a wedding: a venue's standard layout, a mock-up for a pitch, or practice.",
@@ -336,7 +357,8 @@ export const HELP: HelpTopic[] = [
       "Grid of tables adds rows × columns of tables in one go; Renumber numbers them left to right, top to bottom; Image downloads the plan as a picture to send to the family or the venue.",
       "Select an item to type its exact size in metres, or pick a common size (mandap 4 × 4 to 8 × 8 m, stage, aisle, table sizes). Tables ▾ sets every table to the same number of seats or spreads a number of guests across them.",
       "The Counts panel totals tables, chairs and every item as you work; Inventory ▾ downloads the list for the rental vendor as PDF or Excel. New to it? Press 🎓 Tutorial for a step-by-step walk-through.",
-      "Press 3D (top right) to look round the room in 3D: Overview, Top, From the entrance, From the stage, or Walk (drag to look, W A S D or the arrow keys to move). Save image keeps a picture. In the Seating tab, the 3D chairs show who sits where. Switch back to 2D to make changes.",
+      "Press 3D (top right) to look round the dressed room: tables laid with chargers, plates and glasses, centrepieces with candles, Chiavari chairs, the draped stage, the mandap with its marigolds, string lights. Overview, Top, From the entrance and From the stage glide the camera there; Walk lets you walk round (W A S D or the arrow keys); ◎ Showcase slowly circles the room for showing the family.",
+      "In 3D, Evening gives warm light with glowing candles and string lights, Day bright daylight. High quality adds a soft glow round the lights (Standard is faster on phones). Labels hides the table numbers. Save image downloads a picture at twice the size with the plan's name along the bottom. In the Seating tab, the 3D cushions show the Colour by colours. Switch back to 2D to make changes.",
       "Save as a venue plan to reuse the room for the next wedding there.",
       "Seating flags anyone seated who has since said no, households split over tables, and people who lost a seat when a table changed.",
     ],

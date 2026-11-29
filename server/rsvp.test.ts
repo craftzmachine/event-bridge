@@ -131,4 +131,28 @@ describe("rsvp", () => {
     expect("invite" in ok && ok.invite.guests).toEqual([]);
     expect("invite" in ok && ok.invite.theme).toBeUndefined();
   });
+
+  it("keeps the invitation's design and details only when they're clean", () => {
+    const r = validateInvite({
+      ...invite(),
+      design: "neon",
+      couple: ["Priya", "  Arjun  "],
+      headline: "Together with their families",
+      dress: "x".repeat(400),
+      fns: [
+        { id: "f1", label: "Sangeet", date: "2027-02-13", venue: "Kovalam", time: "18:30", venueName: "Taj Green Cove", map: "https://maps.app.goo.gl/AbC" },
+        { id: "f2", label: "Wedding", date: "2027-02-14", venue: "Kovalam", time: "7pm", map: "javascript:alert(1)" },
+      ],
+    });
+    if (!("invite" in r)) throw new Error("rejected");
+    expect(r.invite.design).toBe("kasavu");
+    expect(r.invite.couple).toEqual(["Priya", "Arjun"]);
+    expect(r.invite.dress).toHaveLength(200);
+    expect(r.invite.fns[0]).toMatchObject({ time: "18:30", venueName: "Taj Green Cove", map: "https://maps.app.goo.gl/AbC" });
+    expect(r.invite.fns[1]).not.toHaveProperty("time");
+    expect(r.invite.fns[1]).not.toHaveProperty("map");
+    // an invitation made before the designer has none of it
+    const plain = validateInvite(invite());
+    expect("invite" in plain && plain.invite).not.toHaveProperty("design");
+  });
 });

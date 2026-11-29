@@ -1,6 +1,6 @@
 // The signed-in apps. There's no menu: the Dashboard shows them as tiles, and every other page links back to it.
-export type NavId = "dashboard" | "events" | "guests" | "plans" | "studio" | "crm" | "tasks" | "vendors" | "questionnaires" | "portal" | "expenses" | "venues" | "visualize" | "help" | "settings";
-export type IconName = "home" | "calendar" | "file" | "wallet" | "pin" | "eye" | "users" | "check" | "book" | "list" | "heart" | "help" | "settings" | "seats" | "plan";
+export type NavId = "dashboard" | "events" | "guests" | "invites" | "plans" | "studio" | "crm" | "tasks" | "vendors" | "questionnaires" | "portal" | "expenses" | "venues" | "visualize" | "help" | "settings";
+export type IconName = "home" | "calendar" | "file" | "wallet" | "pin" | "eye" | "users" | "check" | "book" | "list" | "heart" | "help" | "settings" | "seats" | "plan" | "mail";
 
 export interface AppItem {
   id: Exclude<NavId, "dashboard" | "help" | "settings">;
@@ -14,6 +14,7 @@ export interface AppItem {
 export const APPS: AppItem[] = [
   { id: "events", label: "Events", description: "Every wedding in play, each with its own workspace", href: "#/events", icon: "calendar" },
   { id: "guests", label: "Guests & Seating", description: "Guest lists, RSVP links, floor plans and seating for every wedding", href: "#/guests", icon: "seats" },
+  { id: "invites", label: "RSVP Maker", description: "Design each wedding's invitation and send everyone their RSVP link", href: "#/invites", icon: "mail" },
   { id: "plans", label: "Floor Plans", description: "Venue layouts, seating and chair counts that aren't tied to a wedding", href: "#/plans", icon: "plan" },
   { id: "studio", label: "Proposal Studio", description: "Build, price and send proposals", href: "#/studio", icon: "file" },
   { id: "crm", label: "CRM", description: "Enquiries from first message to booking, and your clients", href: "#/crm", icon: "users" },
