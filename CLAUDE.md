@@ -47,7 +47,7 @@ There is no linter configured. CI (`.github/workflows/ci.yml`, Node 22) runs `np
   - **Never on client pages:** `pageThemeOf(theme)` maps "brand" to `dark` or `parinay` for shared pages, the portal preview and `Proposal.pageTheme`, because `PAGE_THEMES` must match `THEMES`. Adding a token means deriving it here too.
 - **Logo:** a saved logo is a `data:` URL, so always build logo URLs with `assetUrl(brand.logo)` (`src/lib/asset.ts`), never `BASE_URL + brand.logo`. Web-page shares and the client view still show the site's own logo.
 - **Dashboard:** `SetupGuide` (`src/components/SetupGuide.tsx`) is a first-run checklist (settings, catalogue, first enquiry, proposal, share), hidden with `event-bridge.setup-hidden.v1`.
-- **Landing:** the pricing section reads `PLANS` (`src/lib/plans.ts`); keep it in step with section 2 of `docs/PRODUCT_PLAN.md`, and list only features that exist.
+- **Landing:** the pricing section reads `PLANS` (the three cards) and `PLAN_FEATURES` (the "Compare all features" table, grouped rows with `true`, `false` or a limit per plan) from `src/lib/plans.ts`; keep both in step with section 2 of `docs/PRODUCT_PLAN.md`, and list only features that exist. `plans.test.ts` checks every row has a value per plan, a bigger plan never loses a feature, and nothing says roadmap.
 
 **Element relevance** is tag-based: each element has `eventTypes` / `ceremonyStyles` arrays, `["*"]` meaning all; `elementFits()` in `src/config/context.ts` decides what the Elements step shows. `defaultPrice: null` means "as per actuals".
 
