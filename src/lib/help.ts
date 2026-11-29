@@ -57,16 +57,17 @@ export const HELP: HelpTopic[] = [
     icon: "home",
     group: "start",
     related: ["dashboard", "data", "shortcuts"],
-    summary: "Sign in, find your way from the Dashboard, and keep your work safe.",
+    summary: "Sign in, find your way with the sidebar and search, and keep your work safe.",
     steps: [
       "Sign in with your team account. You land on the Dashboard, the starting point for everything.",
-      "The apps bar at the top of the Dashboard opens each app. There are no menus: every page has ← Dashboard at the start of its breadcrumb to come back.",
-      "The top bar has the crest (back to the Dashboard), the theme and font buttons, Help, your email and Sign out.",
+      "The sidebar on the left has every app, grouped as Weddings, Sales and Operations, with Home at the top and Help and Settings at the bottom. Fold the sidebar shrinks it to icons; on a tablet, ☰ in the top bar slides it in.",
+      "The top bar has Search (Ctrl+K), the theme and font buttons, your account and Sign out.",
       "Your proposals, enquiries, vendors and tasks are saved in this browser automatically as you work.",
       "Back them up: on the Proposal Studio home, Back up all downloads a file you can Import on another device. A reminder appears if you haven't backed up for 7 days.",
     ],
     tips: [
-      "The theme button switches between Dark, Parinay, Solarized Light, Solarized Dark, Nord and White; Aa cycles the font. Both are remembered on this device.",
+      "The theme button switches between Our brand (once your company has made one in Settings → Brand look), Dark, Parinay, Solarized Light, Solarized Dark, Nord and White; Aa cycles the font. Both are remembered on this device.",
+      "The full manual, the admin & setup guide and the developer guide are under Documentation (#/docs), also linked from the Help page.",
       "Clearing the browser's site data deletes this device's work, so back up regularly.",
       "Each office app (CRM, Tasks, Vendors, Questionnaires) has its own Export and Import.",
       "Every app page has a ? button next to its title: it opens that app's guide beside your work, without leaving the page.",
@@ -99,7 +100,7 @@ export const HELP: HelpTopic[] = [
   app("events", {
     summary: "Every wedding in play, each with its own workspace for the checklist, coordination, payments and expenses.",
     steps: [
-      "Open Events from the Dashboard. Accepted proposals and anything with a date appear here.",
+      "Open Events in the sidebar. Accepted proposals and anything with a date appear here.",
       "Switch between Upcoming, Past and All, or search by client. Each row shows a countdown and checklist progress.",
       "Open a wedding to reach its workspace, with tabs: Overview, Guests, Layout, Seating, Checklist, Coordination, Questionnaires, Payments, Expenses and Proposal.",
       "Checklist: Start the checklist fills it from the team's list, each task due a set number of days before the first event date. Tick tasks off, or use the Board to move them between To do, Doing and Done.",
@@ -262,7 +263,7 @@ export const HELP: HelpTopic[] = [
   app("guests", {
     summary: "Keep each wedding's guest list, let guests answer from their phone, then draw the floor plan and seat them.",
     steps: [
-      "Open Guests & Seating from the Dashboard. Every wedding is listed with its guests, replies and seating; Guests, Layout and Seating open that wedding's tab. (They're also tabs in each wedding's workspace under Events.)",
+      "Open Guests & Seating in the sidebar. Every wedding is listed with its guests, replies and seating; Guests, Layout and Seating open that wedding's tab. (They're also tabs in each wedding's workspace under Events.)",
       "Add guests one household at a time (name, phone, side, group, how many people), or Paste a list straight from Excel or Google Sheets.",
       "Untick the functions a household isn't invited to. Everyone starts invited to all of them.",
       "In RSVP invitation, design it step by step (design, words, each function's time and place, replies) with a live phone preview beside it, then Create RSVP link. See RSVP Maker for the details.",
@@ -285,7 +286,7 @@ export const HELP: HelpTopic[] = [
   app("invites", {
     summary: "Design each wedding's invitation, see it as guests will on their phone, and send everyone their own RSVP link.",
     steps: [
-      "Open RSVP Maker from the Dashboard to see every wedding's invitation: its design, whether the link is live or needs updating, who's coming and who hasn't replied. Open designer takes you to the wedding's Guests tab.",
+      "Open RSVP Maker in the sidebar to see every wedding's invitation: its design, whether the link is live or needs updating, who's coming and who hasn't replied. Open designer takes you to the wedding's Guests tab.",
       "Design: pick Kasavu, Floral, Temple or Minimal and the colours. The preview beside the steps shows exactly what guests see.",
       "Words: the couple's names (shown in script), an opening line, a message, the dress code and their story.",
       "Functions: for each function, the time, venue, address and a Google Maps link (in Google Maps, Share → Copy link). Guests get Get directions and Add to calendar.",
@@ -306,7 +307,7 @@ export const HELP: HelpTopic[] = [
   app("plans", {
     summary: "Floor plans and seating that aren't tied to a wedding: a venue's standard layout, a mock-up for a pitch, or practice.",
     steps: [
-      "Open Floor Plans from the Dashboard and press New plan: a name, the venue and roughly how many guests.",
+      "Open Floor Plans in the sidebar and press New plan: a name, the venue and roughly how many guests.",
       "Layout: start from a starter sized for the guests, a saved venue plan or an empty room, then add tables, the mandap, an aisle and the rest (see Venue layout & seating).",
       "Guests: add households or paste a list from a spreadsheet (name, phone, side, group, people). There's no RSVP: everyone on the list is seated.",
       "Seating: drag households onto tables or use Auto-seat, as for a wedding.",
@@ -359,6 +360,8 @@ export const HELP: HelpTopic[] = [
       "The Counts panel totals tables, chairs and every item as you work; Inventory ▾ downloads the list for the rental vendor as PDF or Excel. New to it? Press 🎓 Tutorial for a step-by-step walk-through.",
       "Press 3D (top right) to look round the dressed room: tables laid with chargers, plates and glasses, centrepieces with candles, Chiavari chairs, the draped stage, the mandap with its marigolds, string lights. Overview, Top, From the entrance and From the stage glide the camera there; Walk lets you walk round (W A S D or the arrow keys); ◎ Showcase slowly circles the room for showing the family.",
       "In 3D, Evening gives warm light with glowing candles and string lights, Day bright daylight. High quality adds a soft glow round the lights (Standard is faster on phones). Labels hides the table numbers. Save image downloads a picture at twice the size with the plan's name along the bottom. In the Seating tab, the 3D cushions show the Colour by colours. Switch back to 2D to make changes.",
+      "In 3D, 🎨 Style dresses the room: a whole look (Kerala traditional, Royal, Garden party, Glamour night, Pastel dream) or Surprise me, then the mood, time of day, uplight colour, string lights, linen, chairs, flowers, drapes, carpet and floor. It's saved with the plan.",
+      "3D extras: 🪩 Dance lights over the dance floor, ✨ Sparklers for the entrance, and 📷 Photo mode for a clean picture to save.",
       "Save as a venue plan to reuse the room for the next wedding there.",
       "Seating flags anyone seated who has since said no, households split over tables, and people who lost a seat when a table changed.",
     ],
@@ -389,17 +392,20 @@ export const HELP: HelpTopic[] = [
     group: "more",
     related: ["studio", "data"],
     href: "#/settings",
-    summary: "Your company details, logo, money defaults, terms and catalogue, edited in the app.",
+    summary: "Your company details, brand look, logo, money defaults, terms and catalogue, edited in the app.",
     steps: [
-      "Open Settings from the top bar (the gear).",
+      "Open Settings at the bottom of the sidebar.",
       "Company: name, tagline, legal name, GSTIN, phone, email, address and the point of contact printed on proposals.",
+      "Brand look: start from a preset, then set your brand colour, background, text and dark-surface colours, the heading, body and script fonts, corners and spacing. The preview shows the result, and the checks say whether text stays readable.",
       "Logo & money: upload your logo (PNG, JPG, WebP or SVG under 400 KB), and set the co-ordination %, GST % and when the balance falls due.",
       "Terms: the standard terms printed on every proposal, one per line. Reorder them with the arrows.",
       "Catalogue: rename and reorder categories, and add, edit or remove elements with their unit, rate (or as per actuals), per-guest quantity, description and which occasions they suit.",
       "Press Save changes. New proposals and exports use them straight away.",
     ],
     tips: [
-      "Settings are saved on this device. Use Backup → Export settings, then Import settings on a colleague's device.",
+      "Settings are saved on this device. Use Backup → Export settings, then Import settings on a colleague's device; the brand look travels with them.",
+      "Your brand look is for the team's app only. Clients see shared proposals, the portal and RSVP pages in the page theme you choose when sharing.",
+      "If a colour would be hard to read, the brand look strengthens the text colour automatically and tells you.",
       "Reset to original goes back to the details and catalogue the site was published with.",
       "Proposals already made keep their own copy of each element, so editing the catalogue doesn't change them.",
     ],
