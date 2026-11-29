@@ -1,5 +1,6 @@
 // The company settings edited on the Settings page, kept on this device (see src/lib/settings.ts for the rules).
 import { cleanBrandOverrides, type CompanySettings } from "../lib/settings";
+import { validateLook } from "../lib/brandLook";
 import type { Catalog } from "../types";
 
 const KEY = "event-bridge.settings.v1";
@@ -11,6 +12,7 @@ export function readSettings(): CompanySettings {
     return {
       ...(x.brand ? { brand: cleanBrandOverrides(x.brand) } : {}),
       ...(x.catalog && typeof x.catalog === "object" ? { catalog: x.catalog as Catalog } : {}),
+      ...(validateLook(x.look) ? { look: validateLook(x.look)! } : {}),
       ...(typeof x.savedAt === "string" ? { savedAt: x.savedAt } : {}),
     };
   } catch {
@@ -21,7 +23,7 @@ export function readSettings(): CompanySettings {
 /** false when the browser refused (storage full or blocked) */
 export function writeSettings(s: CompanySettings): boolean {
   try {
-    if (!s.brand && !s.catalog) localStorage.removeItem(KEY);
+    if (!s.brand && !s.catalog && !s.look) localStorage.removeItem(KEY);
     else localStorage.setItem(KEY, JSON.stringify({ ...s, savedAt: new Date().toISOString() }));
     return true;
   } catch {

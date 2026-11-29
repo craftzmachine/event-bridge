@@ -5,8 +5,10 @@ import "./styles/app.css";
 import "./styles/tailwind.css";
 import App from "./App";
 import { applyAppearance, readAppearance } from "./state/appearance";
+import { applyBrandLook, readSavedLook } from "./state/brandLook";
 
-// apply the saved theme and font before the first paint
+// apply the company's brand look, then the saved theme and font, before the first paint
+applyBrandLook(readSavedLook());
 applyAppearance(readAppearance());
 
 createRoot(document.getElementById("root")!).render(

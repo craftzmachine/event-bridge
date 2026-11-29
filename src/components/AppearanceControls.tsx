@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { FONTS, THEMES, useAppearance } from "../state/appearance";
+import { readSavedLook } from "../state/brandLook";
+import { PRESETS } from "../lib/brandLook";
 
 /** Theme menu + font button. `onDark` styles them for the espresso hero/login panels. */
 export default function AppearanceControls({ onDark = false }: { onDark?: boolean }) {
@@ -20,7 +22,13 @@ export default function AppearanceControls({ onDark = false }: { onDark?: boolea
     };
   }, [open]);
 
-  const current = THEMES.find((t) => t.id === theme)!;
+  // the company's own look joins the list once it's been made in Settings → Brand look
+  const look = readSavedLook();
+  const options = [
+    ...(look ? [{ id: "brand" as const, label: "Our brand", swatch: [look.surface, look.accent, look.deep] }] : []),
+    ...THEMES.map((t) => ({ id: t.id, label: t.label, swatch: [...t.swatch] })),
+  ];
+  const current = options.find((t) => t.id === theme) ?? { id: theme, label: "Brand", swatch: [PRESETS[0].look.surface, PRESETS[0].look.accent, PRESETS[0].look.deep] };
   const fontLabel = FONTS.find((f) => f.id === font)!.label;
   return (
     <div className={`appearance ${onDark ? "on-dark" : ""}`} ref={ref}>
@@ -40,7 +48,7 @@ export default function AppearanceControls({ onDark = false }: { onDark?: boolea
       </button>
       {open && (
         <div className="ap-menu" role="menu" aria-label="Theme">
-          {THEMES.map((t) => (
+          {options.map((t) => (
             <button
               key={t.id}
               role="menuitemradio"

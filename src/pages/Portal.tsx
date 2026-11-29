@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import type { Proposal } from "../types";
 import { useConfig } from "../config/context";
 import type { useProposals } from "../state/proposals";
-import { THEMES, useAppearance, type ThemeId } from "../state/appearance";
+import { THEMES, pageThemeOf, useAppearance, type ThemeId } from "../state/appearance";
 import { api, ApiError, upload } from "../lib/api";
 import { EXPIRY_DAYS, generatePassword, shareLink, shortDate, type Share } from "../lib/shares";
 import { mergePortalAnswers, portalBytes, portalSnapshot, PORTAL_MAX_BYTES } from "../lib/portal";
@@ -76,7 +76,7 @@ export default function Portal({ store, onReauth }: { store: Store; onReauth: ()
   }, [shares]);
 
   async function update(p: Proposal, s: Share) {
-    const snapshot = portalSnapshot(p, catalog, brand, themeFor(p, theme), today);
+    const snapshot = portalSnapshot(p, catalog, brand, themeFor(p, pageThemeOf(theme)), today);
     if (portalBytes(snapshot) > PORTAL_MAX_BYTES) return setMsg("This portal is too large to share. Remove some questionnaires or tasks and try again.");
     setBusy(s.id);
     setMsg("");
@@ -220,7 +220,7 @@ function CreatePortal({ p, onCreated, onReauth, onClose }: { p: Proposal; onCrea
     setErr(null);
     if (!client.trim()) return setErr({ text: "Enter the family's name: it's shown on their portal and in the watermark." });
     if (password.length < 8) return setErr({ text: "Use a password of at least 8 characters, or generate one." });
-    const snapshot = portalSnapshot(p, catalog, brand, themeFor(p, theme));
+    const snapshot = portalSnapshot(p, catalog, brand, themeFor(p, pageThemeOf(theme)));
     if (portalBytes(snapshot) > PORTAL_MAX_BYTES) return setErr({ text: "This portal is too large to share. Remove some questionnaires or tasks and try again." });
     setBusy(true);
     try {
