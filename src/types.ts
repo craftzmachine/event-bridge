@@ -432,7 +432,9 @@ export interface InviteCard {
 }
 
 export type CardFont = "cormorant" | "playfair" | "lora" | "cinzel" | "poppins" | "inter" | "manrope" | "pinyon" | "greatvibes";
-export type CardOrnament = "kasavu" | "floral" | "temple" | "lamp" | "divider" | "mandala" | "leaves" | "frame";
+export type CardOrnament = "kasavu" | "floral" | "temple" | "lamp" | "divider" | "mandala" | "leaves" | "frame" | "lotus" | "toran" | "bells" | "rings" | "paisley" | "rangoli" | "corner" | "sparkle" | "swirl" | "peacock";
+export type CardShape = "rect" | "circle" | "line" | "arch" | "diamond" | "heart" | "star" | "hexagon";
+export type CardMask = "none" | "round" | "circle" | "arch" | "diamond" | "heart" | "hexagon";
 
 interface CardBase {
   id: string;
@@ -450,8 +452,8 @@ interface CardBase {
 
 export type CardEl =
   | (CardBase & { t: "text"; text: string; font: CardFont; size: number; color: string; weight: 400 | 500 | 600 | 700; italic?: boolean; align: "left" | "center" | "right"; line: number; spacing: number })
-  | (CardBase & { t: "image"; src: string; mask: "none" | "round" | "circle" | "arch"; fit: "cover" | "contain" })
-  | (CardBase & { t: "shape"; shape: "rect" | "circle" | "line" | "arch"; fill?: string; stroke?: string; strokeW?: number; radius?: number })
+  | (CardBase & { t: "image"; src: string; mask: CardMask; fit: "cover" | "contain" })
+  | (CardBase & { t: "shape"; shape: CardShape; fill?: string; stroke?: string; strokeW?: number; radius?: number })
   | (CardBase & { t: "orn"; orn: CardOrnament; color: string; color2?: string });
 
 export type InviteDesign = "kasavu" | "floral" | "temple" | "minimal";

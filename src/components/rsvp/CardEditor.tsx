@@ -6,11 +6,11 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from "react";
 import type { Brand, CardEl, InviteCard } from "../../types";
 import {
-  CARD_FONTS, CARD_ORNAMENTS, CARD_SWATCHES, TEMPLATES, alignEls, angleTo, cardImages, cleanCard, copyCard, duplicateEls, elBounds, imageEl,
+  CARD_FONTS, CARD_MASKS, CARD_ORNAMENTS, CARD_SHAPES, CARD_SWATCHES, photoMask, TEMPLATE_GROUPS, TEMPLATES, alignEls, angleTo, cardImages, cleanCard, copyCard, duplicateEls, elBounds, imageEl,
   keepsAspect, moveEl, newCard, ornEl, reorderEls, resizeEl, shapeEl, textEl, type AlignTo, type Edge, type TokenValues,
 } from "../../lib/inviteCard";
 import { snapGuides, type Box, type Guide } from "../../lib/layout";
-import CardSvg, { textLayout } from "./CardSvg";
+import CardSvg, { outlinePath, textLayout } from "./CardSvg";
 import { ORN_VIEW, ornamentArt } from "./cardOrnaments";
 import { addCardImage, useCardImages } from "../../state/cardImages";
 import { readTemplates, removeTemplate, saveTemplate } from "../../state/cardTemplates";
@@ -24,6 +24,13 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "background", label: "Background" },
   { id: "layers", label: "Layers" },
 ];
+/** the colours an ornament starts in: gold, with a flame, marigolds or a peacock's teal where it suits */
+const ornColours = (o: string): { color: string; color2: string } =>
+  o === "lamp" ? { color: "#b79a68", color2: "#ffb347" }
+  : o === "toran" ? { color: "#e8891c", color2: "#4f7a3a" }
+  : o === "peacock" ? { color: "#1f6f78", color2: "#d9b56a" }
+  : o === "lotus" ? { color: "#c76b86", color2: "#f6d9e0" }
+  : { color: "#b79a68", color2: "#e9dcc3" };
 const EDGES: Edge[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
 
 type Gesture =
@@ -33,7 +40,7 @@ type Gesture =
   | { kind: "box"; sx: number; sy: number; keep: string[] };
 
 const elLabel = (e: CardEl) =>
-  e.t === "text" ? (e.text.split("\n")[0] || "Text").slice(0, 28) : e.t === "image" ? "Photo" : e.t === "orn" ? CARD_ORNAMENTS.find((o) => o.id === e.orn)?.label ?? "Ornament" : `${e.shape[0].toUpperCase()}${e.shape.slice(1)}`;
+  e.t === "text" ? (e.text.split("\n")[0] || "Text").slice(0, 28) : e.t === "image" ? "Photo" : e.t === "orn" ? CARD_ORNAMENTS.find((o) => o.id === e.orn)?.label ?? "Ornament" : CARD_SHAPES.find((s) => s.id === e.shape)?.label ?? "Shape";
 
 export default function CardEditor({ initial, tokens, name, brand, onSave, onRemove, onClose }: {
   initial?: InviteCard;
@@ -342,7 +349,7 @@ export default function CardEditor({ initial, tokens, name, brand, onSave, onRem
         if (asBackground) commit({ ...latest.current, bg: { ...latest.current.bg, image: pic.id, imageOpacity: latest.current.bg.imageOpacity ?? 1 } });
         else if (target) {
           // fill the selected frame: the photo takes its place, shape and size
-          const mask = target.t === "image" ? target.mask : target.shape === "circle" ? "circle" : target.shape === "arch" ? "arch" : (target.radius ?? 0) > 0 ? "round" : "none";
+          const mask = target.t === "image" ? target.mask : photoMask(target);
           const img = imageEl(pic.id, pic, { x: target.x, y: target.y, w: target.w, h: target.h, rot: target.rot, mask });
           setEls((els) => els.map((x) => (x.id === target.id ? { ...img, id: target.id } : x)));
         } else add(imageEl(pic.id, pic));
@@ -404,18 +411,25 @@ export default function CardEditor({ initial, tokens, name, brand, onSave, onRem
               {tab === "templates" && (
                 <>
                   <p className="ce-hint">Start from a design; everything on it can be changed.</p>
-                  <div className="ce-thumbs">
-                    {TEMPLATES.map((t) => (
-                      <button key={t.id} type="button" onClick={() => applyTemplate(t.card())} title={t.label}>
-                        <CardSvg card={t.card()} tokens={tokens} images={{}} className="ce-thumb" label={t.label} />
-                        <span>{t.label}</span>
-                      </button>
-                    ))}
-                    <button type="button" onClick={() => applyTemplate(newCard())} title="Blank card">
-                      <span className="ce-thumb ce-blank" aria-hidden="true" />
-                      <span>Blank</span>
-                    </button>
-                  </div>
+                  {TEMPLATE_GROUPS.map((g, gi) => (
+                    <section key={g.id} className="ce-stack" aria-label={g.label}>
+                      <h3 className="ce-h">{g.label}</h3>
+                      <div className="ce-thumbs">
+                        {TEMPLATES.filter((t) => t.group === g.id).map((t) => (
+                          <button key={t.id} type="button" onClick={() => applyTemplate(t.card())} title={t.label}>
+                            <CardSvg card={t.card()} tokens={tokens} images={{}} className="ce-thumb" label={t.label} />
+                            <span>{t.label}</span>
+                          </button>
+                        ))}
+                        {gi === 0 && (
+                          <button type="button" onClick={() => applyTemplate(newCard())} title="Blank card">
+                            <span className="ce-thumb ce-blank" aria-hidden="true" />
+                            <span>Blank</span>
+                          </button>
+                        )}
+                      </div>
+                    </section>
+                  ))}
                   {mine.length > 0 && (
                     <>
                       <h3 className="ce-h">My templates</h3>
@@ -457,23 +471,23 @@ export default function CardEditor({ initial, tokens, name, brand, onSave, onRem
                   <h3 className="ce-h">Ornaments</h3>
                   <div className="ce-grid">
                     {CARD_ORNAMENTS.map((o) => (
-                      <button key={o.id} type="button" onClick={() => add(ornEl(o.id, { color: "#b79a68", color2: o.id === "lamp" ? "#ffb347" : "#e9dcc3" }))} title={o.label}>
-                        <svg viewBox={ORN_VIEW[o.id].vb} preserveAspectRatio="xMidYMid meet" aria-hidden="true">{ornamentArt(o.id, "#b79a68", o.id === "lamp" ? "#ffb347" : "#e9dcc3")}</svg>
+                      <button key={o.id} type="button" onClick={() => add(ornEl(o.id, ornColours(o.id)))} title={o.label}>
+                        <svg viewBox={ORN_VIEW[o.id].vb} preserveAspectRatio="xMidYMid meet" aria-hidden="true">{ornamentArt(o.id, ornColours(o.id).color, ornColours(o.id).color2)}</svg>
                         <span>{o.label}</span>
                       </button>
                     ))}
                   </div>
                   <h3 className="ce-h">Shapes and frames</h3>
                   <div className="ce-grid">
-                    {(["rect", "circle", "line", "arch"] as const).map((s) => (
-                      <button key={s} type="button" onClick={() => add(shapeEl(s))} title={s}>
+                    {CARD_SHAPES.map(({ id: s, label }) => (
+                      <button key={s} type="button" onClick={() => add(shapeEl(s))} title={label}>
                         <svg viewBox="0 0 60 60" aria-hidden="true">
                           {s === "rect" && <rect x="8" y="16" width="44" height="28" rx="4" fill="#e9dcc3" stroke="#b79a68" />}
                           {s === "circle" && <circle cx="30" cy="30" r="20" fill="#e9dcc3" stroke="#b79a68" />}
                           {s === "line" && <rect x="8" y="29" width="44" height="2" fill="#b79a68" />}
-                          {s === "arch" && <path d="M14 52 V30 A16 16 0 0 1 46 30 V52 Z" fill="#e9dcc3" stroke="#b79a68" />}
+                          {outlinePath(s, 12, 10, 36, 40) && <path d={outlinePath(s, 12, 10, 36, 40)!} fill="#e9dcc3" stroke="#b79a68" strokeLinejoin="round" />}
                         </svg>
-                        <span>{s === "rect" ? "Box" : s === "circle" ? "Circle" : s === "line" ? "Line" : "Arch"}</span>
+                        <span>{label}</span>
                       </button>
                     ))}
                   </div>
@@ -702,8 +716,8 @@ function Inspector({ el, onChange }: { el: CardEl; onChange: (fn: (e: CardEl) =>
       {el.t === "image" && (
         <>
           <div className="ce-seg" role="group" aria-label="Shape">
-            {(["none", "round", "circle", "arch"] as const).map((m) => (
-              <button key={m} type="button" aria-pressed={el.mask === m} className={el.mask === m ? "is-on" : ""} onClick={() => set({ mask: m })}>{m === "none" ? "Square" : m === "round" ? "Rounded" : m === "circle" ? "Circle" : "Arch"}</button>
+            {CARD_MASKS.map((m) => (
+              <button key={m.id} type="button" aria-pressed={el.mask === m.id} className={el.mask === m.id ? "is-on" : ""} onClick={() => set({ mask: m.id })}>{m.label}</button>
             ))}
           </div>
           <div className="ce-seg" role="group" aria-label="Fit">

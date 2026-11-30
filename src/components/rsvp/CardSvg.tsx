@@ -121,7 +121,8 @@ function Element({ el, tokens, images, textless, uid }: { el: CardEl; tokens: To
     const stroke = el.stroke;
     const sw = stroke ? el.strokeW ?? 2 : 0;
     if (el.shape === "circle") return <ellipse cx={el.x} cy={el.y} rx={el.w / 2} ry={el.h / 2} fill={fill} stroke={stroke} strokeWidth={sw} />;
-    if (el.shape === "arch") return <path d={archPath(x0, y0, el.w, el.h)} fill={fill} stroke={stroke} strokeWidth={sw} />;
+    const d = outlinePath(el.shape, x0, y0, el.w, el.h);
+    if (d) return <path d={d} fill={fill} stroke={stroke} strokeWidth={sw} strokeLinejoin="round" />;
     return <rect x={x0} y={y0} width={el.w} height={el.h} rx={el.shape === "rect" ? el.radius ?? 0 : el.h / 2} fill={fill} stroke={stroke} strokeWidth={sw} />;
   }
   const v = ORN_VIEW[el.orn];
@@ -141,10 +142,37 @@ export const archPath = (x: number, y: number, w: number, h: number) => {
   return `M${x} ${y + h} V${y + r} A${r} ${r} 0 0 1 ${x + w} ${y + r} V${y + h} Z`;
 };
 
+/** the outline of the path-drawn shapes and photo masks, in the box (x, y, w, h); null for boxes, circles and lines */
+export function outlinePath(kind: string, x: number, y: number, w: number, h: number): string | null {
+  const cx = x + w / 2;
+  const cy = y + h / 2;
+  switch (kind) {
+    case "arch":
+      return archPath(x, y, w, h);
+    case "diamond":
+      return `M${cx} ${y} L${x + w} ${cy} L${cx} ${y + h} L${x} ${cy} Z`;
+    case "hexagon":
+      return `M${x + w * 0.25} ${y} H${x + w * 0.75} L${x + w} ${cy} L${x + w * 0.75} ${y + h} H${x + w * 0.25} L${x} ${cy} Z`;
+    case "heart":
+      return `M${cx} ${y + h} C${x + w * 0.2} ${y + h * 0.72}, ${x} ${y + h * 0.5}, ${x} ${y + h * 0.28} C${x} ${y + h * 0.08}, ${x + w * 0.2} ${y}, ${x + w * 0.3} ${y} C${x + w * 0.4} ${y}, ${cx} ${y + h * 0.08}, ${cx} ${y + h * 0.22} C${cx} ${y + h * 0.08}, ${x + w * 0.6} ${y}, ${x + w * 0.7} ${y} C${x + w * 0.8} ${y}, ${x + w} ${y + h * 0.08}, ${x + w} ${y + h * 0.28} C${x + w} ${y + h * 0.5}, ${x + w * 0.8} ${y + h * 0.72}, ${cx} ${y + h} Z`;
+    case "star": {
+      const pts = Array.from({ length: 10 }, (_, i) => {
+        const a = (i * Math.PI) / 5 - Math.PI / 2;
+        const r = i % 2 ? 0.4 : 1;
+        return `${(cx + Math.cos(a) * r * w / 2).toFixed(1)} ${(cy + Math.sin(a) * r * h / 2 + h * 0.05).toFixed(1)}`;
+      });
+      return `M${pts.join(" L")} Z`;
+    }
+    default:
+      return null;
+  }
+}
+
 function MaskShape({ el }: { el: Extract<CardEl, { t: "image" }> }) {
   const x0 = el.x - el.w / 2;
   const y0 = el.y - el.h / 2;
   if (el.mask === "circle") return <ellipse cx={el.x} cy={el.y} rx={el.w / 2} ry={el.h / 2} />;
-  if (el.mask === "arch") return <path d={archPath(x0, y0, el.w, el.h)} />;
+  const d = outlinePath(el.mask, x0, y0, el.w, el.h);
+  if (d) return <path d={d} />;
   return <rect x={x0} y={y0} width={el.w} height={el.h} rx={el.mask === "round" ? Math.min(el.w, el.h) * 0.08 : 0} />;
 }

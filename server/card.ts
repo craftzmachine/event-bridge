@@ -9,8 +9,10 @@ export const CARD_IMAGES_MAX = 5;
 export const CARD_TEXT_MAX = 600;
 export const CARD_IMAGE_MAX_CHARS = 350_000;
 
-const FONT_IDS = ["cormorant", "playfair", "lora", "cinzel", "poppins", "inter", "manrope", "pinyon", "greatvibes"] as const;
-const ORN_IDS = ["kasavu", "floral", "temple", "lamp", "divider", "mandala", "leaves", "frame"] as const;
+export const FONT_IDS = ["cormorant", "playfair", "lora", "cinzel", "poppins", "inter", "manrope", "pinyon", "greatvibes"] as const;
+export const ORN_IDS = ["kasavu", "floral", "temple", "lamp", "divider", "mandala", "leaves", "frame", "lotus", "toran", "bells", "rings", "paisley", "rangoli", "corner", "sparkle", "swirl", "peacock"] as const;
+export const SHAPE_IDS = ["rect", "circle", "line", "arch", "diamond", "heart", "star", "hexagon"] as const;
+export const MASK_IDS = ["none", "round", "circle", "arch", "diamond", "heart", "hexagon"] as const;
 
 type Rec = Record<string, unknown>;
 export interface Card {
@@ -71,11 +73,11 @@ export function validateCard(raw: unknown): Card | null {
         spacing: num(e.spacing, -5, 40, 0),
       });
     } else if (e.t === "image" && isImageId(e.src)) {
-      els.push({ ...base, t: "image", src: e.src, mask: oneOf(e.mask, ["none", "round", "circle", "arch"] as const, "none"), fit: oneOf(e.fit, ["cover", "contain"] as const, "cover") });
+      els.push({ ...base, t: "image", src: e.src, mask: oneOf(e.mask, MASK_IDS, "none"), fit: oneOf(e.fit, ["cover", "contain"] as const, "cover") });
     } else if (e.t === "shape") {
       els.push({
         ...base, t: "shape",
-        shape: oneOf(e.shape, ["rect", "circle", "line", "arch"] as const, "rect"),
+        shape: oneOf(e.shape, SHAPE_IDS, "rect"),
         ...(hex(e.fill) ? { fill: e.fill.toLowerCase() } : {}),
         ...(hex(e.stroke) ? { stroke: e.stroke.toLowerCase(), strokeW: num(e.strokeW, 0, 60, 2) } : {}),
         ...(e.radius !== undefined ? { radius: num(e.radius, 0, 500, 0) } : {}),

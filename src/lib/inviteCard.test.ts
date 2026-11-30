@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { alignEls, cardImages, cleanCard, fillTokens, layoutText, reorderEls, resizeEl, TEMPLATES, textEl, type Measure } from "./inviteCard";
+import { alignEls, CARD_FONTS, CARD_MASKS, CARD_ORNAMENTS, CARD_SHAPES, cardImages, cleanCard, fillTokens, layoutText, reorderEls, resizeEl, TEMPLATE_GROUPS, TEMPLATES, textEl, type Measure } from "./inviteCard";
+import { FONT_IDS, MASK_IDS, ORN_IDS, SHAPE_IDS } from "../../server/card";
 import type { CardEl } from "../types";
 
 // every character 10 units wide at size 20, whatever the font
@@ -52,7 +53,16 @@ describe("invitation card", () => {
     expect(cardImages(c)).toHaveLength(5);
   });
 
-  it("ships templates that are already clean", () => {
+  it("keeps the server's card lists in step", () => {
+    expect([...FONT_IDS]).toEqual(CARD_FONTS.map((f) => f.id));
+    expect([...ORN_IDS]).toEqual(CARD_ORNAMENTS.map((o) => o.id));
+    expect([...SHAPE_IDS]).toEqual(CARD_SHAPES.map((s) => s.id));
+    expect([...MASK_IDS]).toEqual(CARD_MASKS.map((m) => m.id));
+  });
+
+  it("ships templates that are already clean, each in a group", () => {
+    expect(new Set(TEMPLATES.map((t) => t.id)).size).toBe(TEMPLATES.length);
+    for (const g of TEMPLATE_GROUPS) expect(TEMPLATES.some((t) => t.group === g.id), g.id).toBe(true);
     for (const t of TEMPLATES) {
       const card = t.card();
       expect(cleanCard(card), t.id).toEqual(card);

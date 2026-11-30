@@ -24,14 +24,19 @@ The designer is a set of steps beside a phone preview of exactly what guests see
 The card editor works like a design app: everything on the card can be moved, resized, rotated and restyled. Open it from the **Design** step (**Open the card editor**, or **Edit card** once you have one).
 
 ### Start
-- **Templates:** Kasavu, Floral, Temple, Minimal, Photo frame and Modern night, already filled in with the couple's names, dates and venue. **Blank** starts from nothing. Your own saved designs appear under **My templates**.
+- **Templates,** already filled in with the couple's names, dates and venue:
+  - **Wedding:** Kasavu, Floral, Temple, Minimal, Lotus, Kolam, Church wedding, Nikah and Reception
+  - **Haldi, Mehndi & Sangeet:** one card for each
+  - **Photo & save the date:** Photo frame, Modern night, Engagement and Save the date
+
+  **Blank** starts from nothing. Your own saved designs appear under **My templates**.
 
 ### Add things
 | Panel | What you can add |
 |---|---|
 | **Text** | A heading, the couple's names in script, body text, a detail line |
-| **Elements** | Ornaments (kasavu band, floral corner, temple arch, nilavilakku, divider, mandala, leaf garland, frame) and shapes (box, circle, line, arch) |
-| **Photos** | Your photos (up to 5 per card). Select a box, circle or arch first and the photo fills it, in that shape |
+| **Elements** | Ornaments (kasavu band, floral corner, temple arch, nilavilakku, divider, mandala, leaf garland, frame, lotus, marigold toran, temple bells, rings, paisley, kolam, corner, sparkles, flourish, peacock feather) and shapes (box, circle, line, arch, diamond, heart, star, hexagon) |
+| **Photos** | Your photos (up to 5 per card). Select a box, circle, arch, diamond, heart or hexagon first and the photo fills it, in that shape |
 | **Background** | A colour, a fade to a second colour, or a photo with adjustable strength |
 | **Layers** | Everything on the card, top first: hide, lock, and move up or down |
 
@@ -52,7 +57,7 @@ A line whose word has nothing to fill in (for example *Dear {guest}* on the open
 - **Drag** to move. Gold guides show when something lines up with the card's centre or edges, or with another item; hold **Alt** to place freely.
 - **Corner handles** resize (text gets bigger or smaller); **side handles** change how wide text runs; the **round handle** on top rotates in 15° steps (**Shift** for any angle).
 - **Double-click** text, or press **Enter**, to type on the card.
-- The panel on the right changes whatever is selected: font, size, weight, colour, alignment, line height, letter spacing; a photo's shape (square, rounded, circle, arch) and fit; a shape's fill and outline; an ornament's colours; size, rotation and opacity.
+- The panel on the right changes whatever is selected: font, size, weight, colour, alignment, line height, letter spacing; a photo's shape (square, rounded, circle, arch, diamond, heart, hexagon) and fit; a shape's fill and outline; an ornament's colours; size, rotation and opacity.
 - Drag on an empty spot to select several items, or **Shift**-click; then align them.
 - **Ctrl+Z** / **Ctrl+Y** undo and redo, **Ctrl+D** duplicates, the arrow keys nudge (**Shift** for 10), **Delete** removes.
 
@@ -65,6 +70,12 @@ A line whose word has nothing to fill in (for example *Dear {guest}* on the open
 Guests see your card at the top of their RSVP page. Under it, each function's time, place, **Get directions** and **Add to calendar** (turn this off under **Background → Under the card**), then the reply form. To go back to a drawn design, choose **Use a drawn design instead**.
 
 > Photos are made small and kept on this device until you create or update the RSVP link; then they're stored encrypted with the invitation. A card opened on another device shows *Photo not on this device* until the photo is added there again.
+
+## Previewing it
+The preview beside the steps shows the invitation exactly as guests get it:
+- **Phone**, **Large screen** (a laptop or tablet) or **WhatsApp**: the message each guest gets, with your card as a picture first if you send the PNG.
+- **As:** pick a guest to see their name on the card and in the greeting, or **Someone on the open link** to see it without a name.
+- **Full screen** shows the same view bigger; **Esc** closes it.
 
 ## Sending it
 - **Send to the next guest** opens WhatsApp with that household's personal link, one after another. The message can use *{name}*, *{couple}*, *{link}* and *{date}*.
