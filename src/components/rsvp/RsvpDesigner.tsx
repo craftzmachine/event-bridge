@@ -12,7 +12,7 @@ import { functionHeading } from "../../lib/functions";
 import { waLink, waNumber } from "../../lib/whatsapp";
 import { THEMES as PAGE_THEMES_LIST } from "../../state/appearance";
 import { useCopy } from "../ShareResult";
-import Invitation from "./Invitation";
+import InvitePreview from "./InvitePreview";
 import { cardImages, cardTokens } from "../../lib/inviteCard";
 import { loadCardImages, useCardImages } from "../../state/cardImages";
 import CardSvg from "./CardSvg";
@@ -257,14 +257,7 @@ export default function RsvpDesigner({ p, onUpdate, syncNote }: { p: Proposal; o
           {(error || syncNote) && <p className="m-0 mt-3 text-sm text-danger-ink" role="alert">{error || syncNote}</p>}
         </div>
 
-        <div className="rd-preview" aria-label="Preview">
-          <p className="m-0 mb-2 text-center text-xs text-stone">What guests see</p>
-          <div className="rd-phone">
-            <div className="rd-screen bg-paper" data-page-theme={p.pageTheme}>
-              <Invitation invite={{ ...invite, images: cardPics }} guestName={guests[0]?.name || "Guest name"} preview />
-            </div>
-          </div>
-        </div>
+        <InvitePreview invite={{ ...invite, images: cardPics }} guests={guests.filter((g) => g.source !== "rsvp")} rsvp={rsvp} couple={coupleTitle(p)} theme={p.pageTheme} />
       </div>
       {editing && createPortal(
         <Suspense fallback={<div className="ce ce-loading">Opening the card editor…</div>}>
