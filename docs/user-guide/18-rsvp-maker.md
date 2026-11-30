@@ -14,11 +14,57 @@ Every wedding that isn't lost is listed with:
 ## Designing the invitation
 The designer is a set of steps beside a phone preview of exactly what guests see.
 
-1. **Design:** **Kasavu** (ivory and gold, like a Kerala saree border), **Floral**, **Temple** (a gold arch and lamps) or **Minimal**, then the colours.
+1. **Design:** **Open the card editor** to design your own card (see below), or pick a drawn design: **Kasavu** (ivory and gold, like a Kerala saree border), **Floral**, **Temple** (a gold arch and lamps) or **Minimal**, then the colours.
 2. **Words:** the couple's names (shown in script), an opening line, a message, the dress code and their story.
 3. **Functions:** for each function, the time, venue, address and a **Google Maps link** (in Google Maps: **Share → Copy link**). Guests get **Get directions** and **Add to calendar** buttons. Only Google Maps links are shown.
 4. **Replies:** the **reply-by** date, the **meal choices** (or leave blank for none), and whether people not on the list may reply through an **open link**.
 5. **Share:** press **Create RSVP link**.
+
+## Design your own card
+The card editor works like a design app: everything on the card can be moved, resized, rotated and restyled. Open it from the **Design** step (**Open the card editor**, or **Edit card** once you have one).
+
+### Start
+- **Templates:** Kasavu, Floral, Temple, Minimal, Photo frame and Modern night, already filled in with the couple's names, dates and venue. **Blank** starts from nothing. Your own saved designs appear under **My templates**.
+
+### Add things
+| Panel | What you can add |
+|---|---|
+| **Text** | A heading, the couple's names in script, body text, a detail line |
+| **Elements** | Ornaments (kasavu band, floral corner, temple arch, nilavilakku, divider, mandala, leaf garland, frame) and shapes (box, circle, line, arch) |
+| **Photos** | Your photos (up to 5 per card). Select a box, circle or arch first and the photo fills it, in that shape |
+| **Background** | A colour, a fade to a second colour, or a photo with adjustable strength |
+| **Layers** | Everything on the card, top first: hide, lock, and move up or down |
+
+### Words that fill themselves in
+Put these in any text, from the chips under **Text**:
+
+| Chip | Becomes |
+|---|---|
+| Couple | Anjali & Rahul |
+| First name / Second name | Anjali / Rahul |
+| Dates | 12th February 2027 (every function's date) |
+| Venue | The first function's venue |
+| Guest's name | The household's name, on their personal link |
+
+A line whose word has nothing to fill in (for example *Dear {guest}* on the open link) is left out.
+
+### Change things
+- **Drag** to move. Gold guides show when something lines up with the card's centre or edges, or with another item; hold **Alt** to place freely.
+- **Corner handles** resize (text gets bigger or smaller); **side handles** change how wide text runs; the **round handle** on top rotates in 15° steps (**Shift** for any angle).
+- **Double-click** text, or press **Enter**, to type on the card.
+- The panel on the right changes whatever is selected: font, size, weight, colour, alignment, line height, letter spacing; a photo's shape (square, rounded, circle, arch) and fit; a shape's fill and outline; an ornament's colours; size, rotation and opacity.
+- Drag on an empty spot to select several items, or **Shift**-click; then align them.
+- **Ctrl+Z** / **Ctrl+Y** undo and redo, **Ctrl+D** duplicates, the arrow keys nudge (**Shift** for 10), **Delete** removes.
+
+### Finish
+- **Preview** hides the handles to see the card as guests will.
+- **⤓ PNG** saves a 2000 × 2800 image, for WhatsApp or Instagram; **⤓ PDF** saves a print-ready 5 × 7 inch page.
+- **Save as template** keeps the design to reuse for other weddings on this device.
+- **Done** closes the editor. Everything is saved as you go.
+
+Guests see your card at the top of their RSVP page. Under it, each function's time, place, **Get directions** and **Add to calendar** (turn this off under **Background → Under the card**), then the reply form. To go back to a drawn design, choose **Use a drawn design instead**.
+
+> Photos are made small and kept on this device until you create or update the RSVP link; then they're stored encrypted with the invitation. A card opened on another device shows *Photo not on this device* until the photo is added there again.
 
 ## Sending it
 - **Send to the next guest** opens WhatsApp with that household's personal link, one after another. The message can use *{name}*, *{couple}*, *{link}* and *{date}*.

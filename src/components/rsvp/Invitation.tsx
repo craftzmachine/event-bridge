@@ -9,8 +9,11 @@ import { formatDate, todayISO } from "../../lib/format";
 import { daysUntil, icsFor, timeLabel } from "../../lib/invite";
 import { saveBlob } from "../../lib/files";
 import { Divider, OrnamentBottom, OrnamentTop } from "./ornaments";
+import { cardTokens } from "../../lib/inviteCard";
+import CardSvg from "./CardSvg";
 
-export type InvitationData = Omit<RsvpInvite, "guests" | "open"> & { open?: boolean };
+/** what the page draws: the invitation without its guest list, plus the card's pictures (id → URL) when there's a card */
+export type InvitationData = Omit<RsvpInvite, "guests" | "open"> & { open?: boolean; images?: Record<string, string> };
 
 export default function Invitation({ invite, guestName, preview = false, children, today = todayISO() }: {
   invite: InvitationData;
@@ -21,6 +24,9 @@ export default function Invitation({ invite, guestName, preview = false, childre
   today?: string;
 }) {
   const design: InviteDesign = invite.design ?? "kasavu";
+  const card = invite.card;
+  // with a card, the function cards (directions, add to calendar) follow it unless the planner turned them off
+  const showFns = !card || card.showDetails !== false;
   const [a, b] = invite.couple ?? ["", ""];
   const first = invite.fns.map((f) => f.date).filter(Boolean).sort()[0];
   const days = first ? daysUntil(first, today) : null;
@@ -31,7 +37,13 @@ export default function Invitation({ invite, guestName, preview = false, childre
   };
 
   return (
-    <article className={`inv inv-${design}`} data-page-theme={invite.theme} aria-label="Invitation">
+    <article className={`inv ${card ? "inv-card" : `inv-${design}`}`} data-page-theme={invite.theme} aria-label="Invitation">
+      {card ? (
+        <div className="inv-card-art">
+          <CardSvg card={card} tokens={cardTokens(invite, guestName)} images={invite.images ?? {}} className="inv-card-svg" label={`Invitation: ${cardTokens(invite).couple}`} />
+        </div>
+      ) : (
+      <>
       <div className="inv-top"><OrnamentTop design={design} /></div>
       <header className="inv-head">
         <p className="inv-kicker">{invite.headline || "You're invited to celebrate the wedding of"}</p>
@@ -50,8 +62,11 @@ export default function Invitation({ invite, guestName, preview = false, childre
           <p className="inv-countdown">{days === 0 ? "Today!" : days === 1 ? "Tomorrow" : <><strong>{days}</strong> days to go</>}</p>
         )}
       </header>
+      </>
+      )}
 
-      <Divider design={design} />
+      {showFns && <Divider design={design} />}
+      {showFns && (
       <section className="inv-fns" aria-label="Celebrations">
         {invite.fns.map((f) => (
           <div key={f.id || f.label} className="inv-fn">
@@ -68,6 +83,7 @@ export default function Invitation({ invite, guestName, preview = false, childre
           </div>
         ))}
       </section>
+      )}
 
       {(invite.dress || invite.story) && <Divider design={design} />}
       {invite.dress && <p className="inv-dress"><span>Dress code</span>{invite.dress}</p>}
@@ -80,7 +96,7 @@ export default function Invitation({ invite, guestName, preview = false, childre
       {invite.deadline && <p className="inv-deadline">Kindly reply by {formatDate(invite.deadline)}</p>}
 
       {children && <div className="inv-reply">{children}</div>}
-      <div className="inv-bottom"><OrnamentBottom design={design} /></div>
+      {!card && <div className="inv-bottom"><OrnamentBottom design={design} /></div>}
       {invite.host && <p className="inv-host">Planned with {invite.host}</p>}
     </article>
   );

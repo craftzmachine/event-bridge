@@ -416,7 +416,43 @@ export interface RsvpSettings {
   details?: Record<string, FunctionDetails>;
   /** the WhatsApp message; {name}, {link} and {date} are filled in for each guest */
   waText?: string;
+  /** a freeform card made in the card editor; when set, guests see it instead of the drawn design */
+  card?: InviteCard;
 }
+
+/** A freeform invitation card, 1000 × 1400 units (5 × 7). Images are referenced by id; the pictures themselves stay
+ *  on this device (IndexedDB) and travel to the server only when the RSVP link is created or updated. */
+export interface InviteCard {
+  w: number;
+  h: number;
+  bg: { color: string; color2?: string; image?: string; imageOpacity?: number };
+  els: CardEl[];
+  /** show each function's details (directions, add to calendar) under the card; default true */
+  showDetails?: boolean;
+}
+
+export type CardFont = "cormorant" | "playfair" | "lora" | "cinzel" | "poppins" | "inter" | "manrope" | "pinyon" | "greatvibes";
+export type CardOrnament = "kasavu" | "floral" | "temple" | "lamp" | "divider" | "mandala" | "leaves" | "frame";
+
+interface CardBase {
+  id: string;
+  /** the box's centre, in card units (like floor-plan items, so layout.ts's bounds and snapGuides apply) */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** degrees clockwise, about the box's centre */
+  rot: number;
+  opacity?: number;
+  locked?: boolean;
+  hidden?: boolean;
+}
+
+export type CardEl =
+  | (CardBase & { t: "text"; text: string; font: CardFont; size: number; color: string; weight: 400 | 500 | 600 | 700; italic?: boolean; align: "left" | "center" | "right"; line: number; spacing: number })
+  | (CardBase & { t: "image"; src: string; mask: "none" | "round" | "circle" | "arch"; fit: "cover" | "contain" })
+  | (CardBase & { t: "shape"; shape: "rect" | "circle" | "line" | "arch"; fill?: string; stroke?: string; strokeW?: number; radius?: number })
+  | (CardBase & { t: "orn"; orn: CardOrnament; color: string; color2?: string });
 
 export type InviteDesign = "kasavu" | "floral" | "temple" | "minimal";
 

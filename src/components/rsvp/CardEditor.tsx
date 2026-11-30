@@ -1,0 +1,788 @@
+// The RSVP Maker's card editor: a Canva-style, full-screen editor for a freeform invitation card. Templates, text
+// (with {couple}, {date}… tokens), ornaments, shapes and photos; drag, resize, rotate with snapping; layers, undo,
+// keyboard shortcuts; PNG/PDF download and the planner's own templates. The card is drawn by the same CardSvg the guest
+// sees; the selection frame, handles and guides are HTML over it. Changes are saved on gesture end and after typing,
+// never on every move.
+import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from "react";
+import type { Brand, CardEl, InviteCard } from "../../types";
+import {
+  CARD_FONTS, CARD_ORNAMENTS, CARD_SWATCHES, TEMPLATES, alignEls, angleTo, cardImages, cleanCard, copyCard, duplicateEls, elBounds, imageEl,
+  keepsAspect, moveEl, newCard, ornEl, reorderEls, resizeEl, shapeEl, textEl, type AlignTo, type Edge, type TokenValues,
+} from "../../lib/inviteCard";
+import { snapGuides, type Box, type Guide } from "../../lib/layout";
+import CardSvg, { textLayout } from "./CardSvg";
+import { ORN_VIEW, ornamentArt } from "./cardOrnaments";
+import { addCardImage, useCardImages } from "../../state/cardImages";
+import { readTemplates, removeTemplate, saveTemplate } from "../../state/cardTemplates";
+
+type Tab = "templates" | "text" | "elements" | "photos" | "background" | "layers";
+const TABS: { id: Tab; label: string }[] = [
+  { id: "templates", label: "Templates" },
+  { id: "text", label: "Text" },
+  { id: "elements", label: "Elements" },
+  { id: "photos", label: "Photos" },
+  { id: "background", label: "Background" },
+  { id: "layers", label: "Layers" },
+];
+const EDGES: Edge[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
+
+type Gesture =
+  | { kind: "move"; ids: string[]; sx: number; sy: number; before: InviteCard; moved: boolean }
+  | { kind: "resize"; id: string; edge: Edge; sx: number; sy: number; before: InviteCard }
+  | { kind: "rotate"; id: string; before: InviteCard }
+  | { kind: "box"; sx: number; sy: number; keep: string[] };
+
+const elLabel = (e: CardEl) =>
+  e.t === "text" ? (e.text.split("\n")[0] || "Text").slice(0, 28) : e.t === "image" ? "Photo" : e.t === "orn" ? CARD_ORNAMENTS.find((o) => o.id === e.orn)?.label ?? "Ornament" : `${e.shape[0].toUpperCase()}${e.shape.slice(1)}`;
+
+export default function CardEditor({ initial, tokens, name, brand, onSave, onRemove, onClose }: {
+  initial?: InviteCard;
+  tokens: TokenValues;
+  /** used in file names */
+  name: string;
+  brand: Brand;
+  onSave: (card: InviteCard) => void;
+  /** stop using a card (back to the drawn design) */
+  onRemove?: () => void;
+  onClose: () => void;
+}) {
+  const [card, setCard] = useState<InviteCard>(() => (initial && cleanCard(initial)) || TEMPLATES[0].card());
+  const [past, setPast] = useState<InviteCard[]>([]);
+  const [future, setFuture] = useState<InviteCard[]>([]);
+  const [sel, setSel] = useState<string[]>([]);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [guides, setGuides] = useState<Guide[]>([]);
+  const [box, setBox] = useState<Box | null>(null);
+  const [tab, setTab] = useState<Tab>(initial ? "text" : "templates");
+  const [preview, setPreview] = useState(false);
+  const [scale, setScale] = useState(0.4);
+  const [note, setNote] = useState("");
+  const [mine, setMine] = useState(readTemplates);
+  const [added, setAdded] = useState<Record<string, string>>({});
+  const stage = useRef<HTMLDivElement>(null);
+  const wrap = useRef<HTMLDivElement>(null);
+  const gesture = useRef<Gesture | null>(null);
+  const latest = useRef(card);
+  latest.current = card;
+  const selRef = useRef(sel);
+  selRef.current = sel;
+  const editBefore = useRef<InviteCard | null>(null);
+  const clipboard = useRef<CardEl[]>([]);
+  const saveTimer = useRef<number | undefined>(undefined);
+  const stored = useCardImages(cardImages(card));
+  const images = useMemo(() => ({ ...stored, ...added }), [stored, added]);
+
+  // ---------- saving and history ----------
+  const persist = (next: InviteCard) => {
+    window.clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(() => onSave(next), 350);
+  };
+  const commit = (next: InviteCard, before: InviteCard = latest.current) => {
+    setPast((p) => [...p.slice(-79), before]);
+    setFuture([]);
+    setCard(next);
+    latest.current = next;
+    persist(next);
+  };
+  const undo = () => {
+    if (!past.length) return;
+    const prev = past[past.length - 1];
+    setPast(past.slice(0, -1));
+    setFuture((f) => [latest.current, ...f]);
+    setCard(prev);
+    persist(prev);
+  };
+  const redo = () => {
+    if (!future.length) return;
+    const [next, ...rest] = future;
+    setFuture(rest);
+    setPast((p) => [...p, latest.current]);
+    setCard(next);
+    persist(next);
+  };
+  const close = () => {
+    window.clearTimeout(saveTimer.current);
+    onSave(latest.current);
+    onClose();
+  };
+  /** a change while a gesture runs: drawn now, kept out of history and not saved until the gesture ends */
+  const live = (next: InviteCard) => {
+    latest.current = next;
+    setCard(next);
+  };
+  const setEls = (fn: (els: CardEl[]) => CardEl[]) => commit({ ...latest.current, els: fn(latest.current.els) });
+  const patch = (ids: string[], fn: (e: CardEl) => CardEl) => setEls((els) => els.map((e) => (ids.includes(e.id) ? fn(e) : e)));
+  const add = (el: CardEl) => {
+    setEls((els) => [...els, el]);
+    setSel([el.id]);
+  };
+
+  // text boxes take their height from their lines, so the frame and snapping fit the words
+  useEffect(() => {
+    const els = card.els.map((e) => {
+      if (e.t !== "text") return e;
+      const h = Math.max(10, Math.round(textLayout(e, tokens).height));
+      return Math.abs(h - e.h) > 0.5 ? { ...e, h } : e;
+    });
+    if (els.some((e, i) => e !== card.els[i])) {
+      const next = { ...card, els };
+      setCard(next);
+      persist(next);
+    }
+  });
+
+  // fit the card to the space
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el) return;
+    const fit = () => setScale(Math.max(0.12, Math.min((el.clientWidth - 32) / card.w, (el.clientHeight - 32) / card.h)));
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [card.w, card.h]);
+
+  // ---------- pointer gestures ----------
+  const toCard = (e: { clientX: number; clientY: number }) => {
+    const r = stage.current!.getBoundingClientRect();
+    return { x: (e.clientX - r.left) / scale, y: (e.clientY - r.top) / scale };
+  };
+
+  const onElDown = (id: string, e: RPointerEvent<SVGGElement>) => {
+    if (preview || e.button !== 0) return;
+    e.stopPropagation();
+    if (editing) stopEditing();
+    const el = latest.current.els.find((x) => x.id === id);
+    if (!el) return;
+    let next = sel;
+    if (e.shiftKey) next = sel.includes(id) ? sel.filter((s) => s !== id) : [...sel, id];
+    else if (!sel.includes(id)) next = [id];
+    setSel(next);
+    const ids = next.filter((s) => !latest.current.els.find((x) => x.id === s)?.locked);
+    if (!ids.includes(id) || el.locked) return;
+    const p = toCard(e);
+    gesture.current = { kind: "move", ids, sx: p.x, sy: p.y, before: latest.current, moved: false };
+  };
+
+  const onStageDown = (e: RPointerEvent<HTMLDivElement>) => {
+    if (preview || e.button !== 0) return;
+    if (editing) {
+      stopEditing();
+      return;
+    }
+    const p = toCard(e);
+    gesture.current = { kind: "box", sx: p.x, sy: p.y, keep: e.shiftKey ? sel : [] };
+    if (!e.shiftKey) setSel([]);
+  };
+
+  const onHandleDown = (e: RPointerEvent<HTMLElement>, id: string, edge: Edge | "rotate") => {
+    e.stopPropagation();
+    e.preventDefault();
+    const p = toCard(e);
+    gesture.current = edge === "rotate" ? { kind: "rotate", id, before: latest.current } : { kind: "resize", id, edge, sx: p.x, sy: p.y, before: latest.current };
+  };
+
+  useEffect(() => {
+    const move = (e: PointerEvent) => {
+      const g = gesture.current;
+      if (!g || !stage.current) return;
+      const p = toCard(e);
+      const base = g.kind === "box" ? latest.current : g.before;
+      if (g.kind === "box") {
+        setBox({ x0: Math.min(g.sx, p.x), y0: Math.min(g.sy, p.y), x1: Math.max(g.sx, p.x), y1: Math.max(g.sy, p.y) });
+        return;
+      }
+      if (g.kind === "move") {
+        const dx = p.x - g.sx;
+        const dy = p.y - g.sy;
+        if (!g.moved && Math.hypot(dx, dy) * scale < 3) return;
+        g.moved = true;
+        let moved = base.els.filter((x) => g.ids.includes(x.id)).map((x) => moveEl(x, dx, dy, base));
+        let gs: Guide[] = [];
+        if (!e.altKey && moved.length) {
+          const bs = moved.map(elBounds);
+          const mb = { x0: Math.min(...bs.map((b) => b.x0)), y0: Math.min(...bs.map((b) => b.y0)), x1: Math.max(...bs.map((b) => b.x1)), y1: Math.max(...bs.map((b) => b.y1)) };
+          const others = [...base.els.filter((x) => !g.ids.includes(x.id) && !x.hidden).map(elBounds), { x0: 0, y0: 0, x1: base.w, y1: base.h }];
+          const s = snapGuides(mb, others, 6 / scale);
+          moved = moved.map((x) => ({ ...x, x: x.x + s.dx, y: x.y + s.dy }));
+          gs = s.guides;
+        }
+        setGuides(gs);
+        live({ ...base, els: base.els.map((x) => moved.find((m) => m.id === x.id) ?? x) });
+        return;
+      }
+      const orig = base.els.find((x) => x.id === g.id);
+      if (!orig) return;
+      let next: CardEl;
+      if (g.kind === "rotate") next = { ...orig, rot: angleTo(orig, p.x, p.y, e.shiftKey) };
+      else if (orig.t === "text" && g.edge.length === 2) {
+        // a corner scales the words; a side changes how wide the lines run
+        const r = resizeEl(orig, g.edge, p.x - g.sx, p.y - g.sy, true);
+        const k = r.w / orig.w;
+        next = { ...r, size: Math.max(8, Math.min(400, Math.round(orig.size * k))) };
+      } else next = resizeEl(orig, g.edge, p.x - g.sx, p.y - g.sy, keepsAspect(orig) !== e.shiftKey);
+      live({ ...base, els: base.els.map((x) => (x.id === g.id ? next : x)) });
+    };
+    const up = () => {
+      const g = gesture.current;
+      gesture.current = null;
+      setGuides([]);
+      if (!g) return;
+      if (g.kind === "box") {
+        setBox((b) => {
+          if (b && (b.x1 - b.x0) * scale > 4) {
+            const hit = latest.current.els.filter((x) => {
+              if (x.hidden) return false;
+              const xb = elBounds(x);
+              return xb.x0 < b.x1 && xb.x1 > b.x0 && xb.y0 < b.y1 && xb.y1 > b.y0;
+            });
+            setSel([...new Set([...g.keep, ...hit.map((x) => x.id)])]);
+          }
+          return null;
+        });
+        return;
+      }
+      if (g.kind === "move" && !g.moved) return;
+      commit(latest.current, g.before);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    return () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+  });
+
+  const startEditing = (id: string) => {
+    const el = latest.current.els.find((x) => x.id === id);
+    if (!el || el.t !== "text" || el.locked) return;
+    editBefore.current = latest.current;
+    setSel([id]);
+    setEditing(id);
+  };
+  const stopEditing = () => {
+    if (!editing) return;
+    setEditing(null);
+    if (editBefore.current && editBefore.current !== latest.current) commit(latest.current, editBefore.current);
+    editBefore.current = null;
+  };
+  const onDoubleClick = (e: React.MouseEvent) => {
+    const g = (e.target as Element).closest("[data-id]");
+    if (g) startEditing(g.getAttribute("data-id")!);
+  };
+
+  // ---------- keyboard ----------
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (editing || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable) return;
+      const mod = e.ctrlKey || e.metaKey;
+      const ids = selRef.current;
+      const k = e.key.toLowerCase();
+      if (mod && k === "z") {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+      } else if (mod && k === "y") {
+        e.preventDefault();
+        redo();
+      } else if (mod && k === "d" && ids.length) {
+        e.preventDefault();
+        const copies = duplicateEls(latest.current.els.filter((x) => ids.includes(x.id)));
+        setEls((els) => [...els, ...copies]);
+        setSel(copies.map((c) => c.id));
+      } else if (mod && k === "c" && ids.length) {
+        clipboard.current = latest.current.els.filter((x) => ids.includes(x.id));
+      } else if (mod && k === "v" && clipboard.current.length) {
+        e.preventDefault();
+        const copies = duplicateEls(clipboard.current);
+        setEls((els) => [...els, ...copies]);
+        setSel(copies.map((c) => c.id));
+      } else if ((k === "delete" || k === "backspace") && ids.length) {
+        e.preventDefault();
+        setEls((els) => els.filter((x) => !ids.includes(x.id) || x.locked));
+        setSel([]);
+      } else if (k.startsWith("arrow") && ids.length) {
+        e.preventDefault();
+        const n = e.shiftKey ? 10 : 1;
+        const dx = k === "arrowleft" ? -n : k === "arrowright" ? n : 0;
+        const dy = k === "arrowup" ? -n : k === "arrowdown" ? n : 0;
+        patch(ids, (x) => (x.locked ? x : moveEl(x, dx, dy, latest.current)));
+      } else if (k === "enter" && ids.length === 1) {
+        e.preventDefault();
+        startEditing(ids[0]);
+      } else if (k === "escape") {
+        if (ids.length) setSel([]);
+        else close();
+      }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  });
+
+  // ---------- actions ----------
+  const one = sel.length === 1 ? card.els.find((x) => x.id === sel[0]) ?? null : null;
+  const applyTemplate = (c: InviteCard) => {
+    if (card.els.length && !window.confirm("Replace the current design with this template? You can undo it.")) return;
+    commit(copyCard(c));
+    setSel([]);
+  };
+  const insertToken = (token: string) => {
+    if (one?.t === "text") patch([one.id], (x) => (x.t === "text" ? { ...x, text: `${x.text}${x.text && !x.text.endsWith(" ") ? " " : ""}${token}` } : x));
+    else add(textEl(token, { font: "cormorant", size: 48 }));
+  };
+  const addPhotos = async (files: FileList | null, asBackground = false) => {
+    if (!files?.length) return;
+    setNote("Adding the photo…");
+    try {
+      for (const f of Array.from(files)) {
+        const pic = await addCardImage(f);
+        setAdded((a) => ({ ...a, [pic.id]: pic.url }));
+        const target = one && !asBackground && (one.t === "shape" && one.shape !== "line" || one.t === "image") ? one : null;
+        if (asBackground) commit({ ...latest.current, bg: { ...latest.current.bg, image: pic.id, imageOpacity: latest.current.bg.imageOpacity ?? 1 } });
+        else if (target) {
+          // fill the selected frame: the photo takes its place, shape and size
+          const mask = target.t === "image" ? target.mask : target.shape === "circle" ? "circle" : target.shape === "arch" ? "arch" : (target.radius ?? 0) > 0 ? "round" : "none";
+          const img = imageEl(pic.id, pic, { x: target.x, y: target.y, w: target.w, h: target.h, rot: target.rot, mask });
+          setEls((els) => els.map((x) => (x.id === target.id ? { ...img, id: target.id } : x)));
+        } else add(imageEl(pic.id, pic));
+      }
+      setNote("");
+    } catch (e) {
+      setNote((e as Error).message);
+    }
+  };
+  const download = async (kind: "png" | "pdf") => {
+    setNote(kind === "png" ? "Making the image…" : "Making the PDF…");
+    try {
+      const m = await import("../../lib/exportCard");
+      const file = `Invitation_${name.replace(/[^\w-]+/g, "_") || "card"}`;
+      if (kind === "png") await m.downloadCardPng(latest.current, tokens, images, file);
+      else await m.downloadCardPdf(latest.current, tokens, images, file, brand);
+      setNote("");
+    } catch (e) {
+      setNote((e as Error).message || "That didn't work. Try again.");
+    }
+  };
+  const saveAsTemplate = () => {
+    const label = window.prompt("Name this template", "My invitation");
+    if (label === null) return;
+    setNote(saveTemplate(label, latest.current) ? "Saved to My templates on this device." : "This browser wouldn't save the template.");
+    setMine(readTemplates());
+  };
+
+  const shown = editing ? { ...card, els: card.els.map((x) => (x.id === editing ? { ...x, hidden: true } : x)) } : card;
+  const editEl = editing ? card.els.find((x) => x.id === editing) : undefined;
+
+  return (
+    <div className="ce" role="dialog" aria-modal="true" aria-label="Invitation card editor">
+      <header className="ce-bar">
+        <strong className="ce-title">Invitation card</strong>
+        <div className="ce-bar-group">
+          <button type="button" className="btn-ghost btn-sm" onClick={undo} disabled={!past.length} title="Undo (Ctrl+Z)">↶ Undo</button>
+          <button type="button" className="btn-ghost btn-sm" onClick={redo} disabled={!future.length} title="Redo (Ctrl+Y)">↷ Redo</button>
+        </div>
+        <div className="ce-bar-group ml-auto">
+          <button type="button" className={`btn-ghost btn-sm${preview ? " is-on" : ""}`} aria-pressed={preview} onClick={() => { setPreview(!preview); setSel([]); }}>{preview ? "Back to editing" : "Preview"}</button>
+          <button type="button" className="btn-ghost btn-sm" onClick={() => void download("png")}>⤓ PNG</button>
+          <button type="button" className="btn-ghost btn-sm" onClick={() => void download("pdf")}>⤓ PDF</button>
+          <button type="button" className="btn-ghost btn-sm" onClick={saveAsTemplate}>Save as template</button>
+          <button type="button" className="btn-primary btn-sm" onClick={close}>Done</button>
+        </div>
+      </header>
+      {note && <p className="ce-note" role="status">{note}</p>}
+
+      <div className="ce-body">
+        {!preview && (
+          <aside className="ce-rail" aria-label="Add to the card">
+            <div className="ce-tabs" role="tablist">
+              {TABS.map((t) => (
+                <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? "is-on" : ""} onClick={() => setTab(t.id)}>{t.label}</button>
+              ))}
+            </div>
+            <div className="ce-panel">
+              {tab === "templates" && (
+                <>
+                  <p className="ce-hint">Start from a design; everything on it can be changed.</p>
+                  <div className="ce-thumbs">
+                    {TEMPLATES.map((t) => (
+                      <button key={t.id} type="button" onClick={() => applyTemplate(t.card())} title={t.label}>
+                        <CardSvg card={t.card()} tokens={tokens} images={{}} className="ce-thumb" label={t.label} />
+                        <span>{t.label}</span>
+                      </button>
+                    ))}
+                    <button type="button" onClick={() => applyTemplate(newCard())} title="Blank card">
+                      <span className="ce-thumb ce-blank" aria-hidden="true" />
+                      <span>Blank</span>
+                    </button>
+                  </div>
+                  {mine.length > 0 && (
+                    <>
+                      <h3 className="ce-h">My templates</h3>
+                      <div className="ce-thumbs">
+                        {mine.map((t) => (
+                          <div key={t.id} className="ce-mine">
+                            <button type="button" onClick={() => applyTemplate(t.card)} title={t.label}>
+                              <CardSvg card={t.card} tokens={tokens} images={images} className="ce-thumb" label={t.label} />
+                              <span>{t.label}</span>
+                            </button>
+                            <button type="button" className="ce-x" aria-label={`Delete template ${t.label}`} onClick={() => { removeTemplate(t.id); setMine(readTemplates()); }}>×</button>
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </>
+              )}
+
+              {tab === "text" && (
+                <div className="ce-stack">
+                  <button type="button" className="ce-add" style={{ fontFamily: '"Playfair Display", serif', fontSize: 22 }} onClick={() => add(textEl("Add a heading", { font: "playfair", size: 72, color: "#1d1915", h: 90 }))}>Add a heading</button>
+                  <button type="button" className="ce-add" style={{ fontFamily: '"Pinyon Script", cursive', fontSize: 26 }} onClick={() => add(textEl("{couple}", { font: "pinyon", size: 110, color: "#8a6a2f", weight: 400, w: 900, h: 140 }))}>The couple's names</button>
+                  <button type="button" className="ce-add" onClick={() => add(textEl("Your message to your guests", { font: "cormorant", size: 40, h: 60 }))}>Add body text</button>
+                  <button type="button" className="ce-add" style={{ fontFamily: "Cinzel, serif", letterSpacing: 2 }} onClick={() => add(textEl("{date}", { font: "cinzel", size: 34, spacing: 4, h: 50 }))}>A detail line</button>
+                  <h3 className="ce-h">Fill in for you</h3>
+                  <p className="ce-hint">These fill themselves in: each guest's link shows their own name, and a line with nothing to fill is left out.</p>
+                  <div className="ce-chips">
+                    {[["{couple}", "Couple"], ["{bride}", "First name"], ["{groom}", "Second name"], ["{date}", "Dates"], ["{venue}", "Venue"], ["{guest}", "Guest's name"]].map(([tok, label]) => (
+                      <button key={tok} type="button" onClick={() => insertToken(tok)} title={`Insert ${tok}`}>{label}</button>
+                    ))}
+                  </div>
+                  <p className="ce-hint">Double-click text on the card (or press Enter) to type.</p>
+                </div>
+              )}
+
+              {tab === "elements" && (
+                <>
+                  <h3 className="ce-h">Ornaments</h3>
+                  <div className="ce-grid">
+                    {CARD_ORNAMENTS.map((o) => (
+                      <button key={o.id} type="button" onClick={() => add(ornEl(o.id, { color: "#b79a68", color2: o.id === "lamp" ? "#ffb347" : "#e9dcc3" }))} title={o.label}>
+                        <svg viewBox={ORN_VIEW[o.id].vb} preserveAspectRatio="xMidYMid meet" aria-hidden="true">{ornamentArt(o.id, "#b79a68", o.id === "lamp" ? "#ffb347" : "#e9dcc3")}</svg>
+                        <span>{o.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <h3 className="ce-h">Shapes and frames</h3>
+                  <div className="ce-grid">
+                    {(["rect", "circle", "line", "arch"] as const).map((s) => (
+                      <button key={s} type="button" onClick={() => add(shapeEl(s))} title={s}>
+                        <svg viewBox="0 0 60 60" aria-hidden="true">
+                          {s === "rect" && <rect x="8" y="16" width="44" height="28" rx="4" fill="#e9dcc3" stroke="#b79a68" />}
+                          {s === "circle" && <circle cx="30" cy="30" r="20" fill="#e9dcc3" stroke="#b79a68" />}
+                          {s === "line" && <rect x="8" y="29" width="44" height="2" fill="#b79a68" />}
+                          {s === "arch" && <path d="M14 52 V30 A16 16 0 0 1 46 30 V52 Z" fill="#e9dcc3" stroke="#b79a68" />}
+                        </svg>
+                        <span>{s === "rect" ? "Box" : s === "circle" ? "Circle" : s === "line" ? "Line" : "Arch"}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <p className="ce-hint">Select a shape, then add a photo: the photo fills it, in the same shape.</p>
+                </>
+              )}
+
+              {tab === "photos" && (
+                <div className="ce-stack">
+                  <label className="ce-add ce-upload">
+                    {one && ((one.t === "shape" && one.shape !== "line") || one.t === "image") ? "Upload a photo into the selected frame" : "Upload a photo"}
+                    <input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => { void addPhotos(e.target.files); e.target.value = ""; }} />
+                  </label>
+                  <p className="ce-hint">Photos are made small (about 1200 px) and kept on this device. They go to guests with the RSVP link; up to 5 per card.</p>
+                  {cardImages(card).length > 0 && (
+                    <>
+                      <h3 className="ce-h">On this card</h3>
+                      <div className="ce-grid">
+                        {cardImages(card).map((id) => (
+                          <button key={id} type="button" onClick={() => add(imageEl(id, { w: 600, h: 400 }))} title="Add again">
+                            {images[id] ? <img src={images[id]} alt="" /> : <span className="ce-missing">Not on this device</span>}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {tab === "background" && (
+                <div className="ce-stack">
+                  <ColorField label="Colour" value={card.bg.color} onChange={(c) => commit({ ...card, bg: { ...card.bg, color: c } })} />
+                  <label className="check">
+                    <input type="checkbox" checked={!!card.bg.color2} onChange={(e) => commit({ ...card, bg: { ...card.bg, color2: e.target.checked ? "#e9dcc3" : undefined } })} />
+                    Fade to a second colour
+                  </label>
+                  {card.bg.color2 && <ColorField label="Bottom colour" value={card.bg.color2} onChange={(c) => commit({ ...card, bg: { ...card.bg, color2: c } })} />}
+                  <label className="ce-add ce-upload">
+                    {card.bg.image ? "Replace the background photo" : "Use a photo as the background"}
+                    <input type="file" accept="image/*" className="sr-only" onChange={(e) => { void addPhotos(e.target.files, true); e.target.value = ""; }} />
+                  </label>
+                  {card.bg.image && (
+                    <>
+                      <Range label="Photo strength" value={card.bg.imageOpacity ?? 1} min={0.1} max={1} step={0.05} onChange={(v) => commit({ ...card, bg: { ...card.bg, imageOpacity: v } })} />
+                      <button type="button" className="link-btn link-danger justify-self-start" onClick={() => commit({ ...card, bg: { color: card.bg.color, ...(card.bg.color2 ? { color2: card.bg.color2 } : {}) } })}>Remove the background photo</button>
+                    </>
+                  )}
+                  <h3 className="ce-h">Under the card</h3>
+                  <label className="check">
+                    <input type="checkbox" checked={card.showDetails !== false} onChange={(e) => commit({ ...card, showDetails: e.target.checked })} />
+                    Show each function's time, place, Get directions and Add to calendar under the card
+                  </label>
+                  {onRemove && (
+                    <button type="button" className="link-btn link-danger justify-self-start" onClick={() => { if (window.confirm("Stop using this card? Guests will see the drawn design again. You can undo this from the designer by opening the card editor.")) { window.clearTimeout(saveTimer.current); onRemove(); onClose(); } }}>
+                      Stop using a card (use the drawn design)
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {tab === "layers" && (
+                <ul className="ce-layers">
+                  {[...card.els].reverse().map((x) => (
+                    <li key={x.id} className={sel.includes(x.id) ? "is-on" : ""}>
+                      <button type="button" className="ce-layer-name" onClick={(e) => setSel(e.shiftKey ? [...sel, x.id] : [x.id])}>{elLabel(x)}</button>
+                      <button type="button" aria-label={x.hidden ? "Show" : "Hide"} title={x.hidden ? "Show" : "Hide"} onClick={() => patch([x.id], (y) => ({ ...y, hidden: !y.hidden }))}>{x.hidden ? "◌" : "●"}</button>
+                      <button type="button" aria-label={x.locked ? "Unlock" : "Lock"} title={x.locked ? "Unlock" : "Lock"} onClick={() => patch([x.id], (y) => ({ ...y, locked: !y.locked }))}>{x.locked ? "🔒" : "🔓"}</button>
+                      <button type="button" aria-label="Bring forward" onClick={() => setEls((els) => reorderEls(els, [x.id], "forward"))}>▲</button>
+                      <button type="button" aria-label="Send backward" onClick={() => setEls((els) => reorderEls(els, [x.id], "backward"))}>▼</button>
+                    </li>
+                  ))}
+                  {!card.els.length && <li className="ce-hint">Nothing on the card yet.</li>}
+                </ul>
+              )}
+            </div>
+          </aside>
+        )}
+
+        <div className="ce-stage-wrap" ref={wrap}>
+          <div ref={stage} className="ce-stage" style={{ width: card.w * scale, height: card.h * scale }} onPointerDown={onStageDown} onDoubleClick={onDoubleClick}>
+            <CardSvg card={shown} tokens={tokens} images={images} className="ce-svg" onElDown={preview ? undefined : onElDown} />
+            {!preview && (
+              <div className="ce-overlay" aria-hidden="true">
+                {sel.map((id) => {
+                  const x = card.els.find((e) => e.id === id);
+                  if (!x || x.hidden || x.id === editing) return null;
+                  const single = sel.length === 1 && !x.locked;
+                  return (
+                    <div key={id} className={`ce-frame${x.locked ? " is-locked" : ""}`}
+                      style={{ left: (x.x - x.w / 2) * scale, top: (x.y - x.h / 2) * scale, width: x.w * scale, height: x.h * scale, transform: `rotate(${x.rot}deg)` }}>
+                      {single && EDGES.map((edge) => <span key={edge} className={`ce-h-${edge}`} onPointerDown={(e) => onHandleDown(e, id, edge)} />)}
+                      {single && <span className="ce-rot" onPointerDown={(e) => onHandleDown(e, id, "rotate")} title="Rotate (Shift: free)" />}
+                    </div>
+                  );
+                })}
+                {guides.map((g, i) => (
+                  <span key={i} className="ce-guide" style={g.dir === "v" ? { left: g.at * scale, top: g.from * scale, height: (g.to - g.from) * scale, width: 1 } : { top: g.at * scale, left: g.from * scale, width: (g.to - g.from) * scale, height: 1 }} />
+                ))}
+                {box && <span className="ce-box" style={{ left: box.x0 * scale, top: box.y0 * scale, width: (box.x1 - box.x0) * scale, height: (box.y1 - box.y0) * scale }} />}
+              </div>
+            )}
+            {editEl && editEl.t === "text" && (
+              <textarea
+                className="ce-textedit"
+                autoFocus
+                value={editEl.text}
+                aria-label="Edit the text"
+                onChange={(e) => {
+                  const next = { ...latest.current, els: latest.current.els.map((x) => (x.id === editEl.id && x.t === "text" ? { ...x, text: e.target.value } : x)) };
+                  setCard(next);
+                  latest.current = next;
+                }}
+                onBlur={stopEditing}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    e.preventDefault();
+                    stopEditing();
+                  }
+                }}
+                style={{
+                  left: (editEl.x - editEl.w / 2) * scale, top: (editEl.y - editEl.h / 2) * scale, width: editEl.w * scale, minHeight: Math.max(editEl.h * scale, 32),
+                  fontFamily: CARD_FONTS.find((f) => f.id === editEl.font)?.family, fontSize: editEl.size * scale, fontWeight: editEl.weight,
+                  fontStyle: editEl.italic ? "italic" : undefined, color: editEl.color, textAlign: editEl.align, lineHeight: editEl.line, letterSpacing: editEl.spacing * scale,
+                  transform: `rotate(${editEl.rot}deg)`,
+                }}
+              />
+            )}
+          </div>
+        </div>
+
+        {!preview && (
+          <aside className="ce-inspector" aria-label="Selected">
+            {sel.length === 0 ? (
+              <div className="ce-stack">
+                <p className="ce-hint">Select something on the card to change it. Drag on an empty spot to select several.</p>
+                <h3 className="ce-h">Shortcuts</h3>
+                <ul className="ce-keys">
+                  <li><kbd>Enter</kbd> edit text</li>
+                  <li><kbd>Ctrl Z</kbd> / <kbd>Ctrl Y</kbd> undo, redo</li>
+                  <li><kbd>Ctrl D</kbd> duplicate</li>
+                  <li><kbd>Arrows</kbd> nudge (Shift: 10)</li>
+                  <li><kbd>Alt</kbd> while dragging: no snapping</li>
+                  <li><kbd>Shift</kbd> while rotating: free angle</li>
+                  <li><kbd>Delete</kbd> remove</li>
+                </ul>
+              </div>
+            ) : one ? (
+              <Inspector el={one} onChange={(fn) => patch([one.id], fn)} />
+            ) : (
+              <div className="ce-stack">
+                <p className="ce-hint">{sel.length} selected</p>
+                <AlignButtons onAlign={(to) => setEls((els) => alignEls(els, sel, to, card))} />
+              </div>
+            )}
+            {sel.length > 0 && (
+              <div className="ce-actions">
+                {one && <AlignButtons onAlign={(to) => setEls((els) => alignEls(els, sel, to, card))} />}
+                <div className="ce-row">
+                  <button type="button" className="btn-ghost btn-sm" onClick={() => setEls((els) => reorderEls(els, sel, "front"))}>To front</button>
+                  <button type="button" className="btn-ghost btn-sm" onClick={() => setEls((els) => reorderEls(els, sel, "back"))}>To back</button>
+                </div>
+                <div className="ce-row">
+                  <button type="button" className="btn-ghost btn-sm" onClick={() => { const c = duplicateEls(card.els.filter((x) => sel.includes(x.id))); setEls((els) => [...els, ...c]); setSel(c.map((x) => x.id)); }}>Duplicate</button>
+                  <button type="button" className="btn-ghost btn-sm" onClick={() => patch(sel, (x) => ({ ...x, locked: !one?.locked }))}>{one?.locked ? "Unlock" : "Lock"}</button>
+                  <button type="button" className="link-btn link-danger" onClick={() => { setEls((els) => els.filter((x) => !sel.includes(x.id))); setSel([]); }}>Delete</button>
+                </div>
+              </div>
+            )}
+          </aside>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function AlignButtons({ onAlign }: { onAlign: (to: AlignTo) => void }) {
+  const items: [AlignTo, string][] = [["left", "⇤"], ["centre", "↔"], ["right", "⇥"], ["top", "⤒"], ["middle", "↕"], ["bottom", "⤓"]];
+  return (
+    <div className="ce-align" role="group" aria-label="Align">
+      {items.map(([to, icon]) => (
+        <button key={to} type="button" onClick={() => onAlign(to)} title={`Align ${to}`} aria-label={`Align ${to}`}>{icon}</button>
+      ))}
+    </div>
+  );
+}
+
+function Inspector({ el, onChange }: { el: CardEl; onChange: (fn: (e: CardEl) => CardEl) => void }) {
+  const set = (p: Partial<CardEl>) => onChange((e) => ({ ...e, ...p }) as CardEl);
+  return (
+    <div className="ce-stack">
+      {el.t === "text" && (
+        <>
+          <label className="field">
+            <span>Text</span>
+            <textarea rows={3} value={el.text} onChange={(e) => set({ text: e.target.value })} />
+          </label>
+          <label className="field">
+            <span>Font</span>
+            <select value={el.font} onChange={(e) => set({ font: e.target.value as typeof el.font })}>
+              {CARD_FONTS.map((f) => <option key={f.id} value={f.id} style={{ fontFamily: f.family }}>{f.label}</option>)}
+            </select>
+          </label>
+          <div className="ce-row">
+            <Num label="Size" value={el.size} min={8} max={400} onChange={(v) => set({ size: v })} />
+            <label className="field">
+              <span>Weight</span>
+              <select value={el.weight} onChange={(e) => set({ weight: Number(e.target.value) as 400 })}>
+                <option value={400}>Regular</option>
+                <option value={500}>Medium</option>
+                <option value={600}>Semi-bold</option>
+                <option value={700}>Bold</option>
+              </select>
+            </label>
+          </div>
+          <div className="ce-seg" role="group" aria-label="Alignment">
+            {(["left", "center", "right"] as const).map((a) => (
+              <button key={a} type="button" aria-pressed={el.align === a} className={el.align === a ? "is-on" : ""} onClick={() => set({ align: a })}>{a === "left" ? "Left" : a === "center" ? "Centre" : "Right"}</button>
+            ))}
+            <button type="button" aria-pressed={!!el.italic} className={el.italic ? "is-on" : ""} onClick={() => set({ italic: !el.italic })}><em>Italic</em></button>
+          </div>
+          <ColorField label="Colour" value={el.color} onChange={(c) => set({ color: c })} />
+          <Range label="Line height" value={el.line} min={0.8} max={2.4} step={0.05} onChange={(v) => set({ line: v })} />
+          <Range label="Letter spacing" value={el.spacing} min={-2} max={30} step={0.5} onChange={(v) => set({ spacing: v })} />
+        </>
+      )}
+      {el.t === "image" && (
+        <>
+          <div className="ce-seg" role="group" aria-label="Shape">
+            {(["none", "round", "circle", "arch"] as const).map((m) => (
+              <button key={m} type="button" aria-pressed={el.mask === m} className={el.mask === m ? "is-on" : ""} onClick={() => set({ mask: m })}>{m === "none" ? "Square" : m === "round" ? "Rounded" : m === "circle" ? "Circle" : "Arch"}</button>
+            ))}
+          </div>
+          <div className="ce-seg" role="group" aria-label="Fit">
+            {(["cover", "contain"] as const).map((f) => (
+              <button key={f} type="button" aria-pressed={el.fit === f} className={el.fit === f ? "is-on" : ""} onClick={() => set({ fit: f })}>{f === "cover" ? "Fill the shape" : "Show it all"}</button>
+            ))}
+          </div>
+        </>
+      )}
+      {el.t === "shape" && (
+        <>
+          {el.shape !== "line" && <ColorField label="Fill" value={el.fill ?? "#ffffff"} onChange={(c) => set({ fill: c })} />}
+          {el.shape === "line" && <ColorField label="Colour" value={el.fill ?? "#b79a68"} onChange={(c) => set({ fill: c })} />}
+          {el.shape !== "line" && (
+            <>
+              <label className="check">
+                <input type="checkbox" checked={!!el.stroke} onChange={(e) => set(e.target.checked ? { stroke: "#b79a68", strokeW: 3 } : { stroke: undefined, strokeW: undefined })} />
+                Outline
+              </label>
+              {el.stroke && (
+                <>
+                  <ColorField label="Outline colour" value={el.stroke} onChange={(c) => set({ stroke: c })} />
+                  <Range label="Outline width" value={el.strokeW ?? 2} min={1} max={30} step={1} onChange={(v) => set({ strokeW: v })} />
+                </>
+              )}
+              {el.shape === "rect" && <Range label="Corners" value={el.radius ?? 0} min={0} max={200} step={2} onChange={(v) => set({ radius: v })} />}
+            </>
+          )}
+        </>
+      )}
+      {el.t === "orn" && (
+        <>
+          <ColorField label="Colour" value={el.color} onChange={(c) => set({ color: c })} />
+          <ColorField label="Second colour" value={el.color2 ?? el.color} onChange={(c) => set({ color2: c })} />
+        </>
+      )}
+      <div className="ce-row">
+        <Num label="Width" value={Math.round(el.w)} min={4} max={3000} onChange={(v) => set(el.t === "image" || el.t === "orn" ? { w: v, h: Math.round((el.h * v) / el.w) } : { w: v })} />
+        {el.t !== "text" && <Num label="Height" value={Math.round(el.h)} min={2} max={4000} onChange={(v) => set(el.t === "image" || el.t === "orn" ? { h: v, w: Math.round((el.w * v) / el.h) } : { h: v })} />}
+        <Num label="Rotate°" value={Math.round(el.rot)} min={-360} max={360} onChange={(v) => set({ rot: v })} />
+      </div>
+      <Range label="Opacity" value={el.opacity ?? 1} min={0.05} max={1} step={0.05} onChange={(v) => set({ opacity: v })} />
+    </div>
+  );
+}
+
+function ColorField({ label, value, onChange }: { label: string; value: string; onChange: (c: string) => void }) {
+  return (
+    <div className="ce-color">
+      <span className="ce-label">{label}</span>
+      <div className="ce-swatches">
+        {CARD_SWATCHES.map((c) => (
+          <button key={c} type="button" aria-label={c} title={c} aria-pressed={value === c} className={value === c ? "is-on" : ""} style={{ background: c }} onClick={() => onChange(c)} />
+        ))}
+        <label className="ce-custom" title="Any colour">
+          <input type="color" value={value} onChange={(e) => onChange(e.target.value.toLowerCase())} aria-label={`${label}: any colour`} />
+        </label>
+      </div>
+    </div>
+  );
+}
+
+function Num({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void }) {
+  return (
+    <label className="field ce-num">
+      <span>{label}</span>
+      <input type="number" inputMode="numeric" value={value} min={min} max={max} onChange={(e) => {
+        const n = Number(e.target.value);
+        if (Number.isFinite(n)) onChange(Math.max(min, Math.min(max, n)));
+      }} />
+    </label>
+  );
+}
+
+function Range({ label, value, min, max, step, onChange }: { label: string; value: number; min: number; max: number; step: number; onChange: (v: number) => void }): ReactNode {
+  return (
+    <label className="grid gap-1">
+      <span className="ce-label flex justify-between"><span>{label}</span><span>{Math.round(value * 100) / 100}</span></span>
+      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} className="w-full accent-gold" />
+    </label>
+  );
+}
