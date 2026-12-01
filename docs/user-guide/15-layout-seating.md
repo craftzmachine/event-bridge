@@ -111,7 +111,7 @@ Press **3D** at the top right of the Layout or Seating tab to look round the dre
 - **Walk** puts you at eye height at the entrance: drag to look around, **W A S D** or the arrow keys to walk.
 - **Save image** downloads what you see at twice the size, with the plan's name along the bottom, ready to send to the family.
 - In the **Seating** tab the chair cushions follow **Colour by** (side, group or meal), and hovering one shows who sits there.
-- 3D is for looking round: switch back to **2D** to move things or seat guests. If a browser can't show 3D, it says so and the 2D plan works as usual.
+- **Edit in 3D:** in the Layout tab, click an item, then **W** move, **E** rotate, **R** resize, **Z** zoom (**Q** back to select); **Ctrl+D** duplicates, **Delete** removes, **Ctrl+Z** undoes. See [The 3D view](19-3d-style.md#editing-in-3d). Seating guests is in **2D**. If a browser can't show 3D, it says so and the 2D plan works as usual.
 
 With nothing selected, the **Room** panel sets the room's size and compares the seats in the plan with the guests coming and the venue's capacity. Items that overlap are outlined in red.
 
