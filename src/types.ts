@@ -448,11 +448,20 @@ interface CardBase {
   opacity?: number;
   locked?: boolean;
   hidden?: boolean;
+  /** elements sharing a group id select and move together */
+  group?: string;
+}
+
+/** where a photo sits in its frame: the focus point (0–1 across and down) and the zoom (1–4) */
+export interface CardCrop {
+  x: number;
+  y: number;
+  zoom: number;
 }
 
 export type CardEl =
   | (CardBase & { t: "text"; text: string; font: CardFont; size: number; color: string; weight: 400 | 500 | 600 | 700; italic?: boolean; align: "left" | "center" | "right"; line: number; spacing: number })
-  | (CardBase & { t: "image"; src: string; mask: CardMask; fit: "cover" | "contain" })
+  | (CardBase & { t: "image"; src: string; mask: CardMask; fit: "cover" | "contain"; ar?: number; crop?: CardCrop })
   | (CardBase & { t: "shape"; shape: CardShape; fill?: string; stroke?: string; strokeW?: number; radius?: number })
   | (CardBase & { t: "orn"; orn: CardOrnament; color: string; color2?: string });
 

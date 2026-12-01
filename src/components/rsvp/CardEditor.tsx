@@ -4,9 +4,9 @@
 // sees; the selection frame, handles and guides are HTML over it. Changes are saved on gesture end and after typing,
 // never on every move.
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from "react";
-import type { Brand, CardEl, InviteCard } from "../../types";
+import type { Brand, CardCrop, CardEl, InviteCard } from "../../types";
 import {
-  CARD_FONTS, CARD_MASKS, CARD_ORNAMENTS, CARD_SHAPES, CARD_SWATCHES, photoMask, TEMPLATE_GROUPS, TEMPLATES, alignEls, angleTo, cardImages, cleanCard, copyCard, duplicateEls, elBounds, imageEl,
+  CARD_FONTS, CARD_MASKS, CARD_ORNAMENTS, CARD_PALETTES, CARD_SHAPES, CARD_SWATCHES, groupEls, panCrop, photoMask, photoRect, recolourCard, withGroups, type CardPalette, TEMPLATE_GROUPS, TEMPLATES, alignEls, angleTo, cardImages, cleanCard, copyCard, duplicateEls, elBounds, imageEl,
   keepsAspect, moveEl, newCard, ornEl, reorderEls, resizeEl, shapeEl, textEl, type AlignTo, type Edge, type TokenValues,
 } from "../../lib/inviteCard";
 import { snapGuides, type Box, type Guide } from "../../lib/layout";
@@ -37,7 +37,17 @@ type Gesture =
   | { kind: "move"; ids: string[]; sx: number; sy: number; before: InviteCard; moved: boolean }
   | { kind: "resize"; id: string; edge: Edge; sx: number; sy: number; before: InviteCard }
   | { kind: "rotate"; id: string; before: InviteCard }
-  | { kind: "box"; sx: number; sy: number; keep: string[] };
+  | { kind: "box"; sx: number; sy: number; keep: string[] }
+  | { kind: "crop"; id: string; sx: number; sy: number; start: CardCrop; before: InviteCard; moved: boolean };
+
+/** a photo's natural proportions, measured from its URL */
+const measure = (url: string) =>
+  new Promise<{ w: number; h: number }>((ok, fail) => {
+    const img = new Image();
+    img.onload = () => ok({ w: img.naturalWidth, h: img.naturalHeight });
+    img.onerror = () => fail(new Error("That photo couldn't be read."));
+    img.src = url;
+  });
 
 const elLabel = (e: CardEl) =>
   e.t === "text" ? (e.text.split("\n")[0] || "Text").slice(0, 28) : e.t === "image" ? "Photo" : e.t === "orn" ? CARD_ORNAMENTS.find((o) => o.id === e.orn)?.label ?? "Ornament" : CARD_SHAPES.find((s) => s.id === e.shape)?.label ?? "Shape";
@@ -62,7 +72,14 @@ export default function CardEditor({ initial, tokens, name, brand, onSave, onRem
   const [box, setBox] = useState<Box | null>(null);
   const [tab, setTab] = useState<Tab>(initial ? "text" : "templates");
   const [preview, setPreview] = useState(false);
-  const [scale, setScale] = useState(0.4);
+  const [fitScale, setFitScale] = useState(0.4);
+  const [zoom, setZoom] = useState(1);
+  const scale = fitScale * zoom;
+  const [cropId, setCropId] = useState<string | null>(null);
+  // phones: the rail's panel and the inspector open as bottom sheets
+  const [railOpen, setRailOpen] = useState(false);
+  const [inspOpen, setInspOpen] = useState(true);
+  const pinch = useRef<{ pts: Map<number, { x: number; y: number }>; d0: number; z0: number } | null>(null);
   const [note, setNote] = useState("");
   const [mine, setMine] = useState(readTemplates);
   const [added, setAdded] = useState<Record<string, string>>({});
@@ -142,11 +159,15 @@ export default function CardEditor({ initial, tokens, name, brand, onSave, onRem
   useEffect(() => {
     const el = wrap.current;
     if (!el) return;
-    const fit = () => setScale(Math.max(0.12, Math.min((el.clientWidth - 32) / card.w, (el.clientHeight - 32) / card.h)));
+    const fit = () => setFitScale(Math.max(0.12, Math.min((el.clientWidth - 32) / card.w, (el.clientHeight - 32) / card.h)));
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(el);
-    return () => ro.disconnect();
+    window.addEventListener("resize", fit);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", fit);
+    };
   }, [card.w, card.h]);
 
   // ---------- pointer gestures ----------
@@ -161,9 +182,21 @@ export default function CardEditor({ initial, tokens, name, brand, onSave, onRem
     if (editing) stopEditing();
     const el = latest.current.els.find((x) => x.id === id);
     if (!el) return;
+    if (cropId) {
+      // adjusting a photo: a press on it moves the photo inside its frame; anywhere else finishes
+      if (id === cropId && el.t === "image") {
+        const p = toCard(e);
+        gesture.current = { kind: "crop", id, sx: p.x, sy: p.y, start: el.crop ?? { x: 0.5, y: 0.5, zoom: 1 }, before: latest.current, moved: false };
+        return;
+      }
+      setCropId(null);
+    }
+    // a click picks the whole group; Alt picks one member
+    const pick = e.altKey ? [id] : withGroups(latest.current.els, [id]);
     let next = sel;
-    if (e.shiftKey) next = sel.includes(id) ? sel.filter((s) => s !== id) : [...sel, id];
-    else if (!sel.includes(id)) next = [id];
+    if (e.shiftKey) next = sel.includes(id) ? sel.filter((s) => !pick.includes(s)) : [...new Set([...sel, ...pick])];
+    else if (!sel.includes(id) || e.altKey) next = pick;
+    setInspOpen(true);
     setSel(next);
     const ids = next.filter((s) => !latest.current.els.find((x) => x.id === s)?.locked);
     if (!ids.includes(id) || el.locked) return;
@@ -175,6 +208,10 @@ export default function CardEditor({ initial, tokens, name, brand, onSave, onRem
     if (preview || e.button !== 0) return;
     if (editing) {
       stopEditing();
+      return;
+    }
+    if (cropId) {
+      setCropId(null);
       return;
     }
     const p = toCard(e);
@@ -197,6 +234,14 @@ export default function CardEditor({ initial, tokens, name, brand, onSave, onRem
       const base = g.kind === "box" ? latest.current : g.before;
       if (g.kind === "box") {
         setBox({ x0: Math.min(g.sx, p.x), y0: Math.min(g.sy, p.y), x1: Math.max(g.sx, p.x), y1: Math.max(g.sy, p.y) });
+        return;
+      }
+      if (g.kind === "crop") {
+        const orig = g.before.els.find((x) => x.id === g.id);
+        if (!orig || orig.t !== "image") return;
+        g.moved = true;
+        const crop = panCrop(orig, g.start, p.x - g.sx, p.y - g.sy);
+        live({ ...g.before, els: g.before.els.map((x) => (x.id === g.id ? { ...orig, crop } : x)) });
         return;
       }
       if (g.kind === "move") {
@@ -243,13 +288,13 @@ export default function CardEditor({ initial, tokens, name, brand, onSave, onRem
               const xb = elBounds(x);
               return xb.x0 < b.x1 && xb.x1 > b.x0 && xb.y0 < b.y1 && xb.y1 > b.y0;
             });
-            setSel([...new Set([...g.keep, ...hit.map((x) => x.id)])]);
+            setSel(withGroups(latest.current.els, [...new Set([...g.keep, ...hit.map((x) => x.id)])]));
           }
           return null;
         });
         return;
       }
-      if (g.kind === "move" && !g.moved) return;
+      if ((g.kind === "move" || g.kind === "crop") && !g.moved) return;
       commit(latest.current, g.before);
     };
     window.addEventListener("pointermove", move);
@@ -275,8 +320,30 @@ export default function CardEditor({ initial, tokens, name, brand, onSave, onRem
   };
   const onDoubleClick = (e: React.MouseEvent) => {
     const g = (e.target as Element).closest("[data-id]");
-    if (g) startEditing(g.getAttribute("data-id")!);
+    if (!g) return;
+    const id = g.getAttribute("data-id")!;
+    if (latest.current.els.find((x) => x.id === id)?.t === "image") void startCrop(id);
+    else startEditing(id);
   };
+  /** adjust a photo inside its frame; an older photo gets its proportions measured first */
+  const startCrop = async (id: string) => {
+    const el = latest.current.els.find((x) => x.id === id);
+    if (!el || el.t !== "image" || el.locked) return;
+    setSel([id]);
+    if (!el.ar) {
+      const url = images[el.src];
+      if (!url) return setNote("This photo isn't on this device, so it can't be adjusted here.");
+      try {
+        const n = await measure(url);
+        patch([id], (x) => (x.t === "image" ? { ...x, ar: Math.round((n.w / n.h) * 1000) / 1000 } : x));
+      } catch (err) {
+        return setNote((err as Error).message);
+      }
+    }
+    setCropId(id);
+  };
+  const setCrop = (id: string, c: Partial<CardCrop>) =>
+    patch([id], (x) => (x.t === "image" ? { ...x, crop: { ...(x.crop ?? { x: 0.5, y: 0.5, zoom: 1 }), ...c } } : x));
 
   // ---------- keyboard ----------
   useEffect(() => {
@@ -293,6 +360,10 @@ export default function CardEditor({ initial, tokens, name, brand, onSave, onRem
       } else if (mod && k === "y") {
         e.preventDefault();
         redo();
+      } else if (mod && k === "g" && ids.length) {
+        e.preventDefault();
+        if (e.shiftKey) setEls((els) => groupEls(els, ids, false));
+        else if (ids.length > 1) setEls((els) => groupEls(els, ids, true));
       } else if (mod && k === "d" && ids.length) {
         e.preventDefault();
         const copies = duplicateEls(latest.current.els.filter((x) => ids.includes(x.id)));
@@ -319,7 +390,8 @@ export default function CardEditor({ initial, tokens, name, brand, onSave, onRem
         e.preventDefault();
         startEditing(ids[0]);
       } else if (k === "escape") {
-        if (ids.length) setSel([]);
+        if (cropId) setCropId(null);
+        else if (ids.length) setSel([]);
         else close();
       }
     };
@@ -333,6 +405,10 @@ export default function CardEditor({ initial, tokens, name, brand, onSave, onRem
     if (card.els.length && !window.confirm("Replace the current design with this template? You can undo it.")) return;
     commit(copyCard(c));
     setSel([]);
+  };
+  const recolour = (p: CardPalette) => {
+    commit(recolourCard(latest.current, p));
+    setNote(`Recoloured in ${p.label}. Undo brings the old colours back.`);
   };
   const insertToken = (token: string) => {
     if (one?.t === "text") patch([one.id], (x) => (x.t === "text" ? { ...x, text: `${x.text}${x.text && !x.text.endsWith(" ") ? " " : ""}${token}` } : x));
@@ -382,12 +458,17 @@ export default function CardEditor({ initial, tokens, name, brand, onSave, onRem
   const editEl = editing ? card.els.find((x) => x.id === editing) : undefined;
 
   return (
-    <div className="ce" role="dialog" aria-modal="true" aria-label="Invitation card editor">
+    <div className={`ce${railOpen ? " rail-open" : ""}${inspOpen ? "" : " insp-closed"}`} role="dialog" aria-modal="true" aria-label="Invitation card editor">
       <header className="ce-bar">
         <strong className="ce-title">Invitation card</strong>
         <div className="ce-bar-group">
           <button type="button" className="btn-ghost btn-sm" onClick={undo} disabled={!past.length} title="Undo (Ctrl+Z)">↶ Undo</button>
           <button type="button" className="btn-ghost btn-sm" onClick={redo} disabled={!future.length} title="Redo (Ctrl+Y)">↷ Redo</button>
+        </div>
+        <div className="ce-bar-group ce-zoom" role="group" aria-label="Zoom">
+          <button type="button" className="btn-ghost btn-sm" onClick={() => setZoom((z) => Math.max(0.5, Math.round((z - 0.25) * 100) / 100))} aria-label="Zoom out">−</button>
+          <button type="button" className="btn-ghost btn-sm" onClick={() => setZoom(1)} title="Fit the card">{Math.round(zoom * 100)}%</button>
+          <button type="button" className="btn-ghost btn-sm" onClick={() => setZoom((z) => Math.min(4, Math.round((z + 0.25) * 100) / 100))} aria-label="Zoom in">+</button>
         </div>
         <div className="ce-bar-group ml-auto">
           <button type="button" className={`btn-ghost btn-sm${preview ? " is-on" : ""}`} aria-pressed={preview} onClick={() => { setPreview(!preview); setSel([]); }}>{preview ? "Back to editing" : "Preview"}</button>
@@ -398,19 +479,23 @@ export default function CardEditor({ initial, tokens, name, brand, onSave, onRem
         </div>
       </header>
       {note && <p className="ce-note" role="status">{note}</p>}
+      {cropId && <p className="ce-note ce-cropnote" role="status">Drag the photo to choose what shows in the frame; use Zoom on the right. <button type="button" className="link-btn" onClick={() => setCropId(null)}>Done</button></p>}
 
       <div className="ce-body">
         {!preview && (
           <aside className="ce-rail" aria-label="Add to the card">
             <div className="ce-tabs" role="tablist">
               {TABS.map((t) => (
-                <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? "is-on" : ""} onClick={() => setTab(t.id)}>{t.label}</button>
+                <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? "is-on" : ""}
+                  onClick={() => { setRailOpen(tab === t.id ? !railOpen : true); setTab(t.id); }}>{t.label}</button>
               ))}
             </div>
             <div className="ce-panel">
               {tab === "templates" && (
                 <>
                   <p className="ce-hint">Start from a design; everything on it can be changed.</p>
+                  <h3 className="ce-h">Recolour this card</h3>
+                  <Palettes onPick={recolour} />
                   {TEMPLATE_GROUPS.map((g, gi) => (
                     <section key={g.id} className="ce-stack" aria-label={g.label}>
                       <h3 className="ce-h">{g.label}</h3>
@@ -507,7 +592,7 @@ export default function CardEditor({ initial, tokens, name, brand, onSave, onRem
                       <h3 className="ce-h">On this card</h3>
                       <div className="ce-grid">
                         {cardImages(card).map((id) => (
-                          <button key={id} type="button" onClick={() => add(imageEl(id, { w: 600, h: 400 }))} title="Add again">
+                          <button key={id} type="button" onClick={() => { if (images[id]) void measure(images[id]).then((n) => add(imageEl(id, n))).catch(() => add(imageEl(id, { w: 600, h: 400 }))); }} title="Add again">
                             {images[id] ? <img src={images[id]} alt="" /> : <span className="ce-missing">Not on this device</span>}
                           </button>
                         ))}
@@ -519,6 +604,10 @@ export default function CardEditor({ initial, tokens, name, brand, onSave, onRem
 
               {tab === "background" && (
                 <div className="ce-stack">
+                  <h3 className="ce-h">Colour palettes</h3>
+                  <p className="ce-hint">Recolours the background, text, ornaments and shapes in one go. Photos keep their colours.</p>
+                  <Palettes onPick={recolour} />
+                  <h3 className="ce-h">Background</h3>
                   <ColorField label="Colour" value={card.bg.color} onChange={(c) => commit({ ...card, bg: { ...card.bg, color: c } })} />
                   <label className="check">
                     <input type="checkbox" checked={!!card.bg.color2} onChange={(e) => commit({ ...card, bg: { ...card.bg, color2: e.target.checked ? "#e9dcc3" : undefined } })} />
@@ -550,9 +639,10 @@ export default function CardEditor({ initial, tokens, name, brand, onSave, onRem
 
               {tab === "layers" && (
                 <ul className="ce-layers">
-                  {[...card.els].reverse().map((x) => (
-                    <li key={x.id} className={sel.includes(x.id) ? "is-on" : ""}>
-                      <button type="button" className="ce-layer-name" onClick={(e) => setSel(e.shiftKey ? [...sel, x.id] : [x.id])}>{elLabel(x)}</button>
+                  {[...card.els].reverse().map((x, i, all) => (
+                    <li key={x.id} className={`${sel.includes(x.id) ? "is-on" : ""}${x.group ? " is-grouped" : ""}`}>
+                      {x.group && all[i - 1]?.group !== x.group && <span className="ce-group-tag" aria-hidden="true">Group</span>}
+                      <button type="button" className="ce-layer-name" onClick={(e) => { const pick = e.altKey ? [x.id] : withGroups(card.els, [x.id]); setSel(e.shiftKey ? [...new Set([...sel, ...pick])] : pick); }}>{elLabel(x)}</button>
                       <button type="button" aria-label={x.hidden ? "Show" : "Hide"} title={x.hidden ? "Show" : "Hide"} onClick={() => patch([x.id], (y) => ({ ...y, hidden: !y.hidden }))}>{x.hidden ? "◌" : "●"}</button>
                       <button type="button" aria-label={x.locked ? "Unlock" : "Lock"} title={x.locked ? "Unlock" : "Lock"} onClick={() => patch([x.id], (y) => ({ ...y, locked: !y.locked }))}>{x.locked ? "🔒" : "🔓"}</button>
                       <button type="button" aria-label="Bring forward" onClick={() => setEls((els) => reorderEls(els, [x.id], "forward"))}>▲</button>
@@ -566,14 +656,38 @@ export default function CardEditor({ initial, tokens, name, brand, onSave, onRem
           </aside>
         )}
 
-        <div className="ce-stage-wrap" ref={wrap}>
+        <div className="ce-stage-wrap" ref={wrap}
+          onPointerDown={(e) => {
+            if (e.pointerType !== "touch") return;
+            const pts = pinch.current?.pts ?? new Map();
+            pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            if (pts.size === 2) {
+              // two fingers: zoom instead of whatever the first finger started
+              const g = gesture.current;
+              if (g && "before" in g) live(g.before);
+              gesture.current = null;
+              const [a, b] = [...pts.values()];
+              pinch.current = { pts, d0: Math.hypot(a.x - b.x, a.y - b.y), z0: zoom };
+            } else pinch.current = { pts, d0: 0, z0: zoom };
+          }}
+          onPointerMove={(e) => {
+            const pc = pinch.current;
+            if (!pc || !pc.pts.has(e.pointerId)) return;
+            pc.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            if (pc.pts.size === 2 && pc.d0 > 0) {
+              const [a, b] = [...pc.pts.values()];
+              setZoom(Math.max(0.5, Math.min(4, Math.round(((pc.z0 * Math.hypot(a.x - b.x, a.y - b.y)) / pc.d0) * 100) / 100)));
+            }
+          }}
+          onPointerUp={(e) => { pinch.current?.pts.delete(e.pointerId); if (!pinch.current?.pts.size) pinch.current = null; }}
+          onPointerCancel={(e) => { pinch.current?.pts.delete(e.pointerId); if (!pinch.current?.pts.size) pinch.current = null; }}>
           <div ref={stage} className="ce-stage" style={{ width: card.w * scale, height: card.h * scale }} onPointerDown={onStageDown} onDoubleClick={onDoubleClick}>
             <CardSvg card={shown} tokens={tokens} images={images} className="ce-svg" onElDown={preview ? undefined : onElDown} />
             {!preview && (
               <div className="ce-overlay" aria-hidden="true">
                 {sel.map((id) => {
                   const x = card.els.find((e) => e.id === id);
-                  if (!x || x.hidden || x.id === editing) return null;
+                  if (!x || x.hidden || x.id === editing || x.id === cropId) return null;
                   const single = sel.length === 1 && !x.locked;
                   return (
                     <div key={id} className={`ce-frame${x.locked ? " is-locked" : ""}`}
@@ -583,6 +697,17 @@ export default function CardEditor({ initial, tokens, name, brand, onSave, onRem
                     </div>
                   );
                 })}
+                {(() => {
+                  const c = cropId ? card.els.find((x) => x.id === cropId) : undefined;
+                  const r = c && c.t === "image" ? photoRect(c) : null;
+                  if (!c || !r) return null;
+                  return (
+                    <div className="ce-crop" style={{ left: 0, top: 0, width: card.w * scale, height: card.h * scale, transform: `rotate(${c.rot}deg)`, transformOrigin: `${c.x * scale}px ${c.y * scale}px` }}>
+                      <span className="ce-crop-photo" style={{ left: r.x * scale, top: r.y * scale, width: r.w * scale, height: r.h * scale }} />
+                      <span className="ce-crop-frame" style={{ left: (c.x - c.w / 2) * scale, top: (c.y - c.h / 2) * scale, width: c.w * scale, height: c.h * scale }} />
+                    </div>
+                  );
+                })()}
                 {guides.map((g, i) => (
                   <span key={i} className="ce-guide" style={g.dir === "v" ? { left: g.at * scale, top: g.from * scale, height: (g.to - g.from) * scale, width: 1 } : { top: g.at * scale, left: g.from * scale, width: (g.to - g.from) * scale, height: 1 }} />
                 ))}
@@ -619,7 +744,12 @@ export default function CardEditor({ initial, tokens, name, brand, onSave, onRem
         </div>
 
         {!preview && (
-          <aside className="ce-inspector" aria-label="Selected">
+          <aside className={`ce-inspector${sel.length ? " has-sel" : ""}`} aria-label="Selected">
+            {sel.length > 0 && (
+              <button type="button" className="ce-insp-toggle" aria-expanded={inspOpen} onClick={() => setInspOpen(!inspOpen)}>
+                {inspOpen ? "▾ Hide options" : `▴ ${sel.length === 1 && one ? elLabel(one) : `${sel.length} selected`}: options`}
+              </button>
+            )}
             {sel.length === 0 ? (
               <div className="ce-stack">
                 <p className="ce-hint">Select something on the card to change it. Drag on an empty spot to select several.</p>
@@ -632,14 +762,24 @@ export default function CardEditor({ initial, tokens, name, brand, onSave, onRem
                   <li><kbd>Alt</kbd> while dragging: no snapping</li>
                   <li><kbd>Shift</kbd> while rotating: free angle</li>
                   <li><kbd>Delete</kbd> remove</li>
+                  <li><kbd>Ctrl G</kbd> / <kbd>Ctrl Shift G</kbd> group, ungroup</li>
+                  <li>Double-click a photo to move it in its frame</li>
                 </ul>
               </div>
             ) : one ? (
-              <Inspector el={one} onChange={(fn) => patch([one.id], fn)} />
+              <Inspector el={one} onChange={(fn) => patch([one.id], fn)} cropping={cropId === one.id}
+                onCrop={() => (cropId === one.id ? setCropId(null) : void startCrop(one.id))} onZoom={(z) => setCrop(one.id, { zoom: z })}
+                onResetCrop={() => patch([one.id], (x) => { const c = { ...x }; if (c.t === "image") delete c.crop; return c; })} />
             ) : (
               <div className="ce-stack">
-                <p className="ce-hint">{sel.length} selected</p>
+                <p className="ce-hint">{sel.length} selected{card.els.some((x) => sel.includes(x.id) && x.group) ? " (grouped)" : ""}</p>
                 <AlignButtons onAlign={(to) => setEls((els) => alignEls(els, sel, to, card))} />
+                <div className="ce-row">
+                  <button type="button" className="btn-ghost btn-sm" title="Group (Ctrl+G)" onClick={() => setEls((els) => groupEls(els, sel, true))}>Group</button>
+                  {card.els.some((x) => sel.includes(x.id) && x.group) && (
+                    <button type="button" className="btn-ghost btn-sm" title="Ungroup (Ctrl+Shift+G)" onClick={() => setEls((els) => groupEls(els, sel, false))}>Ungroup</button>
+                  )}
+                </div>
               </div>
             )}
             {sel.length > 0 && (
@@ -674,7 +814,31 @@ function AlignButtons({ onAlign }: { onAlign: (to: AlignTo) => void }) {
   );
 }
 
-function Inspector({ el, onChange }: { el: CardEl; onChange: (fn: (e: CardEl) => CardEl) => void }) {
+function Palettes({ onPick }: { onPick: (p: CardPalette) => void }) {
+  return (
+    <div className="ce-palettes">
+      {CARD_PALETTES.map((p) => (
+        <button key={p.id} type="button" onClick={() => onPick(p)} title={p.label}>
+          <span className="ce-pal" style={{ background: p.bg }} aria-hidden="true">
+            <i style={{ background: p.accent }} />
+            <i style={{ background: p.ink }} />
+            <i style={{ background: p.soft }} />
+          </span>
+          <span>{p.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Inspector({ el, onChange, cropping, onCrop, onZoom, onResetCrop }: {
+  el: CardEl;
+  onChange: (fn: (e: CardEl) => CardEl) => void;
+  cropping: boolean;
+  onCrop: () => void;
+  onZoom: (z: number) => void;
+  onResetCrop: () => void;
+}) {
   const set = (p: Partial<CardEl>) => onChange((e) => ({ ...e, ...p }) as CardEl);
   return (
     <div className="ce-stack">
@@ -715,6 +879,13 @@ function Inspector({ el, onChange }: { el: CardEl; onChange: (fn: (e: CardEl) =>
       )}
       {el.t === "image" && (
         <>
+          <button type="button" className={cropping ? "btn-primary btn-sm" : "btn-ghost btn-sm"} onClick={onCrop} disabled={el.locked}>{cropping ? "Done adjusting" : "Adjust photo in its frame"}</button>
+          {(cropping || el.crop) && (
+            <>
+              <Range label="Zoom" value={el.crop?.zoom ?? 1} min={1} max={4} step={0.05} onChange={onZoom} />
+              {el.crop && <button type="button" className="link-btn justify-self-start" onClick={onResetCrop}>Reset position and zoom</button>}
+            </>
+          )}
           <div className="ce-seg" role="group" aria-label="Shape">
             {CARD_MASKS.map((m) => (
               <button key={m.id} type="button" aria-pressed={el.mask === m.id} className={el.mask === m.id ? "is-on" : ""} onClick={() => set({ mask: m.id })}>{m.label}</button>

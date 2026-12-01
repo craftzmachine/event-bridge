@@ -1,8 +1,9 @@
 // The freeform invitation card (the RSVP Maker's card editor): fonts, text tokens, text layout, geometry helpers,
 // templates and cleaning. Pure, so the editor, the guest page, the image export and the tests share one set of rules.
 // cleanCard is mirrored on the server in server/card.ts (server code can't import src/); keep the two in step.
-import type { CardEl, CardFont, CardMask, CardOrnament, CardShape, InviteCard } from "../types";
+import type { CardCrop, CardEl, CardFont, CardMask, CardOrnament, CardShape, InviteCard } from "../types";
 import { bounds } from "./layout";
+import { contrast, luminance } from "./brandLook";
 import { formatDates } from "./format";
 
 export const CARD_W = 1000;
@@ -243,7 +244,126 @@ export function reorderEls(els: CardEl[], ids: string[], how: "front" | "back" |
 export const newId = () => Math.random().toString(36).slice(2, 10);
 
 /** copies of elements with fresh ids, offset so they don't sit exactly on the originals */
-export const duplicateEls = (els: CardEl[], offset = 24): CardEl[] => els.map((e) => ({ ...e, id: newId(), x: e.x + offset, y: e.y + offset, locked: false }));
+export const duplicateEls = (els: CardEl[], offset = 24): CardEl[] => {
+  // copies of a group make a new group, so they don't move with the originals
+  const groups = new Map<string, string>();
+  return els.map((e) => {
+    const copy: CardEl = { ...e, id: newId(), x: e.x + offset, y: e.y + offset, locked: false };
+    if (e.group) {
+      if (!groups.has(e.group)) groups.set(e.group, newId());
+      copy.group = groups.get(e.group);
+    }
+    return copy;
+  });
+};
+
+// ---------- groups ----------
+/** the ids plus every other member of their groups */
+export function withGroups(els: CardEl[], ids: string[]): string[] {
+  const groups = new Set(els.filter((e) => ids.includes(e.id) && e.group).map((e) => e.group));
+  return els.filter((e) => ids.includes(e.id) || (e.group && groups.has(e.group))).map((e) => e.id);
+}
+/** puts the elements in one new group (two or more), or takes them out of their groups */
+export function groupEls(els: CardEl[], ids: string[], on: boolean): CardEl[] {
+  if (on && ids.length < 2) return els;
+  const g = newId();
+  return els.map((e) => {
+    if (!ids.includes(e.id)) return e;
+    if (on) return { ...e, group: g };
+    const rest = { ...e };
+    delete rest.group;
+    return rest;
+  });
+}
+
+// ---------- photos in frames ----------
+/** the rectangle a photo is drawn in, under its frame's clip: cover (or contain) sized, times the zoom, placed so the
+ *  focus point decides which part shows; a cover photo always fills its frame. Null without the photo's proportions. */
+export function photoRect(el: Pick<Extract<CardEl, { t: "image" }>, "x" | "y" | "w" | "h" | "ar" | "crop" | "fit">) {
+  if (!el.ar) return null;
+  const z = el.crop?.zoom ?? 1;
+  const fx = el.crop?.x ?? 0.5;
+  const fy = el.crop?.y ?? 0.5;
+  const wide = el.ar > el.w / el.h;
+  const cover = el.fit !== "contain";
+  // cover: the short side fills the frame; contain: the long side does
+  const dw = (wide === cover ? el.h * el.ar : el.w) * z;
+  const dh = (wide === cover ? el.h : el.w / el.ar) * z;
+  const x0 = el.x - el.w / 2;
+  const y0 = el.y - el.h / 2;
+  return { x: x0 + (el.w - dw) * fx, y: y0 + (el.h - dh) * fy, w: dw, h: dh };
+}
+
+/** the focus point after dragging the photo by (dx, dy) card units, turned into the frame's own (unrotated) direction */
+export function panCrop(el: Extract<CardEl, { t: "image" }>, start: CardCrop, dx: number, dy: number): CardCrop {
+  const r = photoRect({ ...el, crop: start });
+  if (!r) return start;
+  const rad = (-el.rot * Math.PI) / 180;
+  const lx = dx * Math.cos(rad) - dy * Math.sin(rad);
+  const ly = dx * Math.sin(rad) + dy * Math.cos(rad);
+  const clamp = (v: number) => Math.round(Math.max(0, Math.min(1, v)) * 1000) / 1000;
+  return {
+    zoom: start.zoom,
+    x: Math.abs(el.w - r.w) > 0.5 ? clamp(start.x + lx / (el.w - r.w)) : start.x,
+    y: Math.abs(el.h - r.h) > 0.5 ? clamp(start.y + ly / (el.h - r.h)) : start.y,
+  };
+}
+
+// ---------- colour palettes ----------
+export interface CardPalette {
+  id: string;
+  label: string;
+  bg: string;
+  bg2: string;
+  /** main text */
+  ink: string;
+  /** secondary text */
+  ink2: string;
+  /** names, ornaments, rules */
+  accent: string;
+  /** soft fills close to the background */
+  soft: string;
+}
+export const CARD_PALETTES: CardPalette[] = [
+  { id: "gold", label: "Gold & ivory", bg: "#fbf6ec", bg2: "#f3e8d2", ink: "#3b2f22", ink2: "#5c4a35", accent: "#a07a35", soft: "#e9dcc3" },
+  { id: "rose", label: "Rose gold", bg: "#fff5f3", bg2: "#fbe3df", ink: "#4a2a2e", ink2: "#6e434a", accent: "#a85a69", soft: "#f2cfc9" },
+  { id: "silver", label: "Silver", bg: "#f7f8fa", bg2: "#e9ecf0", ink: "#1f2933", ink2: "#4a5563", accent: "#64707e", soft: "#d5dae1" },
+  { id: "maroon", label: "Maroon & gold", bg: "#fffaf0", bg2: "#f6ead2", ink: "#4a1018", ink2: "#6b2a33", accent: "#8f2232", soft: "#ead7b0" },
+  { id: "marigold", label: "Marigold", bg: "#fff3c4", bg2: "#ffe08a", ink: "#4a2c0a", ink2: "#6b4512", accent: "#a84c0c", soft: "#f5c26b" },
+  { id: "emerald", label: "Emerald", bg: "#0f3b33", bg2: "#082520", ink: "#f3ead2", ink2: "#d8ccae", accent: "#d9b56a", soft: "#2f5d50" },
+  { id: "royal", label: "Royal blue", bg: "#14213d", bg2: "#0b1426", ink: "#ffffff", ink2: "#dfe4ee", accent: "#d9b56a", soft: "#2a3a5e" },
+  { id: "midnight", label: "Midnight", bg: "#111418", bg2: "#1d2229", ink: "#f5f1e6", ink2: "#c9c3b6", accent: "#c9a45c", soft: "#2b3139" },
+];
+
+/** HSL saturation, 0–1 */
+const saturation = (hex: string) => {
+  const n = parseInt(hex.slice(1), 16);
+  const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => v / 255);
+  const mx = Math.max(...c);
+  const mn = Math.min(...c);
+  const l = (mx + mn) / 2;
+  return mx === mn ? 0 : (mx - mn) / (1 - Math.abs(2 * l - 1));
+};
+/** which palette role a colour played on the old background */
+export function colourRole(color: string, bg: string): "soft" | "ink" | "ink2" | "accent" {
+  const cr = contrast(color, bg);
+  if (cr < 1.6) return "soft";
+  if (saturation(color) > 0.35 && luminance(color) > 0.02 && luminance(color) < 0.75) return "accent";
+  return cr >= 7 ? "ink" : "ink2";
+}
+
+/** the card in another palette: the background, then each colour by the role it played; photos are untouched */
+export function recolourCard(card: InviteCard, p: CardPalette): InviteCard {
+  const old = card.bg.color;
+  const to = (c: string) => p[colourRole(c, old)];
+  const els = card.els.map((e): CardEl => {
+    if (e.t === "text") return { ...e, color: to(e.color) };
+    if (e.t === "orn") return { ...e, color: to(e.color), ...(e.color2 ? { color2: to(e.color2) } : {}) };
+    if (e.t === "shape") return { ...e, ...(e.fill ? { fill: to(e.fill) } : {}), ...(e.stroke ? { stroke: to(e.stroke) } : {}) };
+    return e;
+  });
+  return { ...card, bg: { ...card.bg, color: p.bg, ...(card.bg.color2 ? { color2: p.bg2 } : {}) }, els };
+}
 
 // ---------- new elements ----------
 export function textEl(text: string, patch: Partial<TextEl> = {}): TextEl {
@@ -263,7 +383,8 @@ export function shapeEl(shape: Extract<CardEl, { t: "shape" }>["shape"], patch: 
 export function imageEl(src: string, natural: { w: number; h: number }, patch: Partial<Extract<CardEl, { t: "image" }>> = {}): Extract<CardEl, { t: "image" }> {
   const w = 600;
   const h = Math.round((w * natural.h) / Math.max(1, natural.w));
-  return { id: newId(), t: "image", src, x: CARD_W / 2, y: CARD_H / 2, w, h, rot: 0, mask: "none", fit: "cover", ...patch };
+  const ar = natural.w > 0 && natural.h > 0 ? Math.round((natural.w / natural.h) * 1000) / 1000 : undefined;
+  return { id: newId(), t: "image", src, x: CARD_W / 2, y: CARD_H / 2, w, h, rot: 0, mask: "none", fit: "cover", ...(ar ? { ar } : {}), ...patch };
 }
 
 export const newCard = (): InviteCard => ({ w: CARD_W, h: CARD_H, bg: { color: "#fbf6ec" }, els: [], showDetails: true });
@@ -653,6 +774,7 @@ export function cleanCard(raw: unknown): InviteCard | null {
       ...(e.opacity !== undefined ? { opacity: num(e.opacity, 0, 1, 1) } : {}),
       ...(e.locked === true ? { locked: true } : {}),
       ...(e.hidden === true ? { hidden: true } : {}),
+      ...(typeof e.group === "string" && /^[A-Za-z0-9_-]{1,24}$/.test(e.group) ? { group: e.group } : {}),
     };
     if (e.t === "text" && typeof e.text === "string") {
       els.push({
@@ -668,7 +790,11 @@ export function cleanCard(raw: unknown): InviteCard | null {
         spacing: num(e.spacing, -5, 40, 0),
       });
     } else if (e.t === "image" && isImageId(e.src)) {
-      els.push({ ...base, t: "image", src: e.src, mask: oneOf(e.mask, CARD_MASKS.map((m) => m.id), "none"), fit: oneOf(e.fit, ["cover", "contain"] as const, "cover") });
+      els.push({
+        ...base, t: "image", src: e.src, mask: oneOf(e.mask, CARD_MASKS.map((m) => m.id), "none"), fit: oneOf(e.fit, ["cover", "contain"] as const, "cover"),
+        ...(e.ar !== undefined && Number.isFinite(Number(e.ar)) ? { ar: num(e.ar, 0.1, 10, 1) } : {}),
+        ...(isObj(e.crop) ? { crop: { x: num(e.crop.x, 0, 1, 0.5), y: num(e.crop.y, 0, 1, 0.5), zoom: num(e.crop.zoom, 1, 4, 1) } } : {}),
+      });
     } else if (e.t === "shape") {
       els.push({
         ...base, t: "shape",
@@ -697,4 +823,9 @@ export function cleanCard(raw: unknown): InviteCard | null {
 export const cardImages = (c: InviteCard | undefined): string[] => (c ? [...new Set([...(c.bg.image ? [c.bg.image] : []), ...c.els.flatMap((e) => (e.t === "image" ? [e.src] : []))])] : []);
 
 /** a fresh copy (new element ids) of a template or saved card, for another wedding */
-export const copyCard = (c: InviteCard): InviteCard => ({ ...c, bg: { ...c.bg }, els: c.els.map((e) => ({ ...e, id: newId() })) });
+export const copyCard = (c: InviteCard): InviteCard => ({ ...c, bg: { ...c.bg }, els: duplicateEls(c.els, 0).map((e, i) => (c.els[i].locked ? { ...e, locked: true } : stripLocked(e))) });
+const stripLocked = (e: CardEl): CardEl => {
+  const c = { ...e };
+  delete c.locked;
+  return c;
+};

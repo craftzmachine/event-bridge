@@ -58,8 +58,12 @@ A line whose word has nothing to fill in (for example *Dear {guest}* on the open
 - **Corner handles** resize (text gets bigger or smaller); **side handles** change how wide text runs; the **round handle** on top rotates in 15° steps (**Shift** for any angle).
 - **Double-click** text, or press **Enter**, to type on the card.
 - The panel on the right changes whatever is selected: font, size, weight, colour, alignment, line height, letter spacing; a photo's shape (square, rounded, circle, arch, diamond, heart, hexagon) and fit; a shape's fill and outline; an ornament's colours; size, rotation and opacity.
-- Drag on an empty spot to select several items, or **Shift**-click; then align them.
-- **Ctrl+Z** / **Ctrl+Y** undo and redo, **Ctrl+D** duplicates, the arrow keys nudge (**Shift** for 10), **Delete** removes.
+- Drag on an empty spot to select several items, or **Shift**-click; then align them, or **Group** them (**Ctrl+G**) so they select and move as one. A click picks the whole group; **Alt**-click picks one item in it; **Ungroup** (**Ctrl+Shift+G**) splits it again.
+- **Adjust a photo in its frame:** double-click the photo (or press **Adjust photo in its frame**), then drag it to choose what shows and use **Zoom**. **Done** or **Esc** finishes; **Reset position and zoom** puts it back in the middle.
+- **Recolour the whole card:** pick a palette (Gold & ivory, Rose gold, Silver, Maroon & gold, Marigold, Emerald, Royal blue, Midnight) at the top of **Background**, or under **Templates**. Text, ornaments and shapes change together; photos keep their colours. **Undo** brings the old colours back.
+- **Zoom:** **−**, **+** and the percentage (back to fit) in the top bar; on a phone, pinch with two fingers.
+- **Ctrl+Z** / **Ctrl+Y** undo and redo, **Ctrl+D** duplicates, **Ctrl+G** groups, the arrow keys nudge (**Shift** for 10), **Delete** removes.
+- **On a phone:** the tabs (Templates, Text, Elements…) are a bar along the bottom; tap one to open it and tap again to close it. When something is selected, its options slide up from the bottom; **Hide options** folds them away.
 
 ### Finish
 - **Preview** hides the handles to see the card as guests will.
