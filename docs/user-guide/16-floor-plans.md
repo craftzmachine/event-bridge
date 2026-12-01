@@ -16,7 +16,7 @@ Open **Floor Plans** in the sidebar.
 
 ## Professional tools
 Everything in the [Layout editor](15-layout-seating.md) works here too, including:
-- **Templates** with previews and **✨ Auto-layout** to lay the tables out for any number of guests,
+- A **three-step start** (the room, the style, the guests) that lays the tables out for you, **templates** with previews, and **✨ Auto-layout** to lay the tables out again for any number of guests,
 - **⛶ Fullscreen** (or F) for the whole screen,
 - **🗺 Background** to trace the venue's own drawing at the right scale,
 - **☰ Layers** to find, hide, lock and reorder items,

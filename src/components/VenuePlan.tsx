@@ -163,7 +163,7 @@ export default function VenuePlan({ p, mode, onUpdate, tutorial: startOn = false
           <p className="m-0 text-xs text-stone">3D is for looking round. Switch to 2D to {mode === "layout" ? "move or change things" : "seat guests"}.</p>
         </Suspense>
       ) : mode === "layout" ? (
-        <LayoutEditor key={fn.id} p={p} fnId={fn.id} onSave={(l) => onUpdate((cur) => setLayout(cur, fn.id, l))} onEvent={emit} full={isFull} />
+        <LayoutEditor key={fn.id} p={p} fnId={fn.id} onSave={(l) => onUpdate((cur) => setLayout(cur, fn.id, l))} onEvent={emit} full={isFull} tutorial={!!tut?.active} />
       ) : (
         <Suspense fallback={<p className="hint" role="status">Opening seating…</p>}>
           <SeatingBoard key={fn.id} p={p} fnId={fn.id} onUpdate={onUpdate} full={isFull} />

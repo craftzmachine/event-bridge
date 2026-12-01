@@ -4,10 +4,11 @@ import { lazy, Suspense, useMemo, useRef, useState, type PointerEvent as RPointe
 import type { LayoutItem, Proposal } from "../types";
 import { useConfig } from "../config/context";
 import { KINDS } from "../lib/layout";
-import { autoSeat, colourLegend, freeSeats, guestOf, householdsFor, issues, mealCounts, mealLine, normalise, seatAt, seatedKeys, tablesOf, tidy, toneFor as toneOfGuest, unseat, type ColourBy, type Plan } from "../lib/seating";
+import { autoSeat, colourLegend, freeSeats, guestOf, householdsFor, issues, mealCounts, mealLine, normalise, seatAt, seatedKeys, tableOf, tablesOf, tidy, toneFor as toneOfGuest, unseat, type ColourBy, type Plan } from "../lib/seating";
 import type { CanvasHandle, Tone } from "./layout/PlanCanvas";
 import { usePlanView } from "./layout/planView";
 import EmptyState from "./EmptyState";
+import CapacityBar from "./layout/CapacityBar";
 
 const PlanCanvas = lazy(() => import("./layout/PlanCanvas"));
 
@@ -41,6 +42,31 @@ export default function SeatingBoard({ p, fnId, onUpdate, full = false }: { p: P
   const totalPeople = households.reduce((n, h) => n + h.people.length, 0);
   const capacity = tables.reduce((n, t) => n + (t.seats ?? 0), 0);
   const problems = issues(p, fnId, plan, displaced);
+  // finding a guest who already has a seat: each matching household with the tables they sit at
+  const found = q.trim()
+    ? households
+        .filter((h) => h.guest.name.toLowerCase().includes(q.trim().toLowerCase()))
+        .map((h) => ({ h, at: [...new Set(h.people.map((x) => tableOf(plan, x.key)).filter((t): t is string => !!t))] }))
+        .filter((x) => x.at.length)
+    : [];
+  const showTable = (id: string) => {
+    const t = tables.find((x) => x.id === id);
+    if (!t) return;
+    setOpenTable(id);
+    canvas.current?.zoomBy(1.3);
+    canvas.current?.centreOn(t.x, t.y);
+  };
+  const tableName = (id: string) => {
+    const t = tables.find((x) => x.id === id);
+    return t?.label || (t ? KINDS[t.kind].label : "Table");
+  };
+  /** names a table ("Bride's family 1"), on the floor plan itself */
+  const renameTable = (id: string, label: string) =>
+    onUpdate((cur) => {
+      const l = cur.layouts?.[fnId];
+      if (!l) return cur;
+      return { ...cur, layouts: { ...cur.layouts, [fnId]: { ...l, items: l.items.map((it) => (it.id === id ? { ...it, label: label.slice(0, 40) } : it)) } } };
+    });
 
   const save = (next: Plan) => onUpdate((cur) => ({ ...cur, seating: { ...(cur.seating ?? {}), [fnId]: next } }));
 
@@ -121,7 +147,22 @@ export default function SeatingBoard({ p, fnId, onUpdate, full = false }: { p: P
           <input type="checkbox" checked={unconfirmed} onChange={(e) => setUnconfirmed(e.target.checked)} />
           Include guests who haven't replied or said maybe
         </label>
-        <input className="search" type="search" placeholder="Search guests" aria-label="Search guests to seat" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="search" type="search" placeholder="Find a guest" aria-label="Find a guest, seated or not" value={q} onChange={(e) => setQ(e.target.value)} />
+        {found.length > 0 && (
+          <div className="grid gap-1">
+            <p className="m-0 text-[11px] font-medium text-stone">Seated</p>
+            <ul className="m-0 grid list-none gap-1 p-0">
+              {found.slice(0, 8).map(({ h, at }) => (
+                <li key={h.guest.id} className="flex flex-wrap items-center gap-1 text-sm">
+                  <span className="min-w-0 flex-1 truncate text-ink">{h.guest.name}</span>
+                  {at.map((id) => (
+                    <button key={id} type="button" className="link-btn text-xs" onClick={() => showTable(id)} title="Show this table on the plan">{tableName(id)}</button>
+                  ))}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <ul className="m-0 grid list-none gap-1.5 p-0">
           {shown.map(({ h, left }) => (
             <li key={h.guest.id}>
@@ -136,7 +177,7 @@ export default function SeatingBoard({ p, fnId, onUpdate, full = false }: { p: P
               </button>
             </li>
           ))}
-          {!shown.length && <li className="py-4 text-center text-xs text-stone">{toSeat.length ? "No one matches." : totalPeople ? "Everyone has a seat." : "No confirmed guests yet. Tick the box above to seat people ahead of their reply."}</li>}
+          {!shown.length && <li className="py-4 text-center text-xs text-stone">{toSeat.length ? (found.length ? "Everyone matching has a seat." : "No one matches.") : totalPeople ? "Everyone has a seat." : "No confirmed guests yet. Tick the box above to seat people ahead of their reply."}</li>}
         </ul>
         <div className="grid gap-2 border-0 border-t border-solid border-line pt-3">
           <div className="flex items-center gap-2 text-xs">
@@ -189,6 +230,7 @@ export default function SeatingBoard({ p, fnId, onUpdate, full = false }: { p: P
             {picked ? `Now tap a table for ${byId.get(picked)?.guest.name}.` : note}
           </p>
         )}
+        <CapacityBar seats={capacity} guests={totalPeople} seated={seated.size} />
         <div className={full ? "min-h-0 flex-1" : undefined}>
         <Suspense fallback={<div className="grid h-80 place-items-center rounded-lg border border-line bg-paper-2 text-sm text-stone">Opening the seating plan…</div>}>
           <PlanCanvas ref={canvas} fill={full} layout={layout} mode="seat" grid={false} selected={openTable ? [openTable] : []} highlight={over}
@@ -216,6 +258,11 @@ export default function SeatingBoard({ p, fnId, onUpdate, full = false }: { p: P
               <button type="button" className="link-btn" onClick={() => save(unseat(plan, (plan[table.id] ?? []).filter((k): k is string => !!k)))}>Clear table</button>
               <button type="button" className="vd-close" aria-label="Close" onClick={() => setOpenTable(null)}>×</button>
             </div>
+            <label className="mb-3 flex flex-wrap items-center gap-2 text-xs text-ink-2">
+              Table name
+              <input type="text" maxLength={40} value={table.label ?? ""} placeholder={`e.g. Bride's family 1`} onChange={(e) => renameTable(table.id, e.target.value)}
+                className="min-w-0 flex-1 rounded-sm border border-line bg-paper px-2 py-1 text-sm text-ink" />
+            </label>
             <ol className="m-0 grid gap-1 pl-5 text-sm sm:grid-cols-2">
               {(plan[table.id] ?? []).map((k, i) => (
                 <li key={i} className="text-ink">
