@@ -15,6 +15,16 @@ export const TOOLS_3D: { id: Tool3D; key: string; label: string; hint: string }[
 ];
 export const toolForKey = (key: string): Tool3D | null => TOOLS_3D.find((t) => t.key === key.toUpperCase())?.id ?? null;
 
+/** the same keys in the 2D editor: which handles the selection gets (Z is the zoom tool there too) */
+export type Gizmo2D = Exclude<Tool3D, "zoom">;
+export const TOOLS_2D: { id: Tool3D; key: string; label: string; hint: string }[] = [
+  { id: "select", key: "Q", label: "Select", hint: "Resize handles and the rotate knob; drag to move" },
+  { id: "move", key: "W", label: "Move", hint: "No handles: drag items to move them" },
+  { id: "rotate", key: "E", label: "Rotate", hint: "Only the rotate knob (Shift+E / Shift+Q turn 15°)" },
+  { id: "resize", key: "R", label: "Resize", hint: "Only the resize handles; round tables stay round" },
+  { id: "zoom", key: "Z", label: "Zoom", hint: "Click to zoom in, Alt-click to zoom out, drag up or down" },
+];
+
 /** a key press in a field that takes text: shortcuts leave it alone */
 export function isTypingTarget(el: EventTarget | null): boolean {
   const t = el as (HTMLElement & { isContentEditable?: boolean }) | null;

@@ -13,7 +13,7 @@ Three quick choices, with a live drawing of the plan beside them:
 
 **Create the plan** lays the tables out. If the room is too small, it says how many guests don't fit and **Make the room bigger** offers a size that fits.
 
-**Or browse all templates** shows the starters (reception rounds, banquet long tables, mandap with chair rows, sadya hall, reception with dance floor, engagement, cocktail & lounge) and the plans saved for this venue; there's also an **empty room** (30 × 20 m to begin).
+**Or browse all templates** shows the starters (one for each common seating style, plus mandap with chair rows, sadya hall, reception with dance floor and engagement) and the plans saved for this venue; there's also an **empty room** (30 × 20 m to begin).
 
 ### Simple and Advanced
 The toolbar starts on **Simple**: undo and redo, zoom, ✨ Auto-layout, Tables ▾, ✓ Checks and ⤓ Image, with the most used items to add (**More items** shows the rest). **Advanced** (top right of the toolbar) adds the grid, rulers, the Realistic/Plain look, ✋ Hand and 📏 Measure, Grid of tables, Renumber, Background ▾, Print ▾, Inventory ▾ and ☰ Layers. Your choice is remembered on this device; the tutorial always shows every tool.
@@ -29,7 +29,8 @@ The bar above the plan shows the seats against the guests (the larger of those w
 | Add something | Click it under **Add** (it appears in the middle of the view), or **drag it onto the plan** where you want it. Right-click the floor for *Add a round/long table here* |
 | Move | Drag it. It snaps to 25 cm and **lines up with its neighbours** (gold guide lines show when edges or centres match); hold Alt to place it freely. Or use the arrow keys (Shift for 1 m steps) |
 | Resize | Pull any of the **eight handles**. Round tables stay round. The size and seats show next to the pointer, and **the chairs follow the table's size** (a smaller table loses chairs) |
-| Rotate | Drag the knob above the table (snaps every 15°), press R, or ⟳ on the toolbar for 90° |
+| Rotate | Drag the knob above the table (snaps every 15°), press **Shift+E** (or **Shift+Q** the other way), or ⟳ on the toolbar for 90° |
+| Edit tools | **Q** all handles (the usual), **W** move only (no handles, just drag), **E** the rotate knob only, **R** the resize handles only, **Z** zoom (click to zoom in, Alt-click out, drag up or down). The same keys as in 3D; they're on the toolbar too |
 | Change seats | **−** and **+** on the toolbar above the selected table, the + and − keys, or the Seats box in the panel. For many tables at once: select them and use **Seats each … Apply**, or **Tables ▾** to set every round (or long) table to the same number, or spread a number of guests across them |
 | Exact sizes | Select an item: the panel shows its width and length (or diameter) in metres, and **Common sizes** such as mandap 4 × 4, 5 × 5, 6 × 6 or 8 × 8 m, stage 8 × 4 m, aisle 1.5 × 10 m, or round tables Ø1.5 m (8), Ø1.8 m (10), Ø2.1 m (12) |
 | Lock in place | 🔒 on the toolbar or *Lock in place* in the right-click menu: a locked item can't be moved, resized or rotated |
@@ -46,7 +47,19 @@ The bar above the plan shows the seats against the guests (the larger of those w
 On a phone or tablet the editor starts with the Hand tool, so one finger pans; tap ⬚ Select to drag a selection box. Press and hold an item for the menu; the handles are bigger for fingers.
 
 ### Templates and auto-layout
-- **Templates:** a new plan starts from a gallery of seven templates, each with a preview sized for your guests: Reception rounds, Banquet long tables, Mandap with chair rows, **Sadya hall**, **Reception with dance floor**, **Engagement** and **Cocktail & lounge**. Saved venue plans show with a preview too. Later, **Templates…** in the Plan panel swaps the whole plan for another (Undo brings yours back).
+- **Templates:** a new plan starts from a gallery of templates, each with a preview sized for your guests. One for each common seating style:
+  - **Round tables:** classic and social; guests can talk across the table.
+  - **Banquet long tables** and **Family-style rows:** a head table and long tables, or one or several long rows of joined tables.
+  - **U-shaped:** guests round three sides, the middle left open, the open end towards the stage.
+  - **Horseshoe:** like a U, with a rounded end of curved tables.
+  - **Serpentine:** curved tables joined into flowing S-shaped rows.
+  - **Square tables:** tables of 8, two a side.
+  - **Cocktail-style:** mostly standing at high cocktail tables, with a few small tables and a lounge corner.
+  - **Lounge:** sofas, armchairs and coffee tables for a relaxed reception.
+  - **Mixed seating:** round tables near the stage, a banquet table down one side and a lounge corner.
+
+  Plus **Mandap with chair rows**, **Sadya hall**, **Reception with dance floor** and **Engagement**. Saved venue plans show with a preview too. Later, **Templates…** in the Plan panel swaps the whole plan for another (Undo brings yours back).
+- **Curved and one-sided tables:** the **Curved table** (under Seating) has a curve from 30° to 180° and seats both edges or the outside only. A long table's **Seats on** can be one side only (a U or a head table) or all round (square tables). Standing **cocktail tables**, **coffee tables** and armchairs (a sofa size) aren't seats in the seating chart.
 - **✨ Auto-layout** (toolbar): pick round tables, long tables, sadya lines or chair rows, the number of guests and a table size. It keeps the stage, mandap, dance floor, bars, entrances and walls where they are and lays the tables out with room to walk and serve, space in front of the stage and a clear entrance, so ✓ Checks stays clear. It says how many guests don't fit when the room is too small. Chair rows get a centre aisle.
 - **More items:** floral arch, flower wall / backdrop, nilavilakku, light stands, umbrellas, speakers and a generator, in 2D, 3D and the inventory.
 

@@ -103,7 +103,12 @@ interface Props {
    * What a drag on the floor does: "select" draws a selection box (left to right: wholly inside; right to left:
    * touching), "hand" pans, "measure" draws a dimension line. Space-drag, a middle-button drag and two fingers always pan.
    */
-  tool?: "select" | "hand" | "measure";
+  tool?: "select" | "hand" | "measure" | "zoom";
+  /**
+   * Which handles the selection gets (edit mode): "select" both the resize handles and the rotate knob (the default),
+   * "move" none (drag to move), "rotate" only the knob, "resize" only the handles. The 2D side of the Q / W / E / R keys.
+   */
+  gizmo?: "select" | "move" | "rotate" | "resize";
   /** fill the container's height (fullscreen) instead of keeping a 16:10 plan */
   fill?: boolean;
   /** a venue drawing under the plan (object URL and its place in room metres) */
@@ -121,7 +126,7 @@ const coarse = () => typeof window !== "undefined" && window.matchMedia?.("(poin
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 const PlanCanvas = forwardRef<CanvasHandle, Props>(function PlanCanvas(props, ref) {
-  const { layout, mode, selected = [], clash, grid = true, seatTone, seatTitle, highlight, tableTitle, onSelect, onEdit, onTableClick, onMenu, overlay, ariaLabel, look = "realistic", seatName, tool = "select", rulers = false, minimap = false, fill = false, backdrop, backdropEdit = false, onBackdropMove, onMeasured } = props;
+  const { layout, mode, selected = [], clash, grid = true, seatTone, seatTitle, highlight, tableTitle, onSelect, onEdit, onTableClick, onMenu, overlay, ariaLabel, look = "realistic", seatName, tool = "select", gizmo = "select", rulers = false, minimap = false, fill = false, backdrop, backdropEdit = false, onBackdropMove, onMeasured } = props;
   const [measure, setMeasure] = useState<{ a: { x: number; y: number }; b: { x: number; y: number }; live: boolean } | null>(null);
   useEffect(() => {
     if (tool !== "measure") setMeasure(null);
@@ -138,6 +143,8 @@ const PlanCanvas = forwardRef<CanvasHandle, Props>(function PlanCanvas(props, re
   const [busy, setBusy] = useState(false);
   const [marquee, setMarquee] = useState<{ x0: number; y0: number; x1: number; y1: number; add: boolean } | null>(null);
   const pan = useRef<{ x: number; y: number; vx: number; vy: number; moved: boolean } | null>(null);
+  /** the Zoom tool: a click zooms in about the point (Alt: out), a drag up or down zooms smoothly */
+  const zoomDrag = useRef<{ at: { x: number; y: number }; room: { x: number; y: number }; scale: number; moved: boolean; out: boolean } | null>(null);
   const [panning, setPanning] = useState(false);
   const [space, setSpace] = useState(false);
   const hover = useRef(false);
@@ -375,6 +382,10 @@ const PlanCanvas = forwardRef<CanvasHandle, Props>(function PlanCanvas(props, re
     const button = touches ? 0 : (e.evt as MouseEvent).button;
     if (button === 2) return;
     swallow.current = false;
+    if (tool === "zoom" && button === 0) {
+      zoomDrag.current = { at: pos, room: toRoomPx(pos), scale: view.scale, moved: false, out: !touches && (e.evt as MouseEvent).altKey };
+      return;
+    }
     if (tool === "measure" && button === 0) {
       const p = toRoomPx(pos);
       setMeasure({ a: p, b: p, live: true });
@@ -428,6 +439,17 @@ const PlanCanvas = forwardRef<CanvasHandle, Props>(function PlanCanvas(props, re
     }
     const pos = st.getPointerPosition();
     if (!pos) return;
+    const zd = zoomDrag.current;
+    if (zd) {
+      const dy = pos.y - zd.at.y;
+      if (!zd.moved && Math.abs(dy) > 4) zd.moved = true;
+      if (zd.moved) {
+        // up zooms in, down zooms out, about where the drag started
+        const scale = Math.max(3, Math.min(200, zd.scale * Math.exp(-dy * 0.01)));
+        setView({ scale, x: zd.at.x - zd.room.x * scale, y: zd.at.y - zd.room.y * scale });
+      }
+      return;
+    }
     const pn = pan.current;
     if (pn) {
       const dx = pos.x - pn.x;
@@ -457,6 +479,12 @@ const PlanCanvas = forwardRef<CanvasHandle, Props>(function PlanCanvas(props, re
   const onUp = () => {
     cancelPress();
     pinch.current = null;
+    const zd = zoomDrag.current;
+    if (zd) {
+      zoomDrag.current = null;
+      if (!zd.moved) zoomAt(zd.out ? 1 / 1.5 : 1.5, zd.at);
+      return;
+    }
     if (pan.current) {
       if (pan.current.moved) swallow.current = true;
       pan.current = null;
@@ -487,8 +515,8 @@ const PlanCanvas = forwardRef<CanvasHandle, Props>(function PlanCanvas(props, re
     };
   }, []);
   const onClickStage = (e: KonvaEventObject<MouseEvent | TouchEvent>) => {
-    // the click arrives before the window's mouseup, so look at the gesture itself
-    if (!isFloor(e) || pan.current?.moved || (marquee && boxBig(marquee)) || swallow.current) {
+    // the click arrives before the window's mouseup, so look at the gesture itself; zooming never deselects
+    if (tool === "zoom" || !isFloor(e) || pan.current?.moved || (marquee && boxBig(marquee)) || swallow.current) {
       swallow.current = false;
       return;
     }
@@ -519,7 +547,7 @@ const PlanCanvas = forwardRef<CanvasHandle, Props>(function PlanCanvas(props, re
     return out;
   }, [grid, layout.w, layout.h]);
 
-  const cursor = marquee || tool === "measure" ? "crosshair" : panning ? "grabbing" : panMode || mode === "seat" ? "grab" : "default";
+  const cursor = tool === "zoom" ? "zoom-in" : marquee || tool === "measure" ? "crosshair" : panning ? "grabbing" : panMode || mode === "seat" ? "grab" : "default";
 
   return (
     <div ref={box} className="relative w-full select-none overflow-hidden rounded-lg border border-line" style={{ background: c.paper2, touchAction: "none", height: fill ? "100%" : size.h }}
@@ -549,7 +577,7 @@ const PlanCanvas = forwardRef<CanvasHandle, Props>(function PlanCanvas(props, re
           {/* an invisible floor so clicks on the room count as "the floor" */}
           <Rect name="floor" x={0} y={0} width={layout.w} height={layout.h} fill="transparent" />
           {visible.map((it) => (
-            <ItemNode key={it.id} it={it} hitPx={hitPx} still={panMode} c={c} mode={mode} look={look} zoom={view.scale} selected={selected.includes(it.id)} clash={!!clash?.has(it.id)} highlight={highlight === it.id}
+            <ItemNode key={it.id} it={it} hitPx={hitPx} still={panMode || tool === "zoom"} c={c} mode={mode} look={look} zoom={view.scale} selected={selected.includes(it.id)} clash={!!clash?.has(it.id)} highlight={highlight === it.id}
               seatTone={seatTone} seatName={seatName} title={tableTitle}
               register={(n) => { if (n) nodes.current.set(it.id, n); else nodes.current.delete(it.id); }}
               onPress={(m) => pressItem(it, m)} onRelease={() => releaseItem(it)}
@@ -581,10 +609,10 @@ const PlanCanvas = forwardRef<CanvasHandle, Props>(function PlanCanvas(props, re
           )}
           {mode === "edit" && (
             <Transformer ref={tr}
-              rotateEnabled={editable.length === 1}
-              resizeEnabled={editable.length === 1}
+              rotateEnabled={editable.length === 1 && (gizmo === "select" || gizmo === "rotate")}
+              resizeEnabled={editable.length === 1 && (gizmo === "select" || gizmo === "resize")}
               keepRatio={!!single && !!KINDS[single.kind].round}
-              enabledAnchors={single && KINDS[single.kind].round ? ["top-left", "top-right", "bottom-left", "bottom-right"] : ["top-left", "top-center", "top-right", "middle-right", "middle-left", "bottom-left", "bottom-center", "bottom-right"]}
+              enabledAnchors={single && KINDS[single.kind].round ? ["top-left", "top-right", "bottom-left", "bottom-right"] : single?.kind === "curve" ? ["middle-left", "middle-right"] : ["top-left", "top-center", "top-right", "middle-right", "middle-left", "bottom-left", "bottom-center", "bottom-right"]}
               rotationSnaps={Array.from({ length: 24 }, (_, i) => i * 15)} rotationSnapTolerance={6}
               anchorSize={big ? 18 : 10} anchorCornerRadius={big ? 9 : 2} anchorStroke={c.gold} anchorFill={c.card} borderStroke={c.gold} borderDash={[4, 3]}
               rotateAnchorOffset={big ? 34 : 26} ignoreStroke flipEnabled={false}

@@ -3,10 +3,10 @@
 // from the theme tokens passed in `c`. The Group reports only the table's body as its box (see PlanCanvas).
 import { useCallback, useMemo } from "react";
 import Konva from "konva";
-import { Arc, Circle, Ellipse, Group, Line, Rect, Text } from "react-konva";
+import { Arc, Circle, Ellipse, Group, Line, Path, Rect, Text } from "react-konva";
 import type { KonvaEventObject } from "konva/lib/Node";
 import type { LayoutItem } from "../../types";
-import { KINDS, isTable, seatPositions, tableNumber } from "../../lib/layout";
+import { KINDS, curveMid, curvePath, isTable, seatPositions, tableNumber } from "../../lib/layout";
 import type { Colors, Tone } from "./PlanCanvas";
 
 export type Look = "realistic" | "simple";
@@ -148,6 +148,12 @@ export default function ItemNode(props: ItemNodeProps) {
           <Rect x={-it.w / 2} y={-it.h / 2} width={it.w} height={it.h} cornerRadius={0.06} fill={c.card} stroke={stroke} strokeWidth={sw} strokeScaleEnabled={false} {...shadow} />
           {real && <Rect x={-it.w / 2 + 0.1} y={-Math.min(0.18, it.h / 5)} width={Math.max(0, it.w - 0.2)} height={Math.min(0.36, it.h / 2.5)} fill={c.goldSoft} listening={false} />}
         </>
+      ) : it.kind === "curve" ? (
+        <>
+          {/* an invisible box, so a press anywhere in the frame (even the open middle) still picks it while selected */}
+          {selected && <Rect x={-it.w / 2} y={-it.h / 2} width={it.w} height={it.h} fill="rgba(0,0,0,0.001)" />}
+          <Path data={curvePath(it)} fill={c.card} stroke={stroke} strokeWidth={sw} strokeScaleEnabled={false} {...shadow} />
+        </>
       ) : it.kind === "label" ? (
         <Rect x={-it.w / 2} y={-it.h / 2} width={it.w} height={it.h} fill="rgba(0,0,0,0.001)" stroke={selected ? c.gold : undefined} strokeWidth={1} strokeScaleEnabled={false} />
       ) : it.kind === "wall" ? (
@@ -164,7 +170,7 @@ export default function ItemNode(props: ItemNodeProps) {
 
       {/* the table's number, or the item's name */}
       {label && (
-        <Group rotation={-it.rot} listening={false}>
+        <Group rotation={-it.rot} listening={false} {...(it.kind === "curve" ? curveMid(it) : {})}>
           {it.kind === "row" ? (
             <Text x={-it.w / 2} y={-it.h / 2 - 0.4} width={it.w} align="center" text={label} fontSize={0.26} fill={c.stone} fontFamily={FONT} />
           ) : real && table && num !== null && !(mode === "seat" && title) ? (
@@ -217,6 +223,21 @@ function ZoneDetail({ it, c }: { it: LayoutItem; c: Colors }) {
           {[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([dx, dy], i) => <Circle key={i} x={dx * (w - 0.35)} y={dy * (h - 0.35)} radius={0.2} fill={c.gold} listening={false} />)}
           <Circle radius={Math.min(w, h) * 0.55} {...line} dash={[3, 3]} />
           <Circle radius={Math.min(w, h) * 0.25} fill={c.card} {...line} />
+        </>
+      );
+    case "highboy":
+      // a cloth-covered top with a small posy
+      return (
+        <>
+          <Circle radius={Math.min(w, h) * 0.8} fill={c.card} {...line} />
+          <Circle radius={Math.min(w, h) * 0.22} fill={c.gold} listening={false} />
+        </>
+      );
+    case "lowtable":
+      return (
+        <>
+          <Rect x={-w + 0.06} y={-h + 0.06} width={Math.max(0, it.w - 0.12)} height={Math.max(0, it.h - 0.12)} cornerRadius={0.04} fill={c.card} {...line} />
+          <Circle radius={Math.min(0.12, h * 0.4)} fill={c.gold} listening={false} />
         </>
       );
     case "buffet":

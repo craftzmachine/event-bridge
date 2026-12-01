@@ -93,3 +93,38 @@ describe("layout tools", () => {
     expect(tableNumber("Head table")).toBeNull();
   });
 });
+
+describe("curved tables and seated sides", () => {
+  it("shapes a curve from its width and sweep, seats both edges or the outside, and hits only the table", async () => {
+    const { curveHeight, curveGeom, hits, outline, resizeItem, seatsFor, shapeCurve, KINDS } = await import("./layout");
+    expect(KINDS.curve.h).toBeCloseTo(curveHeight(3, 90), 2);
+    const c = { ...newItem("curve", { x: 10, y: 10 }), seats: 9 };
+    const g = curveGeom(c);
+    const seats = seatPositions(c);
+    expect(seats).toHaveLength(9);
+    const out = seats.filter((s) => Math.hypot(s.x, g.cy - s.y) > g.R);
+    expect(out.length).toBeGreaterThan(seats.length - out.length);
+    expect(seatPositions({ ...c, sides: 1 }).every((s) => Math.hypot(s.x, g.cy - s.y) > g.R)).toBe(true);
+    // a half-circle: its open middle isn't table
+    const half = { ...c, ...shapeCurve({ w: 4.8, h: 0, arc: 180 }) };
+    expect(half.h).toBeCloseTo(2.4, 2);
+    expect(hits(half, { x: 10, y: 10 + half.h / 2 - 0.05 })).toBe(false);
+    expect(hits(half, { x: 10, y: 10 - half.h / 2 + 0.3 })).toBe(true);
+    expect(outline(half).length).toBe(12);
+    // resizing keeps the sweep and refits the chairs
+    const wide = resizeItem(c, 4, 9);
+    expect(wide.arc ?? 90).toBe(90);
+    expect(wide.h).toBeCloseTo(curveHeight(4, 90), 2);
+    expect(wide.seats).toBe(seatsFor("curve", 4, wide.h, wide));
+  });
+
+  it("seats a long table on one side, or a square all round", () => {
+    const one = seatPositions({ kind: "rect", w: 2.4, h: 0.9, seats: 4, sides: 1 });
+    expect(one.every((s) => s.y < 0)).toBe(true);
+    const square = seatPositions({ kind: "rect", w: 1.5, h: 1.5, seats: 8, sides: 4 });
+    expect(square.filter((s) => s.y < -0.75)).toHaveLength(2);
+    expect(square.filter((s) => s.y > 0.75)).toHaveLength(2);
+    expect(square.filter((s) => s.x > 0.75)).toHaveLength(2);
+    expect(square.filter((s) => s.x < -0.75)).toHaveLength(2);
+  });
+});

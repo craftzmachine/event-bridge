@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import type { VenueLayout } from "../../types";
 import { AUTO_STYLES, DEFAULT_TABLE, autoLayout, type AutoStyle } from "../../lib/autoLayout";
-import { SIZE_PRESETS } from "../../lib/layout";
+import { SIZE_PRESETS, isTable } from "../../lib/layout";
 
 export default function AutoLayoutDialog({ layout, guests: start, onApply, onClose }: { layout: VenueLayout; guests: number; onApply: (l: VenueLayout, note: string) => void; onClose: () => void }) {
   const [style, setStyle] = useState<AutoStyle>("rounds");
@@ -14,7 +14,7 @@ export default function AutoLayoutDialog({ layout, guests: start, onApply, onClo
   const sizes = style === "sadya" ? [] : (SIZE_PRESETS[kind] ?? []).filter((s) => s.seats);
   const table = sizes[size] && sizes[size].seats ? { w: sizes[size].w, h: sizes[size].h, seats: sizes[size].seats! } : undefined;
   const r = useMemo(() => autoLayout(layout, { style, guests, ...(table ? { table } : {}), aisle }), [layout, style, guests, table?.w, table?.h, table?.seats, aisle]);
-  const replaced = layout.items.filter((i) => i.kind === "round" || i.kind === "rect" || i.kind === "row").length;
+  const replaced = layout.items.filter(isTable).length;
   const unit = style === "rows" ? "rows" : "tables";
 
   return (
