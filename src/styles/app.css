@@ -3257,3 +3257,9 @@ a.dash-today-cell:hover { background: var(--gold-wash); }
 @media (max-width: 760px) and (prefers-reduced-motion: reduce) {
   dialog.venue-dialog:not(.page-preview) { animation: none; }
 }
+
+/* ===== The 3D view's edit tools (.p3-*): key labels on the tool buttons and in the properties panel ===== */
+.p3-kbd { margin-left: 4px; padding: 0 4px; border: 1px solid color-mix(in srgb, currentColor 35%, transparent); border-radius: 3px; font: 10.5px var(--sans); opacity: 0.8; }
+@media (max-width: 760px) {
+  .p3-kbd { display: none; }
+}

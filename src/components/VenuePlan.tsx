@@ -157,11 +157,14 @@ export default function VenuePlan({ p, mode, onUpdate, tutorial: startOn = false
           <div className={isFull ? "min-h-0 flex-1" : undefined}>
           <Plan3D key={fn.id} full={isFull} layout={layout} title={[p.client.name, fn.id ? fn.label : ""].filter(Boolean).join(" ")}
             onDecor={(decor) => onUpdate((cur) => (cur.layouts?.[fn.id] ? setLayout(cur, fn.id, { ...cur.layouts[fn.id], decor }) : cur))}
+            {...(mode === "layout" ? { onLayout: (next: VenueLayout) => onUpdate((cur) => setLayout(cur, fn.id, next)) } : {})}
             {...(mode === "seating"
               ? { seatTone: (it: LayoutItem, i: number) => { const g = who(it, i); return g ? toneFor(legend3d, g, view.colourBy) : undefined; }, seatName: (it: LayoutItem, i: number) => who(it, i)?.name }
               : {})} />
           </div>
-          <p className="m-0 text-xs text-stone">3D is for looking round. Switch to 2D to {mode === "layout" ? "move or change things" : "seat guests"}.</p>
+          <p className="m-0 text-xs text-stone">{mode === "layout"
+            ? "Edit here or in 2D: Q select · W move · E rotate · R resize · Z zoom · Ctrl+D duplicate · Delete removes · Ctrl+Z undoes."
+            : "3D is for looking round. Switch to 2D to seat guests."}</p>
         </Suspense>
       ) : mode === "layout" ? (
         <LayoutEditor key={fn.id} p={p} fnId={fn.id} onSave={(l) => onUpdate((cur) => setLayout(cur, fn.id, l))} onEvent={emit} full={isFull} tutorial={!!tut?.active} />

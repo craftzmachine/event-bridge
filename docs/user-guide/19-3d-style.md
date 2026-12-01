@@ -1,8 +1,21 @@
 # The 3D view and its Style panel
 
-Every floor plan can be seen in 3D: walk the family through their venue before the day, and dress it in the colours, lights and flowers you're proposing. The 3D view is for looking and showing; you change the layout itself in 2D.
+Every floor plan can be seen in 3D: walk the family through their venue before the day, and dress it in the colours, lights and flowers you're proposing. You can look round and show it, and edit the layout right there too (or in 2D, as you prefer).
 
 Open a plan (a wedding's **Layout** tab, or **Floor Plans**) and press **3D** above the plan.
+
+## Editing in 3D
+Click an item to select it (Shift-click adds more). A gold outline shows what's selected, and the panel on the right changes its **name**, **size**, **turn**, **seats** and **lock**, or duplicates and deletes it. Then pick a tool from the toolbar or press its key:
+
+| Key | Tool | What it does |
+|---|---|---|
+| **Q** | Select | Click to pick an item; drag to look round |
+| **W** | Move | Drag the arrows to move the selection across the floor (on the 0.25 m grid; hold Alt to place freely) |
+| **E** | Rotate | Drag the ring to turn it, in 15° steps (hold Shift for any angle) |
+| **R** | Resize | Drag the handles to change its width and length; round tables stay round and their chairs refit |
+| **Z** | Zoom | Drag up or down to zoom; click to zoom in towards that spot, Alt-click to zoom out |
+
+Also: **Ctrl+D** duplicates, **Delete** removes, the **arrow keys** nudge (Shift: 1 m), **Ctrl+Z** / **Ctrl+Y** undo and redo, and **Esc** deselects (press it again to go back to Select). Locked items show a grey outline and stay put until you unlock them. Keys don't do anything while you're typing in a field, and in **Walk** mode **W A S D** still walk; picking a tool leaves Walk.
 
 ## Moving around
 - **Drag** to turn, **scroll** or pinch to zoom, **right-drag** (or two fingers) to slide.

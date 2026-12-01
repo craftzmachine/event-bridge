@@ -1,4 +1,4 @@
-// The floor plan in 3D (WebGL, three.js through @react-three/fiber), as a viewer for planners and families: dressed
+// The floor plan in 3D (WebGL, three.js through @react-three/fiber), for planners and families: dressed
 // tables (cloths to the floor, chargers, plates, glasses, centrepieces with candles), Chiavari or cross-back chairs, a
 // draped stage, a decorated mandap, a stone, wood, marble or carpet floor, draped walls, string lights, coloured
 // uplights and, on request, moving beams over the dance floor. The plan's décor (VenueLayout.decor, edited in the
@@ -6,11 +6,15 @@
 // Soft shadows, reflections from three's own RoomEnvironment, and on High quality after dark a soft glow round every
 // light (bloom). Camera presets glide; Showcase circles the room; Photo mode hides the controls and adds a vignette;
 // ✨ sets off sparklers; Save image renders at twice the size with a caption. Everything is instanced, so a big plan
-// stays smooth. Lazy-loaded with three.js; nothing is fetched from outside the site.
+// stays smooth. With onLayout it is also an editor: Q select, W move, E rotate, R resize (three's TransformControls on
+// a proxy, committed on release through src/lib/edit3d.ts), Z zoom, Ctrl+D duplicate, Delete, arrows, its own undo, and
+// a panel for the selected item's name, size, turn, seats and lock. Lazy-loaded with three.js; nothing is fetched from
+// outside the site.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
@@ -23,6 +27,11 @@ import { saveBlob } from "../../lib/files";
 import type { Tone } from "./PlanCanvas";
 import { usePlanView } from "./planView";
 import Decor3DPanel from "./Decor3DPanel";
+import { GRID, KINDS, isTable, snap } from "../../lib/layout";
+import { duplicateItems, isTypingTarget, moveTo, nudge, removeItems, resizeTo, rotateGroup, rotateTo, setSeats, TOOLS_3D, toolForKey, type Tool3D } from "../../lib/edit3d";
+
+const TOOL_ICON: Record<Tool3D, string> = { select: "⬚", move: "✥", rotate: "⟳", resize: "⤡", zoom: "🔍" };
+type Pick = (itemId: string | undefined, e: ThreeEvent<MouseEvent>) => void;
 
 const PAINT: Record<Paint, { color: string; roughness: number; metalness?: number; emissive?: string; glow?: number; opacity?: number }> = {
   linen: { color: "#f7f1e6", roughness: 0.92 },
@@ -70,7 +79,7 @@ export function hasWebGL(): boolean {
 /** renders one frame at a chosen pixel ratio and returns the canvas (set by the scene, used by Save image) */
 type Snapshot = (scale: number) => HTMLCanvasElement | null;
 
-export default function Plan3D({ layout, title, seatTone, seatName, full = false, onDecor }: {
+export default function Plan3D({ layout, title, seatTone, seatName, full = false, onDecor, onLayout }: {
   layout: VenueLayout;
   /** fullscreen: fill the space below the toolbar */
   full?: boolean;
@@ -79,6 +88,8 @@ export default function Plan3D({ layout, title, seatTone, seatName, full = false
   seatName?: (it: LayoutItem, seat: number) => string | undefined;
   /** saves the plan's décor (debounced); without it, style changes last for this visit */
   onDecor?: (decor: Decor3D) => void;
+  /** saves an edit made in 3D (select, move, rotate, resize, duplicate, delete); without it, 3D is view-only */
+  onLayout?: (next: VenueLayout) => void;
 }) {
   const [view, setView] = usePlanView();
   // the décor: shown at once, saved a moment after the last change (the time slider moves continuously)
@@ -134,6 +145,98 @@ export default function Plan3D({ layout, title, seatTone, seatName, full = false
   const night = ml.night;
   const bg = ml.sky;
   const dance = useMemo(() => scene.parts.filter((p) => p.paint === "dance"), [scene.parts]);
+
+  // ---------- editing in 3D (only with onLayout): tools, selection, undo, keys ----------
+  const editable = !!onLayout;
+  const [tool, setTool] = useState<Tool3D>("select");
+  const [sel, setSel] = useState<string[]>([]);
+  const [hist, setHist] = useState<{ past: VenueLayout[]; future: VenueLayout[] }>({ past: [], future: [] });
+  const layoutRef = useRef(layout);
+  layoutRef.current = layout;
+  const orbit = useRef<OrbitControls | null>(null);
+  /** true while the gizmo is hovered or dragged, so a press on it doesn't also pick what's behind */
+  const gizmoBusy = useRef<() => boolean>(() => false);
+  const readout = useRef<HTMLParagraphElement>(null);
+  const editing = editable && preset !== "walk" && preset !== "showcase" && !photo;
+  const selIds = sel.filter((id) => items.has(id));
+  const room = { w: layout.w, h: layout.h };
+  /** one edit: kept for undo (with the décor as it is now) and saved */
+  const commitItems = (next: LayoutItem[]) => {
+    const cur = layoutRef.current;
+    if (!onLayout || next === cur.items) return;
+    const out = { ...cur, items: next };
+    setHist((h) => ({ past: [...h.past.slice(-79), cur], future: [] }));
+    layoutRef.current = out;
+    onLayout(out);
+  };
+  const undo = () => {
+    if (!hist.past.length || !onLayout) return;
+    const prev = { ...hist.past[hist.past.length - 1], decor: layoutRef.current.decor };
+    setHist({ past: hist.past.slice(0, -1), future: [layoutRef.current, ...hist.future] });
+    layoutRef.current = prev;
+    onLayout(prev);
+  };
+  const redo = () => {
+    if (!hist.future.length || !onLayout) return;
+    const next = { ...hist.future[0], decor: layoutRef.current.decor };
+    setHist({ past: [...hist.past, layoutRef.current], future: hist.future.slice(1) });
+    layoutRef.current = next;
+    onLayout(next);
+  };
+  const chooseTool = (t: Tool3D) => {
+    setTool(t);
+    // a tool needs the editable view: leave Walk and Showcase for the free camera
+    if (preset === "walk" || preset === "showcase") setPreset("free");
+  };
+  const duplicate = () => {
+    if (!selIds.length) return;
+    const d = duplicateItems(layoutRef.current.items, selIds, room);
+    if (!d.ids.length) return;
+    commitItems(d.items);
+    setSel(d.ids);
+  };
+  const remove = () => {
+    if (!selIds.length) return;
+    commitItems(removeItems(layoutRef.current.items, selIds));
+    setSel((s) => s.filter((id) => layoutRef.current.items.find((i) => i.id === id)?.locked));
+  };
+  const patchOne = (id: string, fn: (it: LayoutItem) => LayoutItem) => commitItems(layoutRef.current.items.map((i) => (i.id === id ? fn(i) : i)));
+  /** a click on a part of the scene: picks its item (Shift adds), unless the press was a drag or on the gizmo */
+  const pick = (id: string | undefined, e: ThreeEvent<MouseEvent>) => {
+    if (!editing || !id || gizmoBusy.current() || e.delta > 4) return;
+    e.stopPropagation();
+    setSel((s) => (e.nativeEvent.shiftKey ? (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]) : [id]));
+  };
+
+  // the keys, while the 3D view can be edited: Q W E R Z tools, Ctrl+D, Delete, arrows, Ctrl+Z / Y, Esc
+  useEffect(() => {
+    if (!editable || photo || preset === "walk") return;
+    const key = (e: KeyboardEvent) => {
+      if (isTypingTarget(e.target) || e.altKey) return;
+      const mod = e.ctrlKey || e.metaKey;
+      const k = e.key.toLowerCase();
+      let handled = true;
+      if (mod) {
+        if (k === "d" && selIds.length) duplicate();
+        else if (k === "z" && !e.shiftKey) undo();
+        else if ((k === "z" && e.shiftKey) || k === "y") redo();
+        else handled = false;
+      } else if (toolForKey(k) && !e.shiftKey) chooseTool(toolForKey(k)!);
+      else if ((k === "delete" || k === "backspace") && selIds.length) remove();
+      else if (k.startsWith("arrow") && selIds.length) {
+        const n = e.shiftKey ? 1 : GRID;
+        commitItems(nudge(layoutRef.current.items, selIds, k === "arrowleft" ? -n : k === "arrowright" ? n : 0, k === "arrowup" ? -n : k === "arrowdown" ? n : 0, room));
+      } else if (k === "escape" && (selIds.length || tool !== "select")) {
+        if (selIds.length) setSel([]);
+        else setTool("select");
+        // handled here, so fullscreen stays until the next Esc
+        e.stopImmediatePropagation();
+      } else handled = false;
+      if (handled) e.preventDefault();
+    };
+    window.addEventListener("keydown", key, true);
+    return () => window.removeEventListener("keydown", key, true);
+  });
 
   // photo mode: Esc leaves it
   useEffect(() => {
@@ -199,6 +302,25 @@ export default function Plan3D({ layout, title, seatTone, seatName, full = false
     <div className={full ? "relative flex h-full min-h-0 flex-col" : "relative"}>
       {!photo && (
         <div className="mb-2 flex flex-wrap items-center gap-1.5" role="toolbar" aria-label="3D views">
+          {editable && (
+            <>
+              <span className="flex overflow-hidden rounded-sm border border-solid border-line" role="group" aria-label="Edit tools">
+                {TOOLS_3D.map((t) => (
+                  <button key={t.id} type="button" aria-pressed={editing && tool === t.id} aria-keyshortcuts={t.key} className={seg(editing && tool === t.id)}
+                    title={`${t.label} (${t.key}): ${t.hint}`} onClick={() => chooseTool(t.id)}>
+                    {TOOL_ICON[t.id]} {t.label} <kbd className="p3-kbd">{t.key}</kbd>
+                  </button>
+                ))}
+              </span>
+              <span className="flex gap-1" role="group" aria-label="Edit">
+                <button type="button" className={toggle(false)} disabled={!hist.past.length} onClick={undo} title="Undo (Ctrl+Z)" aria-label="Undo" aria-keyshortcuts="Control+Z">↶</button>
+                <button type="button" className={toggle(false)} disabled={!hist.future.length} onClick={redo} title="Redo (Ctrl+Y)" aria-label="Redo" aria-keyshortcuts="Control+Y">↷</button>
+                <button type="button" className={toggle(false)} disabled={!editing || !selIds.length} onClick={duplicate} title="Duplicate the selection (Ctrl+D)" aria-keyshortcuts="Control+D">⧉ Duplicate</button>
+                <button type="button" className={toggle(false)} disabled={!editing || !selIds.length} onClick={remove} title="Delete the selection (Delete)" aria-keyshortcuts="Delete">Delete</button>
+              </span>
+              <span className="mx-0.5 h-6 w-px bg-line" aria-hidden="true" />
+            </>
+          )}
           {PRESETS.map((p) => (
             <button key={p.id} type="button" aria-pressed={preset === p.id} onClick={() => setPreset(p.id)} className={toggle(preset === p.id)}>
               {p.label}
@@ -222,6 +344,7 @@ export default function Plan3D({ layout, title, seatTone, seatName, full = false
       <div className={`relative ${full ? "min-h-[320px] flex-1" : "h-[min(72vh,640px)] min-h-[320px]"} overflow-hidden rounded-lg border border-line`} style={{ background: bg, touchAction: "none" }}
         onPointerLeave={() => setTip(null)}>
         <Canvas shadows={{ type: THREE.PCFSoftShadowMap }} dpr={[1, 2]} gl={{ preserveDrawingBuffer: true, antialias: true }} camera={{ fov: 45, near: 0.1, far: 1000 }}
+          onPointerMissed={editing ? () => { if (!gizmoBusy.current() && tool !== "zoom") setSel([]); } : undefined}
           onCreated={({ gl: r }) => {
             r.toneMapping = THREE.ACESFilmicToneMapping;
             r.toneMappingExposure = 1;
@@ -234,9 +357,9 @@ export default function Plan3D({ layout, title, seatTone, seatName, full = false
           <Uplights scene={scene} color={uplight} ml={ml} />
           {decor.danceLights && dance.length > 0 && <DanceBeams floors={dance} ml={ml} />}
           <Room scene={scene} ml={ml} paints={paints} />
-          <Parts parts={scene.parts} paints={paints} />
+          <Parts parts={scene.parts} paints={paints} onPick={editing ? pick : undefined} />
           <Glows glows={scene.glows} ml={ml} />
-          <Chairs scene={scene} paints={paints} tone={toneOf} onHover={seatName && !photo ? (i, e) => {
+          <Chairs scene={scene} paints={paints} tone={toneOf} onPick={editing ? (i, e) => pick(scene.chairs[i]?.itemId, e) : undefined} onHover={seatName && !photo ? (i, e) => {
             const c = scene.chairs[i];
             const it = items.get(c.itemId);
             const name = it ? seatName(it, c.seat) : undefined;
@@ -244,7 +367,11 @@ export default function Plan3D({ layout, title, seatTone, seatName, full = false
           } : undefined} />
           {view.labels && !photo && <Labels scene={scene} />}
           {burst > 0 && <Sparks key={burst} scene={scene} onDone={() => setBurst(0)} />}
-          <Camera scene={scene} preset={preset} onInteract={() => setPreset((p) => (p === "showcase" ? "free" : p))} />
+          <Camera scene={scene} preset={preset} orbit={orbit} zooming={editing && tool === "zoom"} onInteract={() => setPreset((p) => (p === "showcase" ? "free" : p))} />
+          {editing && (
+            <Gizmo items={layout.items} room={room} sel={selIds} tool={tool} orbit={orbit} busy={gizmoBusy} readout={readout} onCommit={commitItems} />
+          )}
+          {editing && tool === "zoom" && <ZoomTool orbit={orbit} scene={scene} />}
           {/* the glow only matters after dark; in daylight it would bloom every bright surface */}
           {view.quality === "high" && night ? <Bloom snapshot={snapshot} /> : <PlainSnapshot snapshot={snapshot} />}
         </Canvas>
@@ -257,10 +384,29 @@ export default function Plan3D({ layout, title, seatTone, seatName, full = false
           </div>
         ) : (
           <>
-            <Decor3DPanel decor={decor} onChange={changeDecor} labels={view.labels} onLabels={(labels) => setView({ labels })} />
-            <p className="pointer-events-none absolute bottom-2 left-3 m-0 text-xs" style={{ color: night ? "#cfc5b6" : "#4a4038" }}>
-              {preset === "walk" ? "Drag to look around · W A S D or arrow keys to walk" : preset === "showcase" ? "Showcase: touch or drag to take over" : "Drag to orbit · right-drag to pan · scroll or pinch to zoom"}
+            {editing && selIds.length > 0 ? (
+              <SelectionPanel items={layout.items.filter((i) => selIds.includes(i.id))} room={room}
+                onPatch={patchOne} onRotateBy={(by) => commitItems(rotateGroup(layoutRef.current.items, selIds, by, room))}
+                onDuplicate={duplicate} onRemove={remove} onDone={() => setSel([])} />
+            ) : (
+              <Decor3DPanel decor={decor} onChange={changeDecor} labels={view.labels} onLabels={(labels) => setView({ labels })} />
+            )}
+            <p className="pointer-events-none absolute bottom-2 left-3 m-0 max-w-[70%] text-xs" style={{ color: night ? "#cfc5b6" : "#4a4038" }}>
+              {preset === "walk"
+                ? `Drag to look around · W A S D or arrow keys to walk${editable ? " · pick a tool to edit" : ""}`
+                : preset === "showcase" ? "Showcase: touch or drag to take over"
+                : editing ? `${TOOLS_3D.find((t) => t.id === tool)!.label} (${TOOLS_3D.find((t) => t.id === tool)!.key}): ${TOOLS_3D.find((t) => t.id === tool)!.hint}${selIds.length ? " · Esc to deselect" : ""}`
+                : "Drag to orbit · right-drag to pan · scroll or pinch to zoom"}
             </p>
+            <p ref={readout} aria-live="polite" className="pointer-events-none absolute bottom-8 left-1/2 m-0 -translate-x-1/2 rounded-sm bg-espresso px-2 py-1 text-xs text-on-espresso empty:hidden" />
+            {editing && (
+              // the plan's items as buttons, so a keyboard can select one and use the panel or the arrow keys
+              <ul className="sr-only" aria-label="Items in the plan">
+                {layout.items.filter((i) => !i.hidden).map((i) => (
+                  <li key={i.id}><button type="button" aria-pressed={selIds.includes(i.id)} onClick={() => setSel([i.id])}>{`${i.label || KINDS[i.kind].label}${i.locked ? ", locked" : ""}`}</button></li>
+                ))}
+              </ul>
+            )}
           </>
         )}
       </div>
@@ -629,7 +775,7 @@ const GEOMETRY: Record<Shape, THREE.BufferGeometry> = {
 };
 
 /** all parts of one shape and material as one instanced mesh each */
-function Parts({ parts, paints }: { parts: Part[]; paints: DecorPaints }) {
+function Parts({ parts, paints, onPick }: { parts: Part[]; paints: DecorPaints; onPick?: Pick }) {
   const groups = useMemo(() => {
     const m = new Map<string, Part[]>();
     for (const p of parts) {
@@ -642,13 +788,13 @@ function Parts({ parts, paints }: { parts: Part[]; paints: DecorPaints }) {
   const dance = parts.filter((p) => p.paint === "dance");
   return (
     <>
-      {groups.map(([k, list]) => <InstancedParts key={k} list={list} color={colourOf(list[0].paint, paints)} />)}
-      {dance.map((p, i) => <DanceFloor key={i} p={p} />)}
+      {groups.map(([k, list]) => <InstancedParts key={k} list={list} color={colourOf(list[0].paint, paints)} onPick={onPick} />)}
+      {dance.map((p, i) => <DanceFloor key={i} p={p} onPick={onPick} />)}
     </>
   );
 }
 
-function InstancedParts({ list, color }: { list: Part[]; color: string }) {
+function InstancedParts({ list, color, onPick }: { list: Part[]; color: string; onPick?: Pick }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const shape = list[0].shape;
   const paint = PAINT[list[0].paint];
@@ -672,7 +818,8 @@ function InstancedParts({ list, color }: { list: Part[]; color: string }) {
   }, [list]);
   const tiny = list[0].paint === "glass" || list[0].paint === "petal" || list[0].paint === "white";
   return (
-    <instancedMesh ref={ref} args={[GEOMETRY[shape], undefined, list.length]} castShadow={!tiny && paint.opacity === undefined} receiveShadow>
+    <instancedMesh ref={ref} args={[GEOMETRY[shape], undefined, list.length]} castShadow={!tiny && paint.opacity === undefined} receiveShadow
+      onClick={onPick ? (e) => { if (e.instanceId !== undefined) onPick(list[e.instanceId]?.itemId, e); } : undefined}>
       <meshStandardMaterial color={color} roughness={paint.roughness} metalness={paint.metalness ?? 0}
         {...(paint.emissive ? { emissive: paint.emissive, emissiveIntensity: paint.glow ?? 1, toneMapped: false } : {})}
         {...(paint.opacity !== undefined ? { transparent: true, opacity: paint.opacity, depthWrite: false } : {})}
@@ -681,7 +828,7 @@ function InstancedParts({ list, color }: { list: Part[]; color: string }) {
   );
 }
 
-function DanceFloor({ p }: { p: Part }) {
+function DanceFloor({ p, onPick }: { p: Part; onPick?: Pick }) {
   const tex = useMemo(() => {
     const cv = document.createElement("canvas");
     cv.width = cv.height = 128;
@@ -698,7 +845,7 @@ function DanceFloor({ p }: { p: Part }) {
     return t;
   }, [p.w, p.d]);
   return (
-    <mesh position={[p.x, p.y, p.z]} rotation-y={p.rotY} receiveShadow>
+    <mesh position={[p.x, p.y, p.z]} rotation-y={p.rotY} receiveShadow onClick={onPick ? (e) => onPick(p.itemId, e) : undefined}>
       <boxGeometry args={[p.w, p.h, p.d]} />
       <meshStandardMaterial map={tex} roughness={0.08} metalness={0.15} envMapIntensity={1.4} />
     </mesh>
@@ -737,7 +884,7 @@ const POST = new THREE.CylinderGeometry(0.014, 0.016, 0.5, 8);
 const RAIL = new THREE.BoxGeometry(0.38, 0.022, 0.022);
 const LEG = new THREE.CylinderGeometry(0.014, 0.018, HEIGHTS.chairSeat, 8);
 
-function Chairs({ scene, paints, tone, onHover }: { scene: Scene3D; paints: DecorPaints; tone: (c: Scene3D["chairs"][number]) => Tone | undefined; onHover?: (i: number, e: ThreeEvent<PointerEvent>) => void }) {
+function Chairs({ scene, paints, tone, onHover, onPick }: { scene: Scene3D; paints: DecorPaints; tone: (c: Scene3D["chairs"][number]) => Tone | undefined; onHover?: (i: number, e: ThreeEvent<PointerEvent>) => void; onPick?: (i: number, e: ThreeEvent<MouseEvent>) => void }) {
   const cushion = useRef<THREE.InstancedMesh>(null);
   const frame = useRef<THREE.InstancedMesh>(null);
   const posts = useRef<THREE.InstancedMesh>(null);
@@ -779,10 +926,11 @@ function Chairs({ scene, paints, tone, onHover }: { scene: Scene3D; paints: Deco
   return (
     <>
       <instancedMesh ref={cushion} args={[CUSH, undefined, n]} castShadow receiveShadow
-        onPointerMove={onHover ? (e) => { e.stopPropagation(); if (e.instanceId !== undefined) onHover(e.instanceId, e); } : undefined}>
+        onPointerMove={onHover ? (e) => { e.stopPropagation(); if (e.instanceId !== undefined) onHover(e.instanceId, e); } : undefined}
+        onClick={onPick ? (e) => { if (e.instanceId !== undefined) onPick(e.instanceId, e); } : undefined}>
         <meshStandardMaterial roughness={0.85} />
       </instancedMesh>
-      <instancedMesh ref={frame} args={[FRAME, undefined, n]} castShadow>{metal}</instancedMesh>
+      <instancedMesh ref={frame} args={[FRAME, undefined, n]} castShadow onClick={onPick ? (e) => { if (e.instanceId !== undefined) onPick(e.instanceId, e); } : undefined}>{metal}</instancedMesh>
       <instancedMesh ref={posts} args={[POST, undefined, n * 2]} castShadow>{metal}</instancedMesh>
       <instancedMesh ref={rails} args={[RAIL, undefined, n * 4]} castShadow>{metal}</instancedMesh>
       <instancedMesh ref={legs} args={[LEG, undefined, n * 4]} castShadow>{metal}</instancedMesh>
@@ -984,9 +1132,8 @@ function copyCanvas(src: HTMLCanvasElement): HTMLCanvasElement {
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 /** orbit controls that glide to each preset, a slow showcase orbit, or a first-person walk */
-function Camera({ scene, preset, onInteract }: { scene: Scene3D; preset: Preset; onInteract: () => void }) {
+function Camera({ scene, preset, onInteract, orbit, zooming }: { scene: Scene3D; preset: Preset; onInteract: () => void; orbit: React.MutableRefObject<OrbitControls | null>; zooming: boolean }) {
   const { camera, gl } = useThree();
-  const orbit = useRef<OrbitControls | null>(null);
   const glide = useRef<{ from: THREE.Vector3; to: THREE.Vector3; fromT: THREE.Vector3; toT: THREE.Vector3; t: number } | null>(null);
   const walk = useRef({ yaw: 0, pitch: 0, keys: new Set<string>(), drag: null as null | { x: number; y: number } });
   const first = useRef(true);
@@ -1019,7 +1166,7 @@ function Camera({ scene, preset, onInteract }: { scene: Scene3D; preset: Preset;
     const cx = scene.w / 2;
     const cz = scene.d / 2;
     const size = Math.max(scene.w, scene.d);
-    c.enabled = preset !== "walk";
+    c.enabled = preset !== "walk" && !zooming;
     c.autoRotate = preset === "showcase";
     if (preset === "free") return;
     if (preset === "walk") {
@@ -1050,6 +1197,10 @@ function Camera({ scene, preset, onInteract }: { scene: Scene3D; preset: Preset;
     }
     glide.current = { from: camera.position.clone(), to, fromT: c.target.clone(), toT, t: 0 };
   }, [preset, camera, scene]);
+  // the Zoom tool takes the mouse; looking round comes back with the other tools
+  useEffect(() => {
+    if (orbit.current) orbit.current.enabled = preset !== "walk" && !zooming;
+  }, [zooming, preset, orbit]);
 
   // walk mode: drag to look, keys to move
   useEffect(() => {
@@ -1070,6 +1221,7 @@ function Camera({ scene, preset, onInteract }: { scene: Scene3D; preset: Preset;
       w.drag = null;
     };
     const key = (on: boolean) => (e: KeyboardEvent) => {
+      if (on && isTypingTarget(e.target)) return;
       const k = e.key.toLowerCase();
       if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) {
         e.preventDefault();
@@ -1124,4 +1276,316 @@ function Camera({ scene, preset, onInteract }: { scene: Scene3D; preset: Preset;
     camera.rotation.set(w.pitch, w.yaw, 0, "YXZ");
   });
   return null;
+}
+
+// ---------- editing in 3D ----------
+const rad = (deg: number) => (deg * Math.PI) / 180;
+/** an object's turn about the vertical axis, read from its quaternion (Euler angles flip past 90°) */
+const yawOf = (o: THREE.Object3D) => 2 * Math.atan2(o.quaternion.y, o.quaternion.w);
+const OUTLINE = new THREE.LineBasicMaterial({ color: "#e0bd6f", depthTest: false, transparent: true });
+const OUTLINE_LOCKED = new THREE.LineBasicMaterial({ color: "#a39a8c", depthTest: false, transparent: true });
+/** a selected item's footprint, drawn just above the floor and through everything else */
+function outline(w: number, h: number, locked?: boolean) {
+  const x = w / 2 + 0.08;
+  const z = h / 2 + 0.08;
+  const g = new THREE.BufferGeometry().setFromPoints([[-x, -z], [x, -z], [x, z], [-x, z], [-x, -z]].map(([a, b]) => new THREE.Vector3(a, 0.06, b)));
+  const line = new THREE.Line(g, locked ? OUTLINE_LOCKED : OUTLINE);
+  line.renderOrder = 999;
+  return line;
+}
+
+/**
+ * The selection's outline and the move / rotate / resize gizmo (three's TransformControls). The gizmo drives a proxy
+ * object; while it's dragged only the proxy and the outlines move, and on release the change goes through the edit3d
+ * helpers (grid, 15° steps, round tables, the room) and is saved once.
+ */
+function Gizmo({ items, room, sel, tool, orbit, busy, readout, onCommit }: {
+  items: LayoutItem[];
+  room: { w: number; h: number };
+  sel: string[];
+  tool: Tool3D;
+  orbit: React.MutableRefObject<OrbitControls | null>;
+  busy: React.MutableRefObject<() => boolean>;
+  readout: React.RefObject<HTMLParagraphElement>;
+  onCommit: (items: LayoutItem[]) => void;
+}) {
+  const { camera, gl, scene } = useThree();
+  const proxy = useMemo(() => new THREE.Group(), []);
+  const tcRef = useRef<TransformControls | null>(null);
+  const live = useRef({ items, sel, tool, room, onCommit });
+  live.current = { items, sel, tool, room, onCommit };
+  const mods = useRef({ shift: false, alt: false });
+
+  useEffect(() => {
+    const tc = new TransformControls(camera, gl.domElement);
+    const helper: THREE.Object3D = (tc as unknown as { getHelper?: () => THREE.Object3D }).getHelper?.() ?? (tc as unknown as THREE.Object3D);
+    scene.add(proxy);
+    scene.add(helper);
+    tc.size = 0.9;
+    let start: { x: number; z: number; yaw: number } | null = null;
+    let lastEnd = 0;
+    busy.current = () => tc.dragging || tc.axis !== null || Date.now() - lastEnd < 250;
+    const snaps = () => {
+      tc.setTranslationSnap(mods.current.alt ? null : GRID);
+      tc.setRotationSnap(mods.current.shift ? null : rad(15));
+    };
+    snaps();
+    const chosen = () => live.current.items.filter((i) => live.current.sel.includes(i.id) && !i.locked);
+    const turned = (from = start) => (from ? Math.round(((((-(yawOf(proxy) - from.yaw) * 180) / Math.PI) % 360) + 360) % 360 * 100) / 100 : 0);
+    const say = (text: string) => {
+      if (readout.current) readout.current.textContent = text;
+    };
+    const show = () => {
+      const t = live.current.tool;
+      const one = chosen()[0];
+      if (t === "move") say(`x ${proxy.position.x.toFixed(2)} m · y ${proxy.position.z.toFixed(2)} m`);
+      else if (t === "rotate") say(`${Math.round(turned())}°`);
+      else if (t === "resize" && one) say(`${(one.w * Math.abs(proxy.scale.x)).toFixed(2)} × ${(one.h * Math.abs(proxy.scale.z)).toFixed(2)} m`);
+    };
+    const finish = () => {
+      const s = start;
+      start = null;
+      say("");
+      const { items: all, tool: t, room: r, onCommit: commit } = live.current;
+      const movable = chosen();
+      if (!s || !movable.length) return;
+      const ids = movable.map((i) => i.id);
+      let next = all;
+      if (t === "move") {
+        const dx = proxy.position.x - s.x;
+        const dz = proxy.position.z - s.z;
+        if (Math.abs(dx) < 1e-3 && Math.abs(dz) < 1e-3) return;
+        next = movable.length === 1
+          ? all.map((i) => (i.id === ids[0] ? moveTo(i, i.x + dx, i.y + dz, r, mods.current.alt) : i))
+          : nudge(all, ids, mods.current.alt ? dx : snap(dx, GRID), mods.current.alt ? dz : snap(dz, GRID), r);
+      } else if (t === "rotate") {
+        const by = turned(s);
+        if (!by) return;
+        next = movable.length === 1
+          ? all.map((i) => (i.id === ids[0] ? rotateTo(i, i.rot + by, r, mods.current.shift) : i))
+          : rotateGroup(all, ids, mods.current.shift ? by : Math.round(by / 15) * 15, r);
+      } else if (t === "resize" && movable.length === 1) {
+        const sx = Math.abs(proxy.scale.x);
+        const sz = Math.abs(proxy.scale.z);
+        if (Math.abs(sx - 1) < 1e-3 && Math.abs(sz - 1) < 1e-3) return;
+        next = all.map((i) => (i.id === ids[0] ? resizeTo(i, i.w * sx, i.h * sz, r) : i));
+      }
+      commit(next);
+    };
+    const onDrag = (e: { value?: unknown }) => {
+      const on = !!e.value;
+      if (orbit.current) orbit.current.enabled = !on;
+      if (on) start = { x: proxy.position.x, z: proxy.position.z, yaw: yawOf(proxy) };
+      else {
+        lastEnd = Date.now();
+        finish();
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      mods.current = { shift: e.shiftKey, alt: e.altKey };
+      snaps();
+    };
+    tc.addEventListener("dragging-changed", onDrag as never);
+    tc.addEventListener("objectChange", show);
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("keyup", onKey);
+    tcRef.current = tc;
+    return () => {
+      tc.removeEventListener("dragging-changed", onDrag as never);
+      tc.removeEventListener("objectChange", show);
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", onKey);
+      if (tc.dragging && orbit.current) orbit.current.enabled = true;
+      tc.detach();
+      scene.remove(helper);
+      scene.remove(proxy);
+      // three r169's TransformControls.dispose() calls this.traverse, which it no longer has (it isn't an Object3D
+      // any more): disconnect it and free the helper's meshes here instead
+      tc.disconnect();
+      helper.traverse((o) => {
+        const m = o as THREE.Mesh;
+        m.geometry?.dispose();
+        const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : [];
+        for (const mat of mats) mat.dispose();
+      });
+      busy.current = () => false;
+      tcRef.current = null;
+      say("");
+    };
+  }, [camera, gl, scene, proxy, orbit, busy, readout]);
+
+  // put the proxy on the selection and give the gizmo the tool's handles
+  useEffect(() => {
+    const tc = tcRef.current;
+    if (!tc) return;
+    for (const c of [...proxy.children]) {
+      proxy.remove(c);
+      (c as THREE.Line).geometry?.dispose();
+    }
+    proxy.scale.set(1, 1, 1);
+    const chosen = items.filter((i) => sel.includes(i.id) && !i.hidden);
+    if (!chosen.length) {
+      tc.detach();
+      proxy.visible = false;
+      return;
+    }
+    proxy.visible = true;
+    const single = chosen.length === 1;
+    const cx = chosen.reduce((s, i) => s + i.x, 0) / chosen.length;
+    const cy = chosen.reduce((s, i) => s + i.y, 0) / chosen.length;
+    proxy.position.set(single ? chosen[0].x : cx, 0, single ? chosen[0].y : cy);
+    proxy.rotation.set(0, single ? -rad(chosen[0].rot) : 0, 0);
+    for (const it of chosen) {
+      const line = outline(it.w, it.h, it.locked);
+      if (!single) {
+        line.position.set(it.x - cx, 0, it.y - cy);
+        line.rotation.y = -rad(it.rot);
+      }
+      proxy.add(line);
+    }
+    // locked items show their outline but get no handles; resizing is one item at a time
+    const usable = chosen.every((i) => !i.locked) && (tool === "move" || tool === "rotate" || (tool === "resize" && single));
+    if (!usable) {
+      tc.detach();
+      return;
+    }
+    tc.attach(proxy);
+    tc.setMode(tool === "move" ? "translate" : tool === "rotate" ? "rotate" : "scale");
+    tc.setSpace(tool === "move" ? "world" : "local");
+    tc.showX = tool !== "rotate";
+    tc.showZ = tool !== "rotate";
+    tc.showY = tool === "rotate";
+  }, [items, sel, tool, proxy]);
+  return null;
+}
+
+/** Z: drag up or down to zoom; a click zooms in towards that spot, Alt-click zooms out */
+function ZoomTool({ orbit, scene }: { orbit: React.MutableRefObject<OrbitControls | null>; scene: Scene3D }) {
+  const { camera, gl } = useThree();
+  useEffect(() => {
+    const el = gl.domElement;
+    const max = Math.max(scene.w, scene.d) * 3;
+    let d: { y: number; moved: boolean } | null = null;
+    const target = () => orbit.current?.target ?? new THREE.Vector3(scene.w / 2, 0, scene.d / 2);
+    const dolly = (f: number) => {
+      const t = target();
+      const off = camera.position.clone().sub(t).multiplyScalar(f);
+      off.setLength(Math.max(1.5, Math.min(max, off.length())));
+      camera.position.copy(t).add(off);
+    };
+    const down = (e: PointerEvent) => {
+      if (e.button !== 0) return;
+      d = { y: e.clientY, moved: false };
+    };
+    const move = (e: PointerEvent) => {
+      if (!d) return;
+      const dy = e.clientY - d.y;
+      if (Math.abs(dy) > 2) d.moved = true;
+      if (d.moved) dolly(Math.exp(dy * 0.006));
+      d.y = e.clientY;
+    };
+    const up = (e: PointerEvent) => {
+      if (d && !d.moved) {
+        // towards the spot on the floor under the pointer
+        const r = el.getBoundingClientRect();
+        const ray = new THREE.Raycaster();
+        ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
+        const hit = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
+        if (hit && !e.altKey) target().lerp(hit, 0.35);
+        dolly(e.altKey ? 1.5 : 0.65);
+      }
+      d = null;
+    };
+    el.style.cursor = "zoom-in";
+    el.addEventListener("pointerdown", down);
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    return () => {
+      el.style.cursor = "";
+      el.removeEventListener("pointerdown", down);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+  }, [camera, gl, orbit, scene.w, scene.d]);
+  return null;
+}
+
+/** a number or text box that saves on Enter or when it loses focus (Esc puts the old value back) */
+function Field({ label, value, onCommit, type = "number", step, disabled }: { label: string; value: string | number; onCommit: (v: string) => void; type?: "number" | "text"; step?: number; disabled?: boolean }) {
+  const [v, setV] = useState(String(value));
+  useEffect(() => {
+    setV(String(value));
+  }, [value]);
+  const save = () => {
+    if (v !== String(value)) onCommit(v);
+  };
+  return (
+    <label className="grid min-w-0 gap-0.5 text-xs text-ink-2">
+      {label}
+      <input type={type} value={v} step={step} disabled={disabled} className="min-w-0 rounded-sm border border-line bg-paper px-2 py-1 text-sm text-ink"
+        onChange={(e) => setV(e.target.value)} onBlur={save}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+          if (e.key === "Escape") {
+            setV(String(value));
+            e.stopPropagation();
+          }
+        }} />
+    </label>
+  );
+}
+
+/** what's selected in 3D: its name, size, turn and seats, lock, duplicate and delete */
+function SelectionPanel({ items, room, onPatch, onRotateBy, onDuplicate, onRemove, onDone }: {
+  items: LayoutItem[];
+  room: { w: number; h: number };
+  onPatch: (id: string, fn: (it: LayoutItem) => LayoutItem) => void;
+  onRotateBy: (by: number) => void;
+  onDuplicate: () => void;
+  onRemove: () => void;
+  onDone: () => void;
+}) {
+  const one = items.length === 1 ? items[0] : null;
+  const num = (s: string) => (s.trim() !== "" && Number.isFinite(Number(s)) ? Number(s) : null);
+  const round = one ? !!KINDS[one.kind].round : false;
+  return (
+    <section className="pointer-events-auto absolute right-2 top-2 z-10 grid max-h-[calc(100%-1rem)] w-[min(280px,calc(100%-1rem))] gap-3 overflow-y-auto rounded-lg border border-line bg-card p-3 text-sm text-ink shadow-lg" aria-label="Selected">
+      <div className="flex items-center gap-2">
+        <strong className="min-w-0 flex-1 truncate font-serif text-lg font-medium">{one ? one.label || KINDS[one.kind].label : `${items.length} selected`}</strong>
+        <button type="button" className="link-btn text-xs" onClick={onDone} title="Deselect (Esc)">Done</button>
+      </div>
+      {one ? (
+        <>
+          {one.locked && <p className="m-0 text-xs text-stone">Locked: it stays put until you unlock it.</p>}
+          <Field label="Name" type="text" value={one.label ?? ""} onCommit={(v) => onPatch(one.id, (i) => ({ ...i, label: v.slice(0, 40) }))} />
+          <div className="grid grid-cols-3 gap-2">
+            <Field label={round ? "Size (m)" : "Width (m)"} value={one.w} step={0.1} disabled={one.locked}
+              onCommit={(v) => { const n = num(v); if (n) onPatch(one.id, (i) => resizeTo(i, n, round ? n : i.h, room)); }} />
+            <Field label="Length (m)" value={one.h} step={0.1} disabled={one.locked || round}
+              onCommit={(v) => { const n = num(v); if (n) onPatch(one.id, (i) => resizeTo(i, i.w, n, room)); }} />
+            <Field label="Turn (°)" value={one.rot} step={15} disabled={one.locked}
+              onCommit={(v) => { const n = num(v); if (n !== null) onPatch(one.id, (i) => rotateTo(i, n, room, true)); }} />
+          </div>
+          {isTable(one) && (
+            <div className="flex items-center gap-2 text-xs text-ink-2">
+              Seats
+              <button type="button" className="btn-ghost btn-sm" aria-label="One seat fewer" onClick={() => onPatch(one.id, (i) => setSeats(i, (i.seats ?? 0) - 1))}>−</button>
+              <strong className="tabular-nums text-sm text-ink">{one.seats ?? 0}</strong>
+              <button type="button" className="btn-ghost btn-sm" aria-label="One seat more" onClick={() => onPatch(one.id, (i) => setSeats(i, (i.seats ?? 0) + 1))}>+</button>
+            </div>
+          )}
+          <label className="flex items-center gap-2 text-xs text-ink-2">
+            <input type="checkbox" checked={!!one.locked} onChange={(e) => onPatch(one.id, (i) => { const n = { ...i }; if (e.target.checked) n.locked = true; else delete n.locked; return n; })} />
+            Locked in place
+          </label>
+        </>
+      ) : (
+        <button type="button" className="btn-ghost btn-sm justify-self-start" onClick={() => onRotateBy(90)}>⟳ Turn 90°</button>
+      )}
+      <div className="flex flex-wrap items-center gap-2 border-0 border-t border-solid border-line pt-2">
+        <button type="button" className="btn-ghost btn-sm" onClick={onDuplicate} title="Duplicate (Ctrl+D)">⧉ Duplicate <kbd className="p3-kbd">Ctrl D</kbd></button>
+        <button type="button" className="link-btn link-danger text-xs" onClick={onRemove} title="Delete (Delete key)">Delete <kbd className="p3-kbd">Del</kbd></button>
+      </div>
+    </section>
+  );
 }
