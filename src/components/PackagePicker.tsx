@@ -47,7 +47,7 @@ export default function PackagePicker({
           <>
             {/* the file to add to public/config/packages.json, so the whole team gets it */}
             <button className="link-btn" onClick={() => downloadJson(`Package_${pk.name.replace(/[^\w-]+/g, "_")}.json`, pk)}>Save file</button>
-            <button className="link-btn link-danger" onClick={() => confirm(`Delete the package “${pk.name}”?`) && onRemove(pk.id)}>Delete</button>
+            <button className="link-btn link-danger" onClick={() => onRemove(pk.id)}>Delete</button>
           </>
         )}
       </div>

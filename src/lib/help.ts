@@ -73,6 +73,10 @@ export const HELP: HelpTopic[] = [
       "Every app page has a ? button next to its title: it opens that app's guide beside your work, without leaving the page.",
       "Press Ctrl+K (⌘K on a Mac), or Search in the top bar, to jump to any wedding, client, vendor, task, floor plan, app or help step.",
       "On a phone, the bar along the bottom has Home, Events, Studio, Expenses and Search.",
+      "Deleting something reversible (a guest, a proposal, an enquiry, a vendor, a task, a payment…) happens at once, with Undo in the message at the bottom of the screen for a few seconds.",
+      "Ctrl+K also does things: New proposal, Record an expense, New enquiry, New floor plan, Add a task and Add a vendor open their form straight away.",
+      "Saved on this device, in the top bar, says when you last backed up and turns into Back up after a week; Back up all proposals is right there.",
+      "Wedding Quest's log has Hide this button, and the button hides itself once every quest is done; Show Wedding Quest on the Help page brings it back.",
     ],
   },
   {

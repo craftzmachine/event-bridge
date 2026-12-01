@@ -5,6 +5,7 @@ import { SITE } from "../site";
 import AppearanceControls from "./AppearanceControls";
 import Icon from "./icons";
 import Quest from "./Quest";
+import SavePill from "./SavePill";
 import type { Proposal } from "../types";
 import { APP_GROUPS, APPS, navCurrent, type IconName } from "../lib/nav";
 
@@ -132,6 +133,7 @@ export default function AppShell({ account, onSignOut, onOpen, proposals, hash, 
             </button>
           </div>
           <div className="shell-bar-tools">
+            <SavePill proposals={proposals} />
             <AppearanceControls />
             <span className="shell-account" title={account}>
               <span className="shell-avatar" aria-hidden="true">{account.slice(0, 1).toUpperCase()}</span>

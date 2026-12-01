@@ -8,7 +8,8 @@ import { readTeamTasks } from "../state/tasks";
 import { VENDORS_KEY } from "../state/vendors";
 import { isVendor } from "../lib/vendors";
 import { navCurrent } from "../lib/nav";
-import { LEVELS, newlyDone, QUESTS, questStatus, readQuestStore, TOTAL_XP, TOUR, writeQuestStore, type QuestFacts, type QuestStore } from "../lib/quest";
+import { LEVELS, newlyDone, QUEST_EVENT, questButtonShown, QUESTS, questStatus, readQuestStore, TOTAL_XP, TOUR, writeQuestStore, type QuestFacts, type QuestStore } from "../lib/quest";
+import { toast } from "../lib/toast";
 import Icon from "./icons";
 
 const BACKUP_KEY = "event-bridge.last-backup.v1";
@@ -37,6 +38,13 @@ export default function Quest({ proposals, hash }: { proposals: Proposal[]; hash
       writeQuestStore(next);
       return next;
     });
+  }, []);
+
+  // the Help page can bring the button back
+  useEffect(() => {
+    const on = () => setStore(readQuestStore());
+    window.addEventListener(QUEST_EVENT, on);
+    return () => window.removeEventListener(QUEST_EVENT, on);
   }, []);
 
   // remember which apps have been opened (for "Scout the venues")
@@ -106,15 +114,19 @@ export default function Quest({ proposals, hash }: { proposals: Proposal[]; hash
 
   return (
     <>
-      <button type="button" className="qx-fab" data-tour="quest" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="qx-log">
+      {questButtonShown(store, status.done.size, QUESTS.length) && <button type="button" className="qx-fab" data-tour="quest" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="qx-log">
         <span className="qx-ring" style={{ ["--p" as string]: `${pct}%` }} aria-hidden="true"><Icon name="heart" size={18} /></span>
         <span className="qx-fab-text">
           <strong>Wedding Quest</strong>
           <small>{status.level.title} · {status.xp} XP</small>
         </span>
-      </button>
+      </button>}
 
-      {open && createPortal(<QuestLog status={status} onClose={() => setOpen(false)} onTour={startTour} />, document.body)}
+      {open && createPortal(<QuestLog status={status} onClose={() => setOpen(false)} onTour={startTour} onHide={() => {
+        save((s) => ({ ...s, hidden: true }));
+        setOpen(false);
+        toast("Wedding Quest is hidden. Bring it back from Help.", { undo: () => save((s) => ({ ...s, hidden: false })) });
+      }} />, document.body)}
 
       {welcome &&
         createPortal(
@@ -152,7 +164,7 @@ export default function Quest({ proposals, hash }: { proposals: Proposal[]; hash
   );
 }
 
-function QuestLog({ status, onClose, onTour }: { status: ReturnType<typeof questStatus>; onClose: () => void; onTour: () => void }) {
+function QuestLog({ status, onClose, onTour, onHide }: { status: ReturnType<typeof questStatus>; onClose: () => void; onTour: () => void; onHide: () => void }) {
   useEffect(() => {
     const esc = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -181,7 +193,8 @@ function QuestLog({ status, onClose, onTour }: { status: ReturnType<typeof quest
         <span className="qx-bar" aria-hidden="true"><b style={{ width: `${Math.round((status.xp / TOTAL_XP) * 100)}%` }} /></span>
         <p className="qx-small">
           {status.next ? `${toNext} XP to ${status.next.title}.` : "Maximum level. The mandap bows to you."}{" "}
-          {status.done.size} of {QUESTS.length} quests done.
+          {status.done.size} of {QUESTS.length} quests done.{" "}
+          <button type="button" className="link-btn" onClick={onHide}>Hide this button</button>
         </p>
         <ol className="qx-list">
           {QUESTS.map((q) => {

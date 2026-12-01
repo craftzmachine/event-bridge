@@ -1,3 +1,4 @@
+import { toast } from "../lib/toast";
 import { useEffect, useRef, useState } from "react";
 import EmptyState from "../components/EmptyState";
 import { assetUrl } from "../lib/asset";
@@ -5,8 +6,8 @@ import type { Proposal, ProposalPackage, ProposalStatus } from "../types";
 import { usePackages } from "../state/packages";
 import PackagePicker from "../components/PackagePicker";
 import { useConfig } from "../config/context";
-import { downloadJson, isProposal, readBackupState, writeBackupState, type useProposals } from "../state/proposals";
-import { backedUp, backupAge, backupDue, snoozed, type BackupState } from "../lib/backup";
+import { BACKUP_EVENT, backUpAllProposals, downloadJson, isProposal, readBackupState, writeBackupState, type useProposals } from "../state/proposals";
+import { backupAge, backupDue, snoozed, type BackupState } from "../lib/backup";
 import { computeTotals } from "../lib/totals";
 import { formatDate, formatDates, formatINRShort, safeFilePart, todayISO } from "../lib/format";
 import { eventDates, proposalTitle } from "../lib/proposal";
@@ -89,10 +90,13 @@ export default function Home({
     writeBackupState(s);
     setBackup(s);
   };
-  const backUpAll = () => {
-    downloadJson(`Proposals_backup_${todayISO()}.json`, store.list);
-    updateBackup(backedUp(Date.now()));
-  };
+  const backUpAll = () => setBackup(backUpAllProposals(store.list));
+  // the top bar's Back up records it too
+  useEffect(() => {
+    const on = () => setBackup(readBackupState());
+    window.addEventListener(BACKUP_EVENT, on);
+    return () => window.removeEventListener(BACKUP_EVENT, on);
+  }, []);
   const remind = backupDue(backup, store.list.length, now.getTime());
 
   // clients' answers on links made with "Share with client"; without the sharing service the cards just don't show them
@@ -160,7 +164,11 @@ export default function Home({
         {picking && (
           <PackagePicker
             mine={packages.mine}
-            onRemove={packages.remove}
+            onRemove={(id) => {
+              const pk = packages.mine.find((x) => x.id === id);
+              packages.remove(id);
+              if (pk) toast(`Deleted the package “${pk.name}”.`, { undo: () => packages.save(pk) });
+            }}
             onClose={() => setPicking(false)}
             onUse={(pk) => {
               setPicking(false);
@@ -269,7 +277,11 @@ export default function Home({
                     <button className="link-btn" onClick={() => onOpen(store.duplicate(p).id)}>Duplicate</button>
                     <button className="link-btn" onClick={() => downloadJson(`Proposal_${safeFilePart(p.client.name)}.json`, p)}>Save file</button>
                     <button className="link-btn link-danger"
-                      onClick={() => confirm(`Delete the proposal for ${p.client.name || "this client"}? This cannot be undone.`) && store.remove(p.id)}>
+                      onClick={() => {
+                        const at = store.list.findIndex((x) => x.id === p.id);
+                        store.remove(p.id);
+                        toast(`Deleted the proposal for ${p.client.name || "this client"}.`, { undo: () => store.restore(p, at) });
+                      }}>
                       Delete
                     </button>
                   </div>

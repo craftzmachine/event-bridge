@@ -1,3 +1,4 @@
+import { toast, putBack } from "../lib/toast";
 import { useState } from "react";
 import type { Proposal, SentQuestionnaire } from "../types";
 import { uid } from "../state/proposals";
@@ -34,7 +35,12 @@ export default function SentQuestionnaires({ p, onUpdate }: { p: Proposal; onUpd
     setOpen(null);
   };
   const remove = (s: SentQuestionnaire) => {
-    if (confirm(`Remove “${s.title}” and its answers from this wedding?`)) onUpdate((cur) => ({ ...cur, questionnaires: (cur.questionnaires ?? []).filter((x) => x.id !== s.id) }));
+    let at = -1;
+    onUpdate((cur) => {
+      at = (cur.questionnaires ?? []).findIndex((x) => x.id === s.id);
+      return { ...cur, questionnaires: (cur.questionnaires ?? []).filter((x) => x.id !== s.id) };
+    });
+    toast(`Removed “${s.title}” and its answers.`, { undo: () => onUpdate((cur) => ({ ...cur, questionnaires: putBack(cur.questionnaires ?? [], s, at) })) });
   };
 
   return (

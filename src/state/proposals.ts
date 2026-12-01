@@ -1,8 +1,10 @@
+import { putBack } from "../lib/toast";
 import { useCallback, useEffect, useState } from "react";
 import type { Brand, CatalogElement, Line, Proposal } from "../types";
 import { generateQuoteRef, QUOTE_REF_PATTERN } from "../lib/quoteRef";
 import { resetChecklist } from "../lib/checklist";
-import type { BackupState } from "../lib/backup";
+import { backedUp, type BackupState } from "../lib/backup";
+import { todayISO } from "../lib/format";
 
 const KEY = "proposal-builder.proposals.v1";
 
@@ -103,6 +105,8 @@ export function useProposals() {
     setList((l) => (l.some((x) => x.id === p.id) ? l.map((x) => (x.id === p.id ? next : x)) : [next, ...l]));
   }, []);
   const remove = useCallback((id: string) => setList((l) => l.filter((x) => x.id !== id)), []);
+  /** puts a removed proposal back where it was (Undo) */
+  const restore = useCallback((p: Proposal, index: number) => setList((l) => putBack(l, p, index)), []);
   /** A change built on the latest saved version, so quick successive edits (ticking tasks) don't overwrite each other. */
   const update = useCallback((id: string, fn: (p: Proposal) => Proposal) => {
     const at = new Date().toISOString();
@@ -149,7 +153,7 @@ export function useProposals() {
   }, []);
   const refs = list.map((p) => p.ref);
 
-  return { list, refs, save, update, remove, duplicate, importMany };
+  return { list, refs, save, update, remove, restore, duplicate, importMany };
 }
 
 export function downloadJson(name: string, data: unknown) {
@@ -179,4 +183,16 @@ export function writeBackupState(s: BackupState) {
   } catch {
     /* blocked storage: the reminder comes back next visit */
   }
+  window.dispatchEvent(new Event(BACKUP_EVENT));
+}
+
+/** fired when the backup state changes, so the Studio's note and the top bar's pill agree */
+export const BACKUP_EVENT = "event-bridge:backup";
+
+/** downloads every proposal as one file and records the backup (the Studio's Back up all and the top bar's) */
+export function backUpAllProposals(list: Proposal[]): BackupState {
+  downloadJson(`Proposals_backup_${todayISO()}.json`, list);
+  const s = backedUp(Date.now());
+  writeBackupState(s);
+  return s;
 }

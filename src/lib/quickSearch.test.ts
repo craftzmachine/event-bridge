@@ -25,7 +25,8 @@ describe("quick search", () => {
   });
 
   it("ranks by every word, title starts first, and shows apps for an empty query", () => {
-    expect(rank(index, "").every((i) => i.kind === "app")).toBe(true);
+    expect(rank(index, "").map((i) => i.kind).join(",")).toMatch(/^(app,)+(action,)*action$/);
+    expect(rank(index, "add enquiry")[0]).toMatchObject({ kind: "action", href: "#/crm?new" });
     expect(rank(index, "menon").map((i) => i.title)).toEqual(["Menon Florists", "Anjali Menon"]);
     expect(rank(index, "taj anjali").map((i) => i.title)).toEqual(["Anjali Menon"]);
     expect(rank(index, "exp")[0]).toMatchObject({ kind: "app", title: "Expenses" });

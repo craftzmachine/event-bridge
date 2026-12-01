@@ -3203,3 +3203,57 @@ a.dash-today-cell:hover { background: var(--gold-wash); }
   .rd-full { padding: 10px; }
   .rd-phone-big, .rd-wa-big { width: 100%; }
 }
+
+/* ===== App-wide polish: toasts (.tst), the top bar's save pill (.shell-save), loading placeholders (.ld) and phone
+   dialogs as bottom sheets ===== */
+.tst { position: fixed; left: 50%; bottom: 24px; z-index: 95; display: grid; gap: 8px; width: max-content; max-width: calc(100vw - 32px); transform: translateX(-50%); }
+.tst-item {
+  display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 16px; border-radius: 12px; background: var(--espresso); color: var(--on-espresso);
+  font-size: 14px; box-shadow: var(--shadow-lift); animation: sheet 0.2s ease both;
+}
+.tst-msg { min-width: 0; }
+.tst-undo { padding: 6px 12px; border: 1px solid color-mix(in srgb, var(--on-espresso) 40%, transparent); border-radius: 999px; background: transparent; color: var(--gold-light, var(--gold)); font: 600 13px var(--sans); cursor: pointer; }
+.tst-undo:hover { background: color-mix(in srgb, var(--on-espresso) 12%, transparent); }
+.tst-x { width: 28px; height: 28px; border: 0; border-radius: 50%; background: transparent; color: color-mix(in srgb, var(--on-espresso) 70%, transparent); font-size: 18px; line-height: 1; cursor: pointer; }
+
+.shell-save { position: relative; }
+.shell-save > summary {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--card); color: var(--ink-2); font-size: 12.5px; white-space: nowrap; cursor: pointer; list-style: none;
+}
+.shell-save > summary::-webkit-details-marker { display: none; }
+.shell-save > summary:hover { border-color: var(--gold); }
+.shell-save-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gold); }
+.shell-save.is-due > summary { border-color: var(--gold); background: var(--gold-wash); color: var(--ink); font-weight: 600; }
+.shell-save.is-due .shell-save-dot { background: var(--danger); }
+.shell-save-pop {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; display: grid; gap: 8px; width: 280px; padding: 14px; border: 1px solid var(--line);
+  border-radius: var(--r); background: var(--card); box-shadow: var(--shadow-lift);
+}
+
+.ld { display: grid; gap: 14px; padding: 24px; max-width: 720px; }
+.ld-bars { display: grid; gap: 10px; }
+.ld-bar { display: block; height: 14px; border-radius: 6px; background: linear-gradient(90deg, var(--paper-2), color-mix(in srgb, var(--gold) 14%, var(--paper-2)), var(--paper-2)); background-size: 200% 100%; animation: ld-shine 1.4s ease-in-out infinite; }
+.ld-head { height: 28px; width: 45%; }
+.ld-short { width: 60%; }
+.ld-label { margin: 0; font-size: 13px; color: var(--stone); }
+.ld-compact { padding: 8px 0; }
+@keyframes ld-shine { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .ld-bar, .tst-item { animation: none; }
+}
+
+@media (max-width: 760px) {
+  .tst { bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .shell-save > summary { padding: 0 10px; }
+  .shell-save-pop { position: fixed; left: 12px; right: 12px; top: 64px; width: auto; }
+  /* dialogs slide up from the bottom, with a handle; the action footers stay sticky */
+  dialog.venue-dialog:not(.page-preview) {
+    width: 100vw; max-width: 100vw; height: auto; max-height: 92dvh; margin: auto 0 0; border: 1px solid var(--line); border-bottom: 0;
+    border-radius: 18px 18px 0 0; animation: sheet 0.25s ease both;
+  }
+  dialog.venue-dialog:not(.page-preview)::before { content: ""; display: block; width: 44px; height: 4px; margin: 8px auto 2px; border-radius: 999px; background: var(--line); }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: reduce) {
+  dialog.venue-dialog:not(.page-preview) { animation: none; }
+}

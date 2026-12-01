@@ -1,3 +1,4 @@
+import { toast, putBack } from "../lib/toast";
 import { useState } from "react";
 import type { Milestone, Payment, Proposal } from "../types";
 import { useConfig } from "../config/context";
@@ -98,7 +99,11 @@ export default function PaymentsCard({ p, set }: { p: Proposal; set: Set }) {
               <strong>{formatINR(x.amount)}</strong>
               <button className="link-btn" disabled={busy === x.id} onClick={() => receipt(x)}>{busy === x.id ? "Preparing…" : "Receipt"}</button>
               <button className="icon-btn icon-danger" aria-label={`Remove the payment of ${formatINR(x.amount)}`}
-                onClick={() => confirm(`Remove the payment of ${formatINR(x.amount)} on ${formatDate(x.date)}?`) && set((cur) => ({ payments: { plan: cur.payments?.plan, received: (cur.payments?.received ?? []).filter((y) => y.id !== x.id) } }))}>×</button>
+                onClick={() => {
+                  const at = received.findIndex((y) => y.id === x.id);
+                  set((cur) => ({ payments: { plan: cur.payments?.plan, received: (cur.payments?.received ?? []).filter((y) => y.id !== x.id) } }));
+                  toast(`Removed the payment of ${formatINR(x.amount)}.`, { undo: () => set((cur) => ({ payments: { plan: cur.payments?.plan, received: putBack(cur.payments?.received ?? [], x, at) } })) });
+                }}>×</button>
             </li>
           ))}
         </ul>

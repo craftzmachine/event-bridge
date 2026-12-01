@@ -1,3 +1,4 @@
+import { takeIntent, toast } from "../lib/toast";
 import { useEffect, useRef, useState } from "react";
 import EmptyState from "../components/EmptyState";
 import { createPortal } from "react-dom";
@@ -49,6 +50,10 @@ export default function Crm({ store, account, onOpen }: { store: Store; account:
   const [view, setView] = useState<View>("board");
   const [q, setQ] = useState("");
   const [editing, setEditing] = useState<Lead | null>(null);
+  // Ctrl+K's action (#/…?new) opens the form once
+  useEffect(() => {
+    if (takeIntent("new")) setEditing(blank(account));
+  }, []);
   const [msg, setMsg] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const today = todayISO();
@@ -185,10 +190,10 @@ export default function Crm({ store, account, onOpen }: { store: Store; account:
             setEditing(null);
           }}
           onDelete={(l) => {
-            if (confirm(`Delete the enquiry from ${l.name || "this person"}?`)) {
-              leads.remove(l.id);
-              setEditing(null);
-            }
+            const at = leads.list.findIndex((x) => x.id === l.id);
+            leads.remove(l.id);
+            setEditing(null);
+            toast(`Deleted the enquiry from ${l.name || "this person"}.`, { undo: () => leads.restore(l, at) });
           }}
           onCreateProposal={createProposal}
           onOpenProposal={(id) => {

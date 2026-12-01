@@ -1,6 +1,7 @@
 // A list kept in this browser's localStorage, for the office apps (vendors, leads, team tasks, questionnaires).
 // Like proposals, it stays on this device; each app offers a JSON export and import to move it.
 import { useCallback, useEffect, useState } from "react";
+import { putBack } from "../lib/toast";
 
 export function readList<T>(key: string, isItem: (x: unknown) => x is T): T[] {
   try {
@@ -36,12 +37,14 @@ export function useStoredList<T extends { id: string }>(key: string, isItem: (x:
   const save = useCallback((item: T) => setList((l) => (l.some((x) => x.id === item.id) ? l.map((x) => (x.id === item.id ? item : x)) : [item, ...l])), []);
   const update = useCallback((id: string, fn: (item: T) => T) => setList((l) => l.map((x) => (x.id === id ? fn(x) : x))), []);
   const remove = useCallback((id: string) => setList((l) => l.filter((x) => x.id !== id)), []);
+  /** puts a removed item back where it was (Undo) */
+  const restore = useCallback((item: T, index: number) => setList((l) => putBack(l, item, index)), []);
   /** adds imported items, replacing ones with the same id; returns how many came in */
   const importMany = useCallback((items: T[]) => {
     setList((l) => [...items, ...l.filter((x) => !items.some((y) => y.id === x.id))]);
     return items.length;
   }, []);
-  return { list, save, update, remove, importMany };
+  return { list, save, update, remove, restore, importMany };
 }
 
 /** Downloads a list as a JSON file, for moving it to another device. */

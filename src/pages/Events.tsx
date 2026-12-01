@@ -1,3 +1,4 @@
+import Loading from "../components/Loading";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import type { Proposal } from "../types";
 import { useConfig } from "../config/context";
@@ -165,7 +166,7 @@ function Workspace({ p, tab, store, account, onOpen }: { p: Proposal; tab: Tab; 
         {tab === "questionnaires" && <SentQuestionnaires p={p} onUpdate={update} />}
         {tab === "payments" && <PaymentsCard p={p} set={setPatch} />}
         {tab === "expenses" && (
-          <Suspense fallback={<p className="hint" role="status">Opening expenses…</p>}>
+          <Suspense fallback={<Loading label="Opening expenses…" />}>
             <EventLedger p={p} account={account} />
           </Suspense>
         )}

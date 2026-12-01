@@ -1,3 +1,4 @@
+import { toast } from "../lib/toast";
 import { useRef, useState } from "react";
 import type { Question, QuestionnaireTemplate, QuestionType } from "../types";
 import { uid, type useProposals } from "../state/proposals";
@@ -53,10 +54,11 @@ export default function Questionnaires({ store }: { store: Store }) {
         onDelete={
           templates.list.some((x) => x.id === editing.id)
             ? () => {
-                if (confirm(`Delete “${editing.title}”? Copies already sent to weddings stay.`)) {
-                  templates.remove(editing.id);
-                  setEditing(null);
-                }
+                const t = editing;
+                const at = templates.list.findIndex((x) => x.id === t.id);
+                templates.remove(t.id);
+                setEditing(null);
+                toast(`Deleted “${t.title}”. Copies already sent to weddings stay.`, { undo: () => templates.restore(t, at) });
               }
             : undefined
         }

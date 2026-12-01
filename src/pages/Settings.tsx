@@ -1,5 +1,6 @@
 // Company settings: the details, logo, money defaults, terms and catalogue a company would otherwise edit in
 // public/config. Saved on this device and laid over the files (src/lib/settings.ts); the layout uses Tailwind utilities.
+import Loading from "../components/Loading";
 import { lazy, Suspense, useMemo, useRef, useState, type ReactNode } from "react";
 import { useConfig } from "../config/context";
 import PageHeader from "../components/PageHeader";
@@ -147,7 +148,7 @@ export default function Settings({ onSaved }: { onSaved: () => void }) {
       )}
 
       {tab === "look" && (
-        <Suspense fallback={<p className="text-sm text-stone">Loading…</p>}>
+        <Suspense fallback={<Loading compact />}>
           <BrandLookStudio look={look} onChange={(l) => { setNotice(""); setLook(l); }} />
         </Suspense>
       )}

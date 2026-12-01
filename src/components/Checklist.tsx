@@ -1,3 +1,4 @@
+import { toast, putBack } from "../lib/toast";
 import { useState } from "react";
 import type { ChecklistItem, Proposal } from "../types";
 import { useConfig } from "../config/context";
@@ -52,7 +53,9 @@ export default function Checklist({ p, account, onUpdate }: { p: Proposal; accou
   const setItems = (fn: (list: ChecklistItem[]) => ChecklistItem[]) => onUpdate((cur) => ({ ...cur, checklist: fn(cur.checklist ?? []) }));
   const move = (id: string, state: ChecklistItem["state"]) => setItems((list) => setState(list, id, state, account));
   const remove = (it: ChecklistItem) => {
-    if (confirm(`Delete “${it.title}”?`)) setItems((list) => list.filter((x) => x.id !== it.id));
+    const at = (p.checklist ?? []).findIndex((x) => x.id === it.id);
+    setItems((list) => list.filter((x) => x.id !== it.id));
+    toast(`Deleted “${it.title}”.`, { undo: () => setItems((list) => putBack(list, it, at)) });
   };
   const edit = (it: ChecklistItem) =>
     setDraft({ id: it.id, title: it.title, timing: it.due ? "date" : "offset", offsetDays: it.offsetDays ?? 30, due: it.due ?? "", owner: it.owner, notes: it.notes ?? "" });

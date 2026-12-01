@@ -13,6 +13,7 @@ import { waLink, waNumber } from "../../lib/whatsapp";
 import { THEMES as PAGE_THEMES_LIST } from "../../state/appearance";
 import { useCopy } from "../ShareResult";
 import InvitePreview from "./InvitePreview";
+import { toast } from "../../lib/toast";
 import { cardImages, cardTokens } from "../../lib/inviteCard";
 import { loadCardImages, useCardImages } from "../../state/cardImages";
 import CardSvg from "./CardSvg";
@@ -54,6 +55,12 @@ export default function RsvpDesigner({ p, onUpdate, syncNote }: { p: Proposal; o
   const markSent = (id: string) => onUpdate((cur) => ({ ...cur, guestList: { ...listOf(cur), guests: listOf(cur).guests.map((g) => (g.id === id ? { ...g, sentAt: new Date().toISOString() } : g)) } }));
 
   const invite = inviteSnapshot(p, brand, rsvp);
+  /** back to the drawn design, with Undo to get the card back */
+  const stopCard = () => {
+    const card = rsvp.card;
+    set({ card: undefined });
+    toast("Using the drawn design now.", { undo: () => set({ card }) });
+  };
   const cardPics = useCardImages(cardImages(rsvp.card));
   const sampleGuest = listOf(p).guests[0]?.name || "Guest name";
   const live = !!rsvp.shareId && !!rsvp.token;
@@ -137,7 +144,7 @@ export default function RsvpDesigner({ p, onUpdate, syncNote }: { p: Proposal; o
                       <strong className="font-serif text-xl text-ink">Your own card</strong>
                       <p className="m-0 text-sm text-ink-2">Guests see this card, with the reply form under it.</p>
                       <button type="button" className="btn-primary btn-sm justify-self-start" onClick={() => setEditing(true)}>Edit card</button>
-                      <button type="button" className="link-btn justify-self-start" onClick={() => { if (window.confirm("Stop using your card? Guests will see the drawn design below instead.")) set({ card: undefined }); }}>Use a drawn design instead</button>
+                      <button type="button" className="link-btn justify-self-start" onClick={stopCard}>Use a drawn design instead</button>
                     </div>
                   </>
                 ) : (
@@ -267,7 +274,7 @@ export default function RsvpDesigner({ p, onUpdate, syncNote }: { p: Proposal; o
             name={coupleTitle(p)}
             brand={brand}
             onSave={(card) => set({ card })}
-            onRemove={rsvp.card ? () => set({ card: undefined }) : undefined}
+            onRemove={rsvp.card ? stopCard : undefined}
             onClose={() => setEditing(false)}
           />
         </Suspense>,

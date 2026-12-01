@@ -402,9 +402,10 @@ export default function CardEditor({ initial, tokens, name, brand, onSave, onRem
   // ---------- actions ----------
   const one = sel.length === 1 ? card.els.find((x) => x.id === sel[0]) ?? null : null;
   const applyTemplate = (c: InviteCard) => {
-    if (card.els.length && !window.confirm("Replace the current design with this template? You can undo it.")) return;
+    const had = card.els.length > 0;
     commit(copyCard(c));
     setSel([]);
+    if (had) setNote("Template applied. Undo brings your design back.");
   };
   const recolour = (p: CardPalette) => {
     commit(recolourCard(latest.current, p));
@@ -630,7 +631,7 @@ export default function CardEditor({ initial, tokens, name, brand, onSave, onRem
                     Show each function's time, place, Get directions and Add to calendar under the card
                   </label>
                   {onRemove && (
-                    <button type="button" className="link-btn link-danger justify-self-start" onClick={() => { if (window.confirm("Stop using this card? Guests will see the drawn design again. You can undo this from the designer by opening the card editor.")) { window.clearTimeout(saveTimer.current); onRemove(); onClose(); } }}>
+                    <button type="button" className="link-btn link-danger justify-self-start" onClick={() => { window.clearTimeout(saveTimer.current); onRemove(); onClose(); }}>
                       Stop using a card (use the drawn design)
                     </button>
                   )}

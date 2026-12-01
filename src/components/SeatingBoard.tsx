@@ -9,6 +9,7 @@ import type { CanvasHandle, Tone } from "./layout/PlanCanvas";
 import { usePlanView } from "./layout/planView";
 import EmptyState from "./EmptyState";
 import CapacityBar from "./layout/CapacityBar";
+import { toast } from "../lib/toast";
 
 const PlanCanvas = lazy(() => import("./layout/PlanCanvas"));
 
@@ -213,7 +214,7 @@ export default function SeatingBoard({ p, fnId, onUpdate, full = false }: { p: P
             save(r.plan);
             setNote(r.left ? `${r.left} still need a seat: add tables or seats in the layout.` : "Everyone has a seat. Drag anyone to move them.");
           }}>Auto-seat</button>
-          <button type="button" className="btn-ghost btn-sm" disabled={!seated.size} onClick={() => window.confirm("Take everyone off their seats at this function?") && save(unseat(plan, [...seated]))}>Clear all</button>
+          <button type="button" className="btn-ghost btn-sm" disabled={!seated.size} onClick={() => { const before = plan; save(unseat(plan, [...seated])); toast("Everyone's off their seats.", { undo: () => save(before) }); }}>Clear all</button>
           {problems.some((x) => x.kind === "not-coming") && <button type="button" className="btn-ghost btn-sm" onClick={() => save(tidy(p, fnId, plan))}>Remove people not coming</button>}
           <button type="button" className="btn-ghost btn-sm ml-auto" disabled={busy} onClick={async () => {
             setBusy(true);

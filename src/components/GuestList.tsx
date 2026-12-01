@@ -1,4 +1,5 @@
 // The wedding workspace's Guests tab: the guest list, RSVP totals per function, and the RSVP link guests answer on.
+import { toast, putBack } from "../lib/toast";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Guest, Proposal, RsvpStatus } from "../types";
@@ -144,9 +145,10 @@ export default function GuestList({ p, onUpdate }: { p: Proposal; onUpdate: Upda
             setEditing(null);
           }}
           onDelete={(g) => {
-            if (!window.confirm(`Remove ${g.name || "this guest"} from the list? Their RSVP link stops working once you update the RSVP link.`)) return;
+            const at = list.guests.findIndex((x) => x.id === g.id);
             setGuests((gs) => gs.filter((x) => x.id !== g.id));
             setEditing(null);
+            toast(`Removed ${g.name || "the guest"}. Their RSVP link stops working once you update the link.`, { undo: () => setGuests((gs) => putBack(gs, g, at)) });
           }}
         />
       )}

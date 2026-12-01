@@ -1,3 +1,4 @@
+import { takeIntent, toast } from "../lib/toast";
 import { useEffect, useRef, useState } from "react";
 import EmptyState from "../components/EmptyState";
 import { createPortal } from "react-dom";
@@ -44,6 +45,10 @@ export default function Tasks({ store, account }: { store: Store; account: strin
   const [view, setView] = useState<View>("list");
   const [month, setMonth] = useState(todayISO().slice(0, 7));
   const [editing, setEditing] = useState<TeamTask | null>(null);
+  // Ctrl+K's action (#/…?new) opens the form once
+  useEffect(() => {
+    if (takeIntent("new")) setEditing(blank(account));
+  }, []);
   const [msg, setMsg] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const today = todayISO();
@@ -201,10 +206,10 @@ export default function Tasks({ store, account }: { store: Store; account: strin
             setEditing(null);
           }}
           onDelete={(t) => {
-            if (confirm(`Delete “${t.title}”?`)) {
-              team.remove(t.id);
-              setEditing(null);
-            }
+            const at = team.list.findIndex((x) => x.id === t.id);
+            team.remove(t.id);
+            setEditing(null);
+            toast(`Deleted “${t.title}”.`, { undo: () => team.restore(t, at) });
           }}
           onClose={() => setEditing(null)}
         />

@@ -698,11 +698,10 @@ function Editor({ initial, p, fnId, onSave, onEvent, full, tutorial }: { initial
             </div>
             <p className="m-0 mb-4 text-sm text-ink-2">Replaces this plan with the template, sized for {Math.max(coming, p.client.guests ?? 0) || 100} guests. Undo brings your plan back.</p>
             <TemplateGallery guests={Math.max(coming, p.client.guests ?? 0) || 100} venue={p.client.venue} onPick={(l, name) => {
-              if (!window.confirm(`Replace this plan with "${name}"? Undo brings it back.`)) return;
               commit(l);
               setSel([]);
               setGalleryOpen(false);
-              setNote(`${name} applied.`);
+              setNote(`${name} applied. Undo (↶) brings your plan back.`);
               canvas.current?.fit();
             }} />
           </div>

@@ -118,7 +118,12 @@ export interface QuestStore {
   tourDone: boolean;
   /** the welcome card was answered (started the tour or said later) */
   welcomed: boolean;
+  /** the floating button: hidden by the planner (true), brought back from Help (false); unset hides it once every quest is done */
+  hidden?: boolean;
 }
+
+/** fired when the quest store changes, so the button and the Help page agree */
+export const QUEST_EVENT = "event-bridge:quest";
 
 export const QUEST_KEY = "event-bridge.quest.v1";
 
@@ -130,6 +135,7 @@ export function readQuestStore(): QuestStore {
       visited: Array.isArray(x?.visited) ? x.visited.filter((s: unknown) => typeof s === "string") : [],
       tourDone: x?.tourDone === true,
       welcomed: x?.welcomed === true,
+      ...(typeof x?.hidden === "boolean" ? { hidden: x.hidden } : {}),
     };
   } catch {
     return { celebrated: [], visited: [], tourDone: false, welcomed: false };
@@ -142,4 +148,8 @@ export function writeQuestStore(s: QuestStore) {
   } catch {
     /* storage blocked: progress lasts for this visit */
   }
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(QUEST_EVENT));
 }
+
+/** whether the floating button shows */
+export const questButtonShown = (s: QuestStore, done: number, total: number) => (s.hidden === undefined ? done < total : !s.hidden);
