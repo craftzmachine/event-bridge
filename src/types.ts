@@ -484,7 +484,8 @@ export interface GuestList {
 export type LayoutKind =
   | "round" | "rect" | "row" | "stage" | "mandap" | "dance" | "bar" | "buffet" | "entrance" | "dj" | "photo" | "wall" | "label"
   | "aisle" | "pillar" | "sofa" | "screen" | "plant" | "desk" | "gifts" | "kids"
-  | "arch" | "flowerwall" | "light" | "lamp" | "speaker" | "genset" | "umbrella";
+  | "arch" | "flowerwall" | "light" | "lamp" | "speaker" | "genset" | "umbrella"
+  | "curve" | "highboy" | "lowtable";
 
 /** one thing on the floor plan, in metres from the room's top-left corner; x, y is its centre */
 export interface LayoutItem {
@@ -498,6 +499,13 @@ export interface LayoutItem {
   rot: number;
   /** seats at a table or chair row */
   seats?: number;
+  /**
+   * which sides of a long or curved table have chairs: 1 the top (a curve's outer edge) only, 2 both long sides (the
+   * default), 4 all round (a long table only)
+   */
+  sides?: 1 | 2 | 4;
+  /** a curved table's sweep in degrees, 30–180 (90 when unset) */
+  arc?: number;
   label?: string;
   /** can't be moved, resized or rotated until unlocked */
   locked?: boolean;

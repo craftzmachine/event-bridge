@@ -2,7 +2,7 @@
 // guests. Used by the Layout tab's start screen and by "Templates" inside the editor.
 import { useMemo, useState } from "react";
 import type { VenueLayout } from "../../types";
-import { KINDS, STARTERS, cloneItems, drawOrder, isTable, layoutCapacity, starterLayout, type Starter } from "../../lib/layout";
+import { KINDS, STARTERS, cloneItems, curvePath, drawOrder, isDining, isTable, layoutCapacity, seatPositions, starterLayout, type Starter } from "../../lib/layout";
 import { removeTemplate, saveTemplate, templatesFor } from "../../state/layouts";
 import { toast } from "../../lib/toast";
 
@@ -17,12 +17,13 @@ export function PlanThumb({ layout, title }: { layout: VenueLayout; title: strin
         const table = isTable(it);
         const fill = it.kind === "wall" ? "var(--ink-2)" : table ? "var(--card)" : "var(--gold-soft)";
         const stroke = table ? "var(--gold)" : "var(--taupe)";
-        const chairs = it.kind === "round" ? <circle r={it.w / 2 + 0.45} fill="none" stroke="var(--taupe)" strokeWidth={0.18} strokeDasharray="0.25 0.2" /> : null;
         return (
           <g key={it.id} transform={`translate(${it.x} ${it.y}) rotate(${it.rot})`}>
-            {chairs}
-            {it.kind === "rect" && <rect x={-it.w / 2} y={-it.h / 2 - 0.45} width={it.w} height={it.h + 0.9} fill="none" stroke="var(--taupe)" strokeWidth={0.15} strokeDasharray="0.25 0.2" />}
-            {k.round ? <ellipse rx={it.w / 2} ry={it.h / 2} fill={fill} stroke={stroke} strokeWidth={0.12} /> : <rect x={-it.w / 2} y={-it.h / 2} width={it.w} height={it.h} rx={0.1} fill={fill} stroke={stroke} strokeWidth={0.12} />}
+            {/* chairs as dots, so a U or a horseshoe shows which side is seated */}
+            {isDining(it) && seatPositions(it).map((s, i) => <circle key={i} cx={s.x} cy={s.y} r={0.17} fill="var(--taupe)" />)}
+            {it.kind === "curve" ? <path d={curvePath(it)} fill={fill} stroke={stroke} strokeWidth={0.12} />
+              : k.round ? <ellipse rx={it.w / 2} ry={it.h / 2} fill={fill} stroke={stroke} strokeWidth={0.12} />
+              : <rect x={-it.w / 2} y={-it.h / 2} width={it.w} height={it.h} rx={0.1} fill={fill} stroke={stroke} strokeWidth={0.12} />}
           </g>
         );
       })}
@@ -42,7 +43,11 @@ export default function TemplateGallery({ guests, venue, onPick }: { guests: num
             <PlanThumb layout={s.layout} title={`${s.label}: preview`} />
             <span className="tg-name">{s.label}</span>
             <span className="tg-hint">{s.hint}</span>
-            <span className="tg-meta">{s.layout.items.filter((i) => i.kind === "round" || i.kind === "rect").length || s.layout.items.filter(isTable).length} {s.layout.items.some((i) => i.kind === "round" || i.kind === "rect") ? "tables" : "rows"} · {layoutCapacity(s.layout)} seats · {s.layout.w} × {s.layout.h} m</span>
+            <span className="tg-meta">
+              {s.layout.items.some(isTable)
+                ? `${s.layout.items.filter(isDining).length || s.layout.items.filter(isTable).length} ${s.layout.items.some(isDining) ? "tables" : "rows"} · ${layoutCapacity(s.layout)} seats`
+                : "Lounge seating, no chart"} · {s.layout.w} × {s.layout.h} m
+            </span>
           </button>
         ))}
       </div>

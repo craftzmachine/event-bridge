@@ -3,7 +3,7 @@
 // layoutSvg is pure and uses fixed paper colours (a printed plan doesn't follow the screen theme).
 import type { Content, TDocumentDefinitions } from "pdfmake/interfaces";
 import type { Brand, Proposal, VenueLayout } from "../types";
-import { KINDS, drawOrder, isTable, seatPositions } from "./layout";
+import { KINDS, curveMid, curvePath, drawOrder, isTable, seatPositions } from "./layout";
 import { guestOf, mealCounts, tablesOf, type Plan } from "./seating";
 import { listOf, guestFunctions } from "./guestList";
 import { functionHeading } from "./functions";
@@ -31,15 +31,17 @@ export function layoutSvg(l: VenueLayout, plan: Plan = {}, opts: { seatNumbers?:
         g.push(`<circle cx="${s.x}" cy="${s.y}" r="0.2" fill="${taken ? GOLD : "#ffffff"}" stroke="${MUTED}" stroke-width="0.03"/>`);
         if (opts.seatNumbers) g.push(`<text x="${s.x}" y="${s.y + 0.06}" text-anchor="middle" font-size="0.17" fill="${INK}" transform="rotate(${-it.rot} ${s.x} ${s.y})">${i + 1}</text>`);
       });
-    if (it.kind !== "row") {
+    if (it.kind === "curve") g.push(`<path d="${curvePath(it)}" fill="#ffffff" stroke="${GOLD}" stroke-width="0.05"/>`);
+    else if (it.kind !== "row") {
       g.push(k.round
         ? `<ellipse rx="${it.w / 2}" ry="${it.h / 2}" fill="#ffffff" stroke="${GOLD}" stroke-width="0.05"/>`
         : it.kind === "label" ? "" : `<rect x="${-it.w / 2}" y="${-it.h / 2}" width="${it.w}" height="${it.h}" fill="${k.zone ? SOFT : "#ffffff"}" stroke="${k.zone ? LINE : GOLD}" stroke-width="0.05"/>`);
     }
     if (it.kind !== "wall") {
-      const size = it.kind === "row" ? 0.25 : Math.max(0.22, Math.min(0.45, Math.min(it.w, it.h) * 0.3));
-      const y = it.kind === "row" ? -it.h / 2 - 0.12 : size * 0.35;
-      g.push(`<text x="0" y="${y}" text-anchor="middle" font-size="${size}" fill="${it.kind === "label" ? INK : MUTED}" transform="rotate(${-it.rot})">${esc(it.label || k.label)}</text>`);
+      const size = it.kind === "row" ? 0.25 : it.kind === "curve" ? 0.3 : Math.max(0.22, Math.min(0.45, Math.min(it.w, it.h) * 0.3));
+      const at = it.kind === "curve" ? curveMid(it) : { x: 0, y: 0 };
+      const y = it.kind === "row" ? -it.h / 2 - 0.12 : at.y + size * 0.35;
+      g.push(`<text x="${at.x}" y="${y}" text-anchor="middle" font-size="${size}" fill="${it.kind === "label" ? INK : MUTED}" transform="rotate(${-it.rot} ${at.x} ${at.y})">${esc(it.label || k.label)}</text>`);
     }
     parts.push(`<g transform="translate(${it.x} ${it.y}) rotate(${it.rot})">${g.join("")}</g>`);
   }

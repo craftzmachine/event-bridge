@@ -2,10 +2,11 @@
 // rental vendor (chairs, tables, linens, centrepieces, mandap, stage, runner…). Also setting chairs on many tables at
 // once. Pure, so inventory.test.ts checks it.
 import type { LayoutItem, LayoutKind, VenueLayout } from "../types";
-import { KINDS, SEATS_MAX, isTable } from "./layout";
+import { KINDS, SEATS_MAX, arcOf, isDining, isTable } from "./layout";
 
 const m = (n: number) => `${Math.round(n * 100) / 100}`;
-const size = (it: Pick<LayoutItem, "kind" | "w" | "h">) => (KINDS[it.kind].round ? `Ø ${m(it.w)} m` : `${m(it.w)} × ${m(it.h)} m`);
+const size = (it: Pick<LayoutItem, "kind" | "w" | "h" | "arc">) =>
+  KINDS[it.kind].round ? `Ø ${m(it.w)} m` : it.kind === "curve" ? `${m(it.w)} m across, ${arcOf(it)}°` : `${m(it.w)} × ${m(it.h)} m`;
 
 export interface CountRow {
   kind: LayoutKind;
@@ -65,7 +66,7 @@ export function inventory(l: VenueLayout | undefined): InventoryRow[] {
   const out: InventoryRow[] = [];
   const counts = planCounts(l);
   if (counts.chairs) out.push({ item: "Chairs", size: "Banquet / Chiavari", qty: counts.chairs, note: `${counts.tables} tables, ${counts.chairRows} chair rows` });
-  const tables = group(items.filter((i) => i.kind === "round" || i.kind === "rect"), false);
+  const tables = group(items.filter(isDining), false);
   for (const t of tables) out.push({ item: t.label, size: t.size, qty: t.count });
   // linens and centrepieces follow the tables
   const rounds = items.filter((i) => i.kind === "round");
@@ -79,6 +80,7 @@ export function inventory(l: VenueLayout | undefined): InventoryRow[] {
     out.push({ item: "Long tablecloth", size: `${m(cloth(w))} × ${m(cloth(h))} m`, qty: g.count, note: "to the floor" });
     out.push({ item: "Table runner", size: `${m(w + 0.6)} m long`, qty: g.count });
   }
+  for (const g of group(items.filter((i) => i.kind === "curve"), false)) out.push({ item: "Curved tablecloth", size: g.size, qty: g.count, note: "to the floor, made to fit the curve" });
   if (rounds.length) out.push({ item: "Centrepiece", size: "per round table", qty: rounds.length });
   // the rest, one line per item and size
   const extra: Partial<Record<LayoutKind, string>> = {

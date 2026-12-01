@@ -18,8 +18,8 @@ export const AUTO_STYLES: { id: AutoStyle; label: string; hint: string }[] = [
 export interface AutoOptions {
   style: AutoStyle;
   guests: number;
-  /** table size and seats; the style's usual one when left out */
-  table?: { w: number; h: number; seats: number };
+  /** table size and seats (and, for long tables, which sides are seated); the style's usual one when left out */
+  table?: { w: number; h: number; seats: number; sides?: 1 | 2 | 4 };
   /** the centre aisle for chair rows (m) */
   aisle?: number;
 }
@@ -62,7 +62,9 @@ function clearance(k: LayoutKind): number | null {
 }
 
 export function autoLayout(l: VenueLayout, o: AutoOptions): AutoResult {
-  const spec = { ...DEFAULT_TABLE[o.style], ...(o.table ?? {}) };
+  const spec: { kind: LayoutKind; w: number; h: number; seats: number; sides?: 1 | 2 | 4 } = { ...DEFAULT_TABLE[o.style], ...(o.table ?? {}) };
+  // a long table seated all round needs room for chairs at its ends too
+  const ends = spec.kind === "rect" && spec.sides === 4;
   const guests = Math.max(1, Math.round(o.guests));
   const kept = l.items.filter((i) => !isTable(i) && !(o.style === "rows" && i.kind === "aisle" && i.label === "Aisle (auto)"));
   const blocked = kept.map((i) => ({ c: clearance(i.kind), b: bounds(i) })).filter((x): x is { c: number; b: Box } => x.c !== null).map((x) => grow(x.b, x.c));
@@ -71,7 +73,7 @@ export function autoLayout(l: VenueLayout, o: AutoOptions): AutoResult {
   const placed: LayoutItem[] = [];
   let seats = 0;
   const take = (x: number, y: number) => {
-    const it = { ...newItem(spec.kind, { x, y }, [...kept, ...placed]), x: r2(x), y: r2(y), w: spec.w, h: spec.h, seats: spec.seats };
+    const it = { ...newItem(spec.kind, { x, y }, [...kept, ...placed]), x: r2(x), y: r2(y), w: spec.w, h: spec.h, seats: spec.seats, ...(spec.sides && spec.sides !== 2 ? { sides: spec.sides } : {}) };
     placed.push(it);
     seats += spec.seats;
   };
@@ -103,9 +105,9 @@ export function autoLayout(l: VenueLayout, o: AutoOptions): AutoResult {
     const round = spec.kind === "round";
     // chair centres sit 0.3 m off the edge, and safety.ts wants TABLE_GAP_MIN between two chairs' backs (0.25 m each)
     const between = 2 * 0.3 + 2 * 0.25 + TABLE_GAP_MIN + 0.1;
-    const stepX = round ? spec.w + between : spec.w + 0.5 + TABLE_GAP_MIN + 0.1;
+    const stepX = round || ends ? spec.w + between : spec.w + 0.5 + TABLE_GAP_MIN + 0.1;
     const stepY = round ? stepX : spec.h + between;
-    const extX = round ? spec.w / 2 + CHAIR : spec.w / 2 + 0.1;
+    const extX = round || ends ? spec.w / 2 + CHAIR : spec.w / 2 + 0.1;
     const extY = spec.h / 2 + CHAIR;
     const nx = Math.max(1, Math.floor((l.w - 0.6 - 2 * extX) / stepX) + 1);
     const ny = Math.max(1, Math.floor((l.h - 0.6 - 2 * extY) / stepY) + 1);

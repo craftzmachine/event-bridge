@@ -4,7 +4,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import type { LayoutItem, LayoutKind, Proposal, VenueLayout } from "../types";
 import { useConfig } from "../config/context";
-import { GRID, ITEMS_MAX, KINDS, PALETTE_GROUPS, ROOM_MAX, SIZE_PRESETS, ROOM_MIN, SEATS_MAX, arrayItems, reorder as reorderItems, clampToRoom, clashes, cloneItems, isTable, layoutCapacity, newItem, renumberTables, resizeItem, snap } from "../lib/layout";
+import { ARC_MAX, ARC_MIN, GRID, ITEMS_MAX, KINDS, PALETTE_GROUPS, ROOM_MAX, SIZE_PRESETS, ROOM_MIN, SEATS_MAX, arcOf, arrayItems, seatsFor, reorder as reorderItems, clampToRoom, clashes, cloneItems, isTable, layoutCapacity, newItem, renumberTables, resizeItem, snap } from "../lib/layout";
 import { safeFilePart } from "../lib/format";
 import { usePlanView } from "./layout/planView";
 import { confirmedHeadcount, rsvpSummary } from "../lib/guestList";
@@ -25,6 +25,7 @@ import { checkPlan } from "../lib/safety";
 import { loadBackdrop, saveBackdrop, useBackdropUrl } from "../state/backdrops";
 import { SCALES, fits, orientationFor, pickScale, type Orientation, type Paper } from "../lib/scalePlan";
 import { calibrate, placeBackdrop, roomForBackdrop } from "../lib/backdrop";
+import { TOOLS_2D, isTypingTarget, toolForKey as toolForKey2D, type Gizmo2D } from "../lib/edit3d";
 
 const PlanCanvas = lazy(() => import("./layout/PlanCanvas"));
 
@@ -62,7 +63,14 @@ function Editor({ initial, p, fnId, onSave, onEvent, full, tutorial }: { initial
   const [ghost, setGhost] = useState<{ kind: LayoutKind; x: number; y: number } | null>(null);
   const [view, setView] = usePlanView();
   // phones and tablets start with the hand (one finger pans); a mouse starts with box selection
-  const [tool, setTool] = useState<"select" | "hand" | "measure">(() => (window.matchMedia?.("(pointer: coarse)").matches ? "hand" : "select"));
+  const [tool, setTool] = useState<"select" | "hand" | "measure" | "zoom">(() => (window.matchMedia?.("(pointer: coarse)").matches ? "hand" : "select"));
+  // which handles the selection gets: Q all, W none (drag to move), E the rotate knob, R the resize handles
+  const [gizmoPick, setGizmo] = useState<Gizmo2D>("select");
+  const gizmo: Gizmo2D = tutorial ? "select" : gizmoPick;
+  const pickGizmo = (g: Gizmo2D) => {
+    setGizmo(g);
+    setTool("select");
+  };
   const [arrayOpen, setArrayOpen] = useState(false);
   const [autoOpen, setAutoOpen] = useState(false);
   const [galleryOpen, setGalleryOpen] = useState(false);
@@ -220,8 +228,7 @@ function Editor({ initial, p, fnId, onSave, onEvent, full, tutorial }: { initial
 
   // keyboard shortcuts while the editor has focus
   const onKey = (e: React.KeyboardEvent) => {
-    const t = e.target as HTMLElement;
-    if (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT") return;
+    if (isTypingTarget(e.target) || e.altKey) return;
     const mod = e.ctrlKey || e.metaKey;
     const step = e.shiftKey ? 1 : GRID;
     const key = e.key.toLowerCase();
@@ -237,11 +244,19 @@ function Editor({ initial, p, fnId, onSave, onEvent, full, tutorial }: { initial
     else if (e.key === "Escape") {
       setMenu(null);
       setSel([]);
-      if (tool === "measure") setTool("select");
+      if (tool === "measure" || tool === "zoom") setTool("select");
       setCalibrating(false);
       setMoveBackdrop(false);
     } else if (!mod && key === "m") setTool((t) => (t === "measure" ? "select" : "measure"));
-    else if (!mod && key === "v") setTool("select");
+    else if (!mod && e.shiftKey && (key === "q" || key === "e")) {
+      // Shift+Q / Shift+E turn the selection 15° anticlockwise / clockwise
+      if (!sel.length) return;
+      rotateBy(key === "e" ? 15 : -15);
+    } else if (!mod && !e.shiftKey && toolForKey2D(key)) {
+      const g = toolForKey2D(key)!;
+      if (g === "zoom") setTool((t) => (t === "zoom" ? "select" : "zoom"));
+      else pickGizmo(g);
+    } else if (!mod && key === "v") pickGizmo("select");
     else if (!mod && key === "h") setTool("hand");
     else if (!mod && key === "l") setLayers((x) => !x);
     else if (!sel.length) return;
@@ -249,7 +264,6 @@ function Editor({ initial, p, fnId, onSave, onEvent, full, tutorial }: { initial
     else if (e.key === "ArrowRight") nudge(step, 0);
     else if (e.key === "ArrowUp") nudge(0, -step);
     else if (e.key === "ArrowDown") nudge(0, step);
-    else if (key === "r") rotateBy(e.shiftKey ? -15 : 15);
     else if (e.key === "Delete" || e.key === "Backspace") remove(movable);
     else if (one && isTable(one) && (e.key === "+" || e.key === "=")) setSeats(one, (one.seats ?? 0) + 1);
     else if (one && isTable(one) && e.key === "-") setSeats(one, (one.seats ?? 0) - 1);
@@ -328,6 +342,18 @@ function Editor({ initial, p, fnId, onSave, onEvent, full, tutorial }: { initial
           <ToolBtn label="Zoom out" onClick={() => canvas.current?.zoomBy(0.8)}>−</ToolBtn>
           <ToolBtn label="Zoom in" onClick={() => canvas.current?.zoomBy(1.25)}>+</ToolBtn>
           <ToolBtn label="Fit the room" onClick={() => canvas.current?.fit()}>Fit</ToolBtn>
+          <span className="flex overflow-hidden rounded-sm border border-solid border-line" role="group" aria-label="Edit tools" data-tutorial="edit-tools">
+            {TOOLS_2D.map((t) => {
+              const on = t.id === "zoom" ? tool === "zoom" : tool !== "zoom" && gizmo === t.id;
+              return (
+                <ToolBtn key={t.id} bare keys={t.key} label={`${t.label} (${t.key}): ${t.hint}`} pressed={on}
+                  disabled={tutorial && t.id !== "select" && t.id !== "zoom"}
+                  onClick={() => (t.id === "zoom" ? setTool(tool === "zoom" ? "select" : "zoom") : pickGizmo(t.id as Gizmo2D))}>
+                  <span aria-hidden="true">{GIZMO_ICON[t.id]}</span><kbd className="p3-kbd">{t.key}</kbd>
+                </ToolBtn>
+              );
+            })}
+          </span>
           {!simple && (
             <>
               <ToolBtn label={grid ? "Hide the grid" : "Show the grid"} pressed={grid} onClick={() => setGrid(!grid)}>Grid</ToolBtn>
@@ -336,7 +362,7 @@ function Editor({ initial, p, fnId, onSave, onEvent, full, tutorial }: { initial
                 {view.look === "realistic" ? "Realistic" : "Plain"}
               </ToolBtn>
               <span className="flex overflow-hidden rounded-sm border border-solid border-line" role="group" aria-label="Drag on the floor to">
-                <ToolBtn bare label="Select: drag a box to select (V)" pressed={tool === "select"} onClick={() => setTool("select")}>⬚ Select</ToolBtn>
+                <ToolBtn bare label="Select: drag a box to select (V or Q)" pressed={tool === "select"} onClick={() => setTool("select")}>⬚ Select</ToolBtn>
                 <ToolBtn bare label="Hand: drag to move the view (H, or hold Space)" pressed={tool === "hand"} onClick={() => setTool("hand")}>✋ Hand</ToolBtn>
               </span>
               <ToolBtn label="Measure a distance (M)" pressed={tool === "measure"} onClick={() => setTool(tool === "measure" ? "select" : "measure")}>📏 Measure</ToolBtn>
@@ -531,7 +557,8 @@ function Editor({ initial, p, fnId, onSave, onEvent, full, tutorial }: { initial
               rulers={view.rulers}
               minimap
               tool={tool}
-              ariaLabel={`Floor plan, ${layout.w} by ${layout.h} metres. Select an item, then use the arrow keys to move it, R to rotate, plus and minus for seats, Delete to remove.`}
+              gizmo={gizmo}
+              ariaLabel={`Floor plan, ${layout.w} by ${layout.h} metres. Select an item, then use the arrow keys to move it, Shift+E or Shift+Q to turn it 15 degrees, plus and minus for seats, Delete to remove. Q, W, E and R choose all handles, move only, rotate only or resize only; Z zooms.`}
               onSelect={(ids) => { setSel(ids); setMenu(null); }}
               onEdit={onEdit}
               onMenu={openMenu}
@@ -542,7 +569,7 @@ function Editor({ initial, p, fnId, onSave, onEvent, full, tutorial }: { initial
           </Suspense>
         </div>
         <p className={full ? "sr-only" : "m-0 mt-2 text-xs text-stone"}>
-          Click a table or any of its chairs to select it · drag across empty floor to select several (left to right: wholly inside; right to left: anything touched; Shift adds) · Alt-click picks the item underneath · drag to move (hold Alt to place freely) · handles resize, the top knob rotates · Space-drag, the middle button, the Hand tool or two fingers pan · scroll or pinch to zoom · right-click for more.
+          Click a table or any of its chairs to select it · drag across empty floor to select several (left to right: wholly inside; right to left: anything touched; Shift adds) · Alt-click picks the item underneath · drag to move (hold Alt to place freely) · handles resize, the top knob rotates · Q all handles, W move only, E rotate only, R resize only, Z zoom · Shift+E / Shift+Q turn 15° · Space-drag, the middle button, the Hand tool or two fingers pan · scroll or pinch to zoom · right-click for more.
         </p>
         {/* the same items as a list, for keyboards and screen readers */}
         <ul className="sr-only">
@@ -588,7 +615,16 @@ function Editor({ initial, p, fnId, onSave, onEvent, full, tutorial }: { initial
         </section>
 
         {one ? (
-          <Inspector it={one} onPreset={(s) => { patchItems([one.id], (it) => ({ ...it, w: s.w, h: s.h, ...(s.seats ? { seats: s.seats } : {}) })); emit("preset"); }} onChange={(patch) => patchItems([one.id], (it) => (patch.w !== undefined || patch.h !== undefined ? { ...resizeItem({ ...it, ...patch }, patch.w ?? it.w, patch.h ?? it.h, false), ...("seats" in patch ? { seats: patch.seats } : {}) } : { ...it, ...patch }))}
+          <Inspector it={one} onPreset={(s) => { patchItems([one.id], (it) => ({ ...it, w: s.w, h: s.h, ...(s.seats ? { seats: s.seats } : {}), ...(it.kind === "rect" ? { sides: s.sides } : {}) })); emit("preset"); }}
+            onChange={(patch) => patchItems([one.id], (it) => {
+              // a new sweep or width reshapes a curve; which sides are seated refits the chairs to what fits
+              if (patch.sides !== undefined) {
+                const next = { ...it, sides: patch.sides === 2 ? undefined : patch.sides };
+                return { ...next, seats: seatsFor(it.kind, it.w, it.h, next) };
+              }
+              if (patch.w !== undefined || patch.h !== undefined || patch.arc !== undefined) return { ...resizeItem({ ...it, ...patch }, patch.w ?? it.w, patch.h ?? it.h, false), ...("seats" in patch ? { seats: patch.seats } : {}) };
+              return { ...it, ...patch };
+            })}
             onDuplicate={() => duplicate()} onDelete={() => remove()} onLock={() => toggleLock()} />
         ) : selected.length > 1 ? (
           <section className="rounded-lg border border-line bg-card p-4">
@@ -665,7 +701,8 @@ function Editor({ initial, p, fnId, onSave, onEvent, full, tutorial }: { initial
             <>
               <MenuItem onClick={() => { duplicate(); setMenu(null); }} hint="Ctrl+D">Duplicate</MenuItem>
               <MenuItem onClick={() => { clipboard.current = selected.map((i) => ({ ...i })); setMenu(null); }} hint="Ctrl+C">Copy</MenuItem>
-              <MenuItem onClick={() => { rotateBy(90, sel); setMenu(null); }} hint="R">Rotate 90°</MenuItem>
+              <MenuItem onClick={() => { rotateBy(90, sel); setMenu(null); }}>Rotate 90°</MenuItem>
+              <MenuItem onClick={() => { rotateBy(15, sel); setMenu(null); }} hint="Shift+E">Turn 15°</MenuItem>
               <MenuItem onClick={() => { reorder(sel, "forward"); setMenu(null); }} hint="Ctrl+]">Bring forward</MenuItem>
               <MenuItem onClick={() => { reorder(sel, "front"); setMenu(null); }} hint="Ctrl+Shift+]">Bring to front</MenuItem>
               <MenuItem onClick={() => { reorder(sel, "backward"); setMenu(null); }} hint="Ctrl+[">Send backward</MenuItem>
@@ -789,16 +826,18 @@ function MenuItem({ children, onClick, hint, danger, disabled }: { children: Rea
   );
 }
 
-function ToolBtn({ label, children, onClick, disabled, pressed, bare }: { label: string; children: React.ReactNode; onClick: () => void; disabled?: boolean; pressed?: boolean; bare?: boolean }) {
+const GIZMO_ICON: Record<string, string> = { select: "⬚", move: "✥", rotate: "⟳", resize: "⤡", zoom: "🔍" };
+
+function ToolBtn({ label, children, onClick, disabled, pressed, bare, keys }: { label: string; children: React.ReactNode; onClick: () => void; disabled?: boolean; pressed?: boolean; bare?: boolean; keys?: string }) {
   return (
-    <button type="button" title={label} aria-label={label} aria-pressed={pressed} disabled={disabled} onClick={onClick}
+    <button type="button" title={label} aria-label={label} aria-pressed={pressed} aria-keyshortcuts={keys} disabled={disabled} onClick={onClick}
       className={`grid h-9 min-w-9 place-items-center px-2 text-sm ${bare ? "rounded-none border-0" : "rounded-sm border border-solid"} ${pressed ? "border-gold bg-gold-soft text-ink" : "border-line bg-card text-ink"}`}>
       {children}
     </button>
   );
 }
 
-function Inspector({ it, onChange, onPreset, onDuplicate, onDelete, onLock }: { it: LayoutItem; onChange: (p: Partial<LayoutItem>) => void; onPreset: (s: { w: number; h: number; seats?: number }) => void; onDuplicate: () => void; onDelete: () => void; onLock: () => void }) {
+function Inspector({ it, onChange, onPreset, onDuplicate, onDelete, onLock }: { it: LayoutItem; onChange: (p: Partial<LayoutItem>) => void; onPreset: (s: { w: number; h: number; seats?: number; sides?: 1 | 2 | 4 }) => void; onDuplicate: () => void; onDelete: () => void; onLock: () => void }) {
   const k = KINDS[it.kind];
   const presets = SIZE_PRESETS[it.kind] ?? [];
   return (
@@ -811,8 +850,19 @@ function Inspector({ it, onChange, onPreset, onDuplicate, onDelete, onLock }: { 
         </label>
         {isTable(it) && <NumField label="Seats" value={it.seats ?? 0} min={1} max={SEATS_MAX[it.kind] ?? 24} step={1} onCommit={(n) => onChange({ seats: Math.round(n) })} />}
         <NumField label="Rotation (°)" value={it.rot} min={0} max={359} step={15} onCommit={(n) => onChange({ rot: ((Math.round(n) % 360) + 360) % 360 })} />
-        <NumField label={k.round ? "Diameter (m)" : "Width (m)"} value={it.w} min={0.4} max={60} step={GRID} onCommit={(n) => onChange(k.round ? { w: n, h: n } : { w: n })} />
-        {!k.round && <NumField label="Length (m)" value={it.h} min={0.1} max={60} step={GRID} onCommit={(n) => onChange({ h: n })} />}
+        <NumField label={k.round ? "Diameter (m)" : it.kind === "curve" ? "Across (m)" : "Width (m)"} value={it.w} min={0.4} max={60} step={GRID} onCommit={(n) => onChange(k.round ? { w: n, h: n } : { w: n })} />
+        {!k.round && it.kind !== "curve" && <NumField label="Length (m)" value={it.h} min={0.1} max={60} step={GRID} onCommit={(n) => onChange({ h: n })} />}
+        {it.kind === "curve" && <NumField label="Curve (°)" value={arcOf(it)} min={ARC_MIN} max={ARC_MAX} step={15} onCommit={(n) => onChange({ arc: Math.round(n) })} />}
+        {(it.kind === "rect" || it.kind === "curve") && (
+          <label className="field col-span-2">
+            <span>Seats on</span>
+            <select value={it.sides ?? 2} onChange={(e) => onChange({ sides: Number(e.target.value) as 1 | 2 | 4 })}>
+              <option value={2}>{it.kind === "curve" ? "Both edges" : "Both long sides"}</option>
+              <option value={1}>{it.kind === "curve" ? "The outside only" : "One side only (a U or a head table)"}</option>
+              {it.kind === "rect" && <option value={4}>All round (square tables)</option>}
+            </select>
+          </label>
+        )}
       </div>
       {presets.length > 0 && (
         <div className="mt-3" data-tutorial="presets">

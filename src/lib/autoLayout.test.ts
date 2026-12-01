@@ -37,11 +37,27 @@ describe("smart auto-layout", () => {
   });
 
   it("builds every template for the guests, passing the checks", () => {
-    for (const s of STARTERS.filter((x) => ["sadya", "party", "engagement", "cocktail"].includes(x.id))) {
-      const l = starterLayout(s.id, 180);
-      expect(layoutCapacity(l), s.id).toBeGreaterThanOrEqual(180);
-      expect(tableWarnings(l), s.id).toEqual([]);
-      expect(clashes(l.items).size, s.id).toBe(0);
+    // standing and lounge plans seat only some of the guests at tables, by design
+    const standing = ["cocktail", "lounge", "rounds", "banquet", "ceremony"];
+    for (const guests of [40, 180]) {
+      for (const s of STARTERS.filter((x) => !["rounds", "banquet", "ceremony"].includes(x.id))) {
+        const l = starterLayout(s.id, guests);
+        if (!standing.includes(s.id)) expect(layoutCapacity(l), `${s.id} ${guests}`).toBeGreaterThanOrEqual(guests);
+        expect(tableWarnings(l), `${s.id} ${guests}`).toEqual([]);
+        expect(clashes(l.items).size, `${s.id} ${guests}`).toBe(0);
+      }
     }
+    expect(starterLayout("cocktail", 120).items.filter((i) => i.kind === "highboy").length).toBe(20);
+    expect(starterLayout("lounge", 40).items.some((i) => i.kind === "lowtable")).toBe(true);
+  });
+
+  it("seats the U and horseshoe on the outside only, around an open middle", () => {
+    for (const kind of ["ushape", "horseshoe"] as const) {
+      const l = starterLayout(kind, 40);
+      const tables = l.items.filter((i) => i.kind === "rect" || i.kind === "curve");
+      expect(tables.every((t) => t.sides === 1), kind).toBe(true);
+    }
+    expect(starterLayout("horseshoe", 40).items.filter((i) => i.kind === "curve")).toHaveLength(1);
+    expect(starterLayout("serpentine", 80).items.filter((i) => i.kind === "curve").length).toBe(10);
   });
 });

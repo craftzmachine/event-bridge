@@ -3,7 +3,7 @@
 // (cloths to the floor, chargers, plates and glasses at every seat, centrepieces with candles), the stage and mandap
 // are decorated, and every light source is listed in `glows` for the evening look and the bloom.
 import type { LayoutItem, VenueLayout } from "../types";
-import { KINDS, isTable, seatPositions } from "./layout";
+import { CURVE_DEPTH, KINDS, curveGeom, curveMid, curvePoint, isDining, isTable, seatPositions } from "./layout";
 
 /** named materials, so the renderer picks the look */
 export type Paint =
@@ -107,9 +107,9 @@ export function buildScene(l: VenueLayout, opts: { chair?: ChairKind } = {}): Sc
   for (const it of l.items) {
     const hw = it.w / 2;
     const hd = it.h / 2;
-    const add = (shape: Shape, lx: number, lz: number, y: number, w: number, h: number, d: number, paint: Paint, rotX?: number) => {
+    const add = (shape: Shape, lx: number, lz: number, y: number, w: number, h: number, d: number, paint: Paint, rotX?: number, turn = 0) => {
       const p = place(it, lx, lz);
-      parts.push({ shape, x: p.x, y, z: p.z, w, h, d, rotY: -deg(it.rot), ...(rotX ? { rotX } : {}), paint, itemId: it.id });
+      parts.push({ shape, x: p.x, y, z: p.z, w, h, d, rotY: -deg(it.rot + turn), ...(rotX ? { rotX } : {}), paint, itemId: it.id });
     };
     const glow = (lx: number, lz: number, y: number, reach: number, kind: Glow["kind"]) => {
       const p = place(it, lx, lz);
@@ -121,8 +121,9 @@ export function buildScene(l: VenueLayout, opts: { chair?: ChairKind } = {}): Sc
       chairs.push({ x: p.x, z: p.z, rotY: -deg(s.a + it.rot), itemId: it.id, seat: i, style });
     });
     // a place setting in front of each chair at a dining table: charger, plate, napkin, glass
-    const setting = (s: { x: number; y: number }) => {
-      const dir = it.kind === "round" ? { x: -s.x, y: -s.y } : { x: 0, y: -Math.sign(s.y) };
+    const setting = (s: { x: number; y: number; a: number }) => {
+      // towards the table: opposite the way the chair's back points
+      const dir = it.kind === "round" ? { x: -s.x, y: -s.y } : { x: -Math.sin(deg(s.a)), y: Math.cos(deg(s.a)) };
       const len = Math.hypot(dir.x, dir.y) || 1;
       const ux = dir.x / len;
       const uz = dir.y / len;
@@ -160,6 +161,50 @@ export function buildScene(l: VenueLayout, opts: { chair?: ChairKind } = {}): Sc
           add("cyl", x + 0.3, 0, HEIGHTS.table + 0.05, 0.025, 0.08, 0, "white");
           glow(x + 0.3, 0, HEIGHTS.table + 0.11, 1, "candle");
         }
+        break;
+      case "curve": {
+        // the top and the cloth to the floor as short straight pieces along the arc, flowers and candles down the middle
+        const g = curveGeom(it);
+        const n = Math.max(4, Math.ceil((g.half * 360) / Math.PI / 10));
+        const mid = (g.R + g.r) / 2;
+        const len = 2 * g.R * Math.sin(g.half / n) + 0.03;
+        for (let i = 0; i < n; i++) {
+          const phi = -g.half + ((2 * g.half) / n) * (i + 0.5);
+          const c = curvePoint(g, phi, mid);
+          const turn = (phi * 180) / Math.PI;
+          add("box", c.x, c.y, HEIGHTS.table - 0.015, len, 0.03, CURVE_DEPTH + 0.04, "linen", undefined, turn);
+          add("box", c.x, c.y, (HEIGHTS.table - 0.02) / 2, len, HEIGHTS.table - 0.02, CURVE_DEPTH + 0.04, "linen", undefined, turn);
+          add("box", c.x, c.y, HEIGHTS.table + 0.005, len, 0.01, Math.min(0.3, CURVE_DEPTH / 2.5), "gold", undefined, turn);
+        }
+        seats.forEach(setting);
+        const arcLen = mid * 2 * g.half;
+        const blooms = Math.max(1, Math.floor(arcLen / 1.2));
+        for (let i = 0; i < blooms; i++) {
+          const phi = -g.half + ((2 * g.half) / blooms) * (i + 0.5);
+          const c = curvePoint(g, phi, mid);
+          add("sphere", c.x, c.y, HEIGHTS.table + 0.09, 0.14, 0.08, 0.1, "floral");
+          const k = curvePoint(g, phi + 0.25 / mid, mid);
+          add("cyl", k.x, k.y, HEIGHTS.table + 0.05, 0.025, 0.08, 0, "white");
+          glow(k.x, k.y, HEIGHTS.table + 0.11, 1, "candle");
+        }
+        break;
+      }
+      case "highboy": {
+        // a standing cocktail table in a fitted cover, a small posy and a candle
+        const r = Math.min(hw, hd);
+        add("skirt", 0, 0, 0.55, r * 0.75, 1.1, 0, "linen");
+        add("cyl", 0, 0, 1.1, r, 0.03, 0, "linen");
+        add("sphere", 0, 0, 1.17, 0.1, 0.07, 0.1, "floral");
+        add("cyl", r * 0.4, 0, 1.15, 0.025, 0.08, 0, "white");
+        glow(r * 0.4, 0, 1.21, 1, "candle");
+        break;
+      }
+      case "lowtable":
+        add("box", 0, 0, 0.2, it.w, 0.4, it.h, "wood");
+        add("box", 0, 0, 0.41, it.w - 0.06, 0.02, it.h - 0.06, "gold");
+        add("sphere", 0, 0, 0.5, 0.12, 0.08, 0.12, "floral");
+        add("cyl", hw * 0.5, 0, 0.46, 0.025, 0.08, 0, "white");
+        glow(hw * 0.5, 0, 0.52, 1, "candle");
         break;
       case "row":
         break;
@@ -330,9 +375,11 @@ export function buildScene(l: VenueLayout, opts: { chair?: ChairKind } = {}): Sc
         break;
     }
     // names float above zones; tables get a number badge
-    if (it.kind === "round" || it.kind === "rect") {
+    if (isDining(it)) {
       const n = /(\d+)\s*$/.exec(it.label ?? "");
-      labels.push({ text: n ? n[1] : it.label || KINDS[it.kind].label, x: it.x, y: 1.6, z: it.y, badge: !!n });
+      // a curve's label sits on the table top, not in the open middle of the arc
+      const at = it.kind === "curve" ? place(it, curveMid(it).x, curveMid(it).y) : { x: it.x, z: it.y };
+      labels.push({ text: n ? n[1] : it.label || KINDS[it.kind].label, x: at.x, y: 1.6, z: at.z, badge: !!n });
     } else if (it.kind === "label" || KINDS[it.kind].zone) {
       const top = it.kind === "mandap" ? HEIGHTS.mandap + 1.5 : it.kind === "stage" ? 4 : it.kind === "label" ? 0.6 : 2.6;
       labels.push({ text: it.label || KINDS[it.kind].label, x: it.x, y: top, z: it.y, badge: false });

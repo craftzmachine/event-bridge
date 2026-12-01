@@ -2,7 +2,7 @@
 // stage and mandap, a clear entrance, nothing outside the room, and how crowded the room is. These are planning
 // guidance figures, not a fire code; the venue's own rules win. Pure, so safety.test.ts checks it.
 import type { LayoutItem, VenueLayout } from "../types";
-import { KINDS, bounds, clampToRoom, corners, isTable, seatInRoom, seatPositions } from "./layout";
+import { KINDS, bounds, clampToRoom, isDining, isTable, outline, seatInRoom, seatPositions, touching } from "./layout";
 
 export const AISLE_MIN = 1.2;
 /** between the backs of chairs at neighbouring tables, so a guest and a server can pass */
@@ -39,12 +39,17 @@ function distToItem(it: LayoutItem, p: { x: number; y: number }): number {
 
 const chairsOf = (it: LayoutItem) => (isTable(it) ? seatPositions(it).map((s) => seatInRoom(it, s)) : []);
 
-/** points that stand for an item's footprint: corners, edge midpoints, centre and chairs */
+/** points that stand for an item's footprint: corners, edge midpoints, centre (not for a curve, whose middle is open) and chairs */
 function footprint(it: LayoutItem) {
-  const c = corners(it).map(([x, y]) => ({ x, y }));
-  const mids = c.map((p, i) => ({ x: (p.x + c[(i + 1) % 4].x) / 2, y: (p.y + c[(i + 1) % 4].y) / 2 }));
-  return [...c, ...mids, { x: it.x, y: it.y }, ...chairsOf(it)];
+  const pts = outline(it).flatMap((poly) => {
+    const c = poly.map(([x, y]) => ({ x, y }));
+    return [...c, ...c.map((p, i) => ({ x: (p.x + c[(i + 1) % c.length].x) / 2, y: (p.y + c[(i + 1) % c.length].y) / 2 }))];
+  });
+  return [...pts, ...(it.kind === "curve" ? [] : [{ x: it.x, y: it.y }]), ...chairsOf(it)];
 }
+
+/** tables pushed together into one run (a U, a family-style row, a serpentine): their chairs are one line, not two tables */
+const joined = (a: LayoutItem, b: LayoutItem) => touching(a, b, 0.05);
 
 export function checkPlan(l: VenueLayout, guests?: number | null): Issue[] {
   const items = l.items;
@@ -62,7 +67,7 @@ export function checkPlan(l: VenueLayout, guests?: number | null): Issue[] {
   }
 
   // room to walk between neighbouring tables (chair back to chair back)
-  const tables = items.filter((i) => i.kind === "round" || i.kind === "rect");
+  const tables = items.filter(isDining);
   const tight: [LayoutItem, LayoutItem, number][] = [];
   for (let i = 0; i < tables.length; i++)
     for (let j = i + 1; j < tables.length; j++) {
@@ -72,6 +77,7 @@ export function checkPlan(l: VenueLayout, guests?: number | null): Issue[] {
       const bb = bounds(B);
       // far apart: skip before the chair-by-chair check
       if (ba.x0 - bb.x1 > 3 || bb.x0 - ba.x1 > 3 || ba.y0 - bb.y1 > 3 || bb.y0 - ba.y1 > 3) continue;
+      if (joined(A, B)) continue;
       const ca = chairsOf(A);
       const cb = chairsOf(B);
       if (!ca.length || !cb.length) continue;
@@ -111,7 +117,7 @@ export function checkPlan(l: VenueLayout, guests?: number | null): Issue[] {
     });
 
   // how crowded the room is
-  const dinner = items.filter((i) => i.kind === "round" || i.kind === "rect").reduce((t, i) => t + (i.seats ?? 0), 0);
+  const dinner = items.filter(isDining).reduce((t, i) => t + (i.seats ?? 0), 0);
   const theatre = items.filter((i) => i.kind === "row").reduce((t, i) => t + (i.seats ?? 0), 0);
   const need = dinner * M2_PER_DINNER + theatre * M2_PER_THEATRE;
   const area = l.w * l.h;
