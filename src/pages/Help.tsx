@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import PageHeader from "../components/PageHeader";
+import { QUEST_EVENT, QUESTS, questButtonShown, readQuestStore, writeQuestStore } from "../lib/quest";
 import Icon from "../components/icons";
 import TopicView, { Marked } from "../components/help/TopicView";
 import { GROUPS, ORDERED, neighbours, searchHits, type HelpHit } from "../lib/help";
@@ -45,11 +46,23 @@ export default function Help({ path }: { path: string[] }) {
     </nav>
   );
 
+  // the Wedding Quest button may be hidden (by hand, or once every quest is done): offer it back here
+  const [quest, setQuest] = useState(readQuestStore);
+  useEffect(() => {
+    const on = () => setQuest(readQuestStore());
+    window.addEventListener(QUEST_EVENT, on);
+    return () => window.removeEventListener(QUEST_EVENT, on);
+  }, []);
+  const questOn = questButtonShown(quest, quest.celebrated.length, QUESTS.length);
+
   return (
     <div className="hp-page">
       <PageHeader crumbs={[{ label: "Dashboard", href: "#/dashboard" }, { label: "Help", href: topic ? "#/help" : undefined }, ...(topic ? [{ label: topic.title }] : [])]} title={topic ? topic.title : "Help"}
         subtitle={topic ? topic.summary : "How to use Event Bridge, step by step. Every app also has a ? button next to its title."}
-        actions={<a className="btn-ghost btn-sm" href="#/docs">Full documentation</a>} />
+        actions={<>
+          {!questOn && <button type="button" className="btn-ghost btn-sm" onClick={() => writeQuestStore({ ...readQuestStore(), hidden: false })}>Show Wedding Quest</button>}
+          <a className="btn-ghost btn-sm" href="#/docs">Full documentation</a>
+        </>} />
       <main className="hp-main">
         <aside className="hp-side">
           <select className="hp-picker" aria-label="Help topic" value={topic?.id ?? ""} onChange={(e) => { location.hash = e.target.value ? `#/help/${e.target.value}` : "#/help"; }}>

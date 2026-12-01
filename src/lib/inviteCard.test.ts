@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { alignEls, CARD_FONTS, CARD_MASKS, CARD_ORNAMENTS, CARD_SHAPES, cardImages, cleanCard, fillTokens, layoutText, reorderEls, resizeEl, TEMPLATE_GROUPS, TEMPLATES, textEl, type Measure } from "./inviteCard";
+import { contrast } from "./brandLook";
+import { alignEls, CARD_FONTS, CARD_PALETTES, duplicateEls, groupEls, imageEl, panCrop, photoRect, recolourCard, withGroups, CARD_MASKS, CARD_ORNAMENTS, CARD_SHAPES, cardImages, cleanCard, fillTokens, layoutText, reorderEls, resizeEl, TEMPLATE_GROUPS, TEMPLATES, textEl, type Measure } from "./inviteCard";
 import { FONT_IDS, MASK_IDS, ORN_IDS, SHAPE_IDS } from "../../server/card";
 import type { CardEl } from "../types";
 
@@ -67,5 +68,56 @@ describe("invitation card", () => {
       const card = t.card();
       expect(cleanCard(card), t.id).toEqual(card);
     }
+  });
+
+  it("keeps a framed photo covering its frame wherever it's moved or zoomed", () => {
+    const frame = imageEl("abcdef12", { w: 1600, h: 900 }, { x: 500, y: 500, w: 300, h: 400 });
+    for (const zoom of [1, 1.5, 4])
+      for (const x of [0, 0.5, 1])
+        for (const y of [0, 1]) {
+          const r = photoRect({ ...frame, crop: { x, y, zoom } })!;
+          expect(r.x).toBeLessThanOrEqual(350.001);
+          expect(r.y).toBeLessThanOrEqual(300.001);
+          expect(r.x + r.w).toBeGreaterThanOrEqual(649.999);
+          expect(r.y + r.h).toBeGreaterThanOrEqual(699.999);
+        }
+    expect(photoRect({ ...frame, ar: undefined })).toBeNull();
+    // dragging right shows more of the photo's left side, and stops at its edge
+    expect(panCrop(frame, { x: 0.5, y: 0.5, zoom: 1 }, 50, 0).x).toBeLessThan(0.5);
+    expect(panCrop(frame, { x: 0.5, y: 0.5, zoom: 1 }, 5000, 0).x).toBe(0);
+  });
+
+  it("recolours a card into a palette that stays readable", () => {
+    for (const p of CARD_PALETTES)
+      for (const bg of [p.bg, p.bg2]) {
+        expect(contrast(p.ink, bg), `${p.id} ink`).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(p.ink2, bg), `${p.id} ink2`).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(p.accent, bg), `${p.id} accent`).toBeGreaterThanOrEqual(3);
+      }
+    const p = CARD_PALETTES.find((x) => x.id === "emerald")!;
+    for (const t of TEMPLATES) {
+      const out = recolourCard(t.card(), p);
+      const used = out.els.flatMap((e) => (e.t === "text" ? [e.color] : e.t === "orn" ? [e.color, e.color2] : e.t === "shape" ? [e.fill, e.stroke] : [])).filter(Boolean);
+      for (const c of used) expect([p.ink, p.ink2, p.accent, p.soft], t.id).toContain(c);
+      expect(out.bg.color).toBe(p.bg);
+    }
+  });
+
+  it("groups elements, picks whole groups and copies them as a new group", () => {
+    const els: CardEl[] = [textEl("a", { id: "aa" }), textEl("b", { id: "bb" }), textEl("c", { id: "cc" })];
+    const grouped = groupEls(els, ["aa", "bb"], true);
+    expect(withGroups(grouped, ["aa"]).sort()).toEqual(["aa", "bb"]);
+    expect(withGroups(grouped, ["cc"])).toEqual(["cc"]);
+    const copies = duplicateEls(grouped.slice(0, 2));
+    expect(copies[0].group).toBe(copies[1].group);
+    expect(copies[0].group).not.toBe(grouped[0].group);
+    expect(groupEls(grouped, ["aa", "bb"], false).every((e) => !e.group)).toBe(true);
+  });
+
+  it("cleans a photo's crop and keeps groups", () => {
+    const c = cleanCard({ w: 1000, h: 1400, bg: { color: "#ffffff" }, els: [
+      { id: "p1", t: "image", src: "abcdef12", x: 1, y: 1, w: 10, h: 10, rot: 0, mask: "heart", fit: "cover", ar: 99, crop: { x: 3, y: -1, zoom: 9 }, group: "g1" },
+    ] })!;
+    expect(c.els[0]).toMatchObject({ ar: 10, crop: { x: 1, y: 0, zoom: 4 }, group: "g1", mask: "heart" });
   });
 });

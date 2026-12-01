@@ -6,12 +6,20 @@ Draw each function's floor plan, seat the guests at its tables, and print the se
 Open **Guests & Seating** in the sidebar and press **Layout** on a wedding (or open the wedding from **Events**, then **Layout**). With several functions, pick one at the top; **Copy the … plan** starts from another function's plan.
 
 ### Starting
-- **Reception rounds**: stage, dance floor, buffet, bar and round tables of 10.
-- **Banquet long tables**: head table and long tables of 8.
-- **Mandap with chair rows**: mandap at the front, an aisle, and rows of chairs.
-- A **saved plan** for this venue, or an **empty room** (30 × 20 m to begin).
+Three quick choices, with a live drawing of the plan beside them:
+1. **The room:** a **venue from the directory** (its largest space, from its stated size or estimated from its capacity: check it on site), **I know the size** (width × length in metres), or **Size it for my guests**.
+2. **The style:** round tables, long tables, sadya rows or chair rows, with a **stage**, a **mandap** or nothing at the front, and an **entrance** at the back.
+3. **The guests:** filled in from the guest list and the proposal.
 
-Starters are sized for your guests (the confirmed headcount, or the proposal's guest count).
+**Create the plan** lays the tables out. If the room is too small, it says how many guests don't fit and **Make the room bigger** offers a size that fits.
+
+**Or browse all templates** shows the starters (reception rounds, banquet long tables, mandap with chair rows, sadya hall, reception with dance floor, engagement, cocktail & lounge) and the plans saved for this venue; there's also an **empty room** (30 × 20 m to begin).
+
+### Simple and Advanced
+The toolbar starts on **Simple**: undo and redo, zoom, ✨ Auto-layout, Tables ▾, ✓ Checks and ⤓ Image, with the most used items to add (**More items** shows the rest). **Advanced** (top right of the toolbar) adds the grid, rulers, the Realistic/Plain look, ✋ Hand and 📏 Measure, Grid of tables, Renumber, Background ▾, Print ▾, Inventory ▾ and ☰ Layers. Your choice is remembered on this device; the tutorial always shows every tool.
+
+### Seats and guests
+The bar above the plan shows the seats against the guests (the larger of those who said yes and the expected number): **✓ spare**, **only a few spare**, or how many are **short**, with **Add tables…** to lay out more.
 
 [Screenshot: Layout editor]
 
@@ -113,8 +121,9 @@ With nothing selected, the **Room** panel sets the room's size and compares the 
 1. The list on the left shows the households still to seat for this function: those who said yes, with how many. Tick *Include guests who haven't replied* to seat ahead of replies.
 2. **Drag** a household onto a table, or onto a particular seat; the table lights up as you pass over it. On a phone, **tap** the household, then tap a table. Hover a seat to see who sits there.
 3. **Auto-seat** fills empty seats with everyone left, keeping households together and groups (Family, College…) at the same tables where it can.
-4. Click a table to see who sits there, unseat someone or clear the table.
-5. Seats are coloured by side: bride's, groom's or both.
+4. Click a table to see who sits there, unseat someone, clear the table or give it a **name** (such as *Bride's family 1*).
+5. **Find a guest** also finds people who already have a seat: press their table and it lights up and comes into view. The bar above the plan shows seats, guests and how many are seated.
+6. Seats are coloured by side: bride's, groom's or both.
 
 **Needs attention** lists anyone seated who has since said no, households split over tables, and people who lost their seat when a table was made smaller or removed. **Remove people not coming** tidies the first kind in one go.
 

@@ -1,5 +1,6 @@
 // The workspace's Layout and Seating tabs: pick a function, then edit its floor plan or seat its guests, in 2D,
 // or look round it in 3D (a viewer; three.js loads only when 3D is opened).
+import Loading from "./Loading";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { onTutorialEvent, startTutorial, type TutorialEvent, type TutorialState } from "../lib/planTutorial";
 import PlanTutorial, { readTutorial, writeTutorial } from "./layout/PlanTutorial";
@@ -163,9 +164,9 @@ export default function VenuePlan({ p, mode, onUpdate, tutorial: startOn = false
           <p className="m-0 text-xs text-stone">3D is for looking round. Switch to 2D to {mode === "layout" ? "move or change things" : "seat guests"}.</p>
         </Suspense>
       ) : mode === "layout" ? (
-        <LayoutEditor key={fn.id} p={p} fnId={fn.id} onSave={(l) => onUpdate((cur) => setLayout(cur, fn.id, l))} onEvent={emit} full={isFull} />
+        <LayoutEditor key={fn.id} p={p} fnId={fn.id} onSave={(l) => onUpdate((cur) => setLayout(cur, fn.id, l))} onEvent={emit} full={isFull} tutorial={!!tut?.active} />
       ) : (
-        <Suspense fallback={<p className="hint" role="status">Opening seating…</p>}>
+        <Suspense fallback={<Loading label="Opening seating…" />}>
           <SeatingBoard key={fn.id} p={p} fnId={fn.id} onUpdate={onUpdate} full={isFull} />
         </Suspense>
       )}

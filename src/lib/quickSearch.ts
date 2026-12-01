@@ -11,7 +11,7 @@ import type { IconName } from "./nav";
 import { eventDates } from "./proposal";
 import { formatDates } from "./format";
 
-export type QuickKind = "app" | "wedding" | "proposal" | "enquiry" | "vendor" | "task" | "plan" | "help";
+export type QuickKind = "app" | "action" | "wedding" | "proposal" | "enquiry" | "vendor" | "task" | "plan" | "help";
 
 export interface QuickItem {
   key: string;
@@ -26,8 +26,18 @@ export interface QuickItem {
   text: string;
 }
 
-export const KIND_LABEL: Record<QuickKind, string> = { app: "Apps", wedding: "Weddings", proposal: "Proposals", enquiry: "Enquiries", vendor: "Vendors", task: "Tasks", plan: "Floor plans", help: "Help" };
-const ORDER: QuickKind[] = ["app", "wedding", "proposal", "enquiry", "vendor", "plan", "task", "help"];
+export const KIND_LABEL: Record<QuickKind, string> = { app: "Apps", action: "Actions", wedding: "Weddings", proposal: "Proposals", enquiry: "Enquiries", vendor: "Vendors", task: "Tasks", plan: "Floor plans", help: "Help" };
+const ORDER: QuickKind[] = ["app", "action", "wedding", "proposal", "enquiry", "vendor", "plan", "task", "help"];
+
+/** things to do straight away: each page opens its form when the address asks (#/crm?new; see takeIntent) */
+export const ACTIONS: QuickItem[] = [
+  { key: "do:proposal", kind: "action", title: "New proposal", meta: "Start a quotation in Proposal Studio", icon: "file", href: "#/studio?new", text: "new create proposal quotation quote" },
+  { key: "do:expense", kind: "action", title: "Record an expense", meta: "With its GPay screenshot or receipt", icon: "wallet", href: "#/expenses?add", text: "add record new expense spend receipt gpay payment" },
+  { key: "do:enquiry", kind: "action", title: "New enquiry", meta: "Add a lead to the CRM", icon: "users", href: "#/crm?new", text: "add new enquiry lead client crm" },
+  { key: "do:plan", kind: "action", title: "New floor plan", meta: "A layout not tied to a wedding", icon: "plan", href: "#/plans?new", text: "add new create floor plan layout seating" },
+  { key: "do:task", kind: "action", title: "Add a task", meta: "A team task with a due date", icon: "check", href: "#/tasks?new", text: "add new task todo to do" },
+  { key: "do:vendor", kind: "action", title: "Add a vendor", meta: "To the vendor rolodex", icon: "book", href: "#/vendors?new", text: "add new vendor supplier rolodex" },
+];
 
 const low = (...parts: (string | undefined | null)[]) => parts.filter(Boolean).join(" ").toLowerCase();
 
@@ -36,6 +46,7 @@ export function buildIndex(d: { proposals: Proposal[]; leads?: Lead[]; vendors?:
     ...APPS.map((a) => ({ key: `app:${a.id}`, kind: "app" as const, title: a.label, meta: a.description, icon: a.icon, href: a.href, text: low(a.label, a.description) })),
     { key: "app:settings", kind: "app", title: "Settings", meta: "Company details, logo, terms and catalogue", icon: "settings", href: "#/settings", text: "settings company logo terms catalogue gst" },
     { key: "app:help", kind: "app", title: "Help", meta: "How to use each app", icon: "help", href: "#/help", text: "help guide how to" },
+    ...ACTIONS,
   ];
   for (const p of d.proposals) {
     const dates = eventDates(p);
@@ -54,11 +65,11 @@ export function buildIndex(d: { proposals: Proposal[]; leads?: Lead[]; vendors?:
 
 /**
  * Items holding every word of the query, best first: a title that starts with the query, then a word in the title
- * that does, then anywhere; apps lead on equal footing. An empty query gives the apps.
+ * that does, then anywhere; apps lead on equal footing. An empty query gives the apps, then the actions.
  */
 export function rank(items: QuickItem[], query: string, limit = 30): QuickItem[] {
   const q = query.trim().toLowerCase();
-  if (!q) return items.filter((i) => i.kind === "app");
+  if (!q) return items.filter((i) => i.kind === "app" || i.kind === "action");
   const terms = q.split(/\s+/);
   const scored: { i: QuickItem; s: number; n: number }[] = [];
   items.forEach((i, n) => {

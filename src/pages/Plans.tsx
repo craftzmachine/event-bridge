@@ -1,7 +1,8 @@
 // #/plans — Floor Plans: venue layouts and seating that don't belong to a wedding (sales mock-ups, venue plans,
 // practice). #/plans/<id>[/<tab>] opens one with the same Layout and Seating editor as a wedding, plus a simple guest
 // list. A plan can be copied into a wedding, and "Start the tutorial" opens a practice plan with the tutorial on.
-import { useMemo, useRef, useState } from "react";
+import { takeIntent, toast } from "../lib/toast";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Proposal } from "../types";
 import { useConfig } from "../config/context";
 import { asProposal, copyIntoWedding, duplicatePlan, fromProposal, isFloorPlan, newPlan, FLOOR_PLANS_FORMAT, type FloorPlan } from "../lib/floorPlans";
@@ -56,6 +57,10 @@ type Store = ReturnType<typeof useFloorPlans>;
 function Index({ store }: { store: Store }) {
   const { venues } = useConfig();
   const [creating, setCreating] = useState(false);
+  // Ctrl+K's action (#/…?new) opens the form once
+  useEffect(() => {
+    if (takeIntent("new")) setCreating(true);
+  }, []);
   const [form, setForm] = useState({ name: "", venue: "", expected: "" });
   const [note, setNote] = useState("");
   const file = useRef<HTMLInputElement>(null);
@@ -118,7 +123,7 @@ function Index({ store }: { store: Store }) {
                   <div className="mt-4 flex flex-wrap gap-2">
                     <a className="btn-primary btn-sm" href={`#/plans/${p.id}/layout`}>Open</a>
                     <button type="button" className="btn-ghost btn-sm" onClick={() => store.save(duplicatePlan(p))}>Duplicate</button>
-                    <button type="button" className="link-btn link-danger ml-auto" onClick={() => window.confirm(`Delete "${p.name}"? This can't be undone.`) && store.remove(p.id)}>Delete</button>
+                    <button type="button" className="link-btn link-danger ml-auto" onClick={() => { const at = store.list.findIndex((x) => x.id === p.id); store.remove(p.id); toast(`Deleted "${p.name}".`, { undo: () => store.restore(p, at) }); }}>Delete</button>
                   </div>
                 </li>
               );

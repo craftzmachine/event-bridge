@@ -4,10 +4,11 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import type { LayoutItem, LayoutKind, Proposal, VenueLayout } from "../types";
 import { useConfig } from "../config/context";
-import { GRID, ITEMS_MAX, KINDS, PALETTE_GROUPS, ROOM_MAX, SIZE_PRESETS, ROOM_MIN, SEATS_MAX, arrayItems, reorder as reorderItems, clampToRoom, clashes, cloneItems, emptyLayout, isTable, layoutCapacity, newItem, renumberTables, resizeItem, snap } from "../lib/layout";
+import { GRID, ITEMS_MAX, KINDS, PALETTE_GROUPS, ROOM_MAX, SIZE_PRESETS, ROOM_MIN, SEATS_MAX, arrayItems, reorder as reorderItems, clampToRoom, clashes, cloneItems, isTable, layoutCapacity, newItem, renumberTables, resizeItem, snap } from "../lib/layout";
 import { safeFilePart } from "../lib/format";
 import { usePlanView } from "./layout/planView";
-import { confirmedHeadcount } from "../lib/guestList";
+import { confirmedHeadcount, rsvpSummary } from "../lib/guestList";
+import CapacityBar from "./layout/CapacityBar";
 import { venueCapacity } from "../lib/guests";
 import { saveTemplate } from "../state/layouts";
 import type { CanvasHandle, MenuRequest } from "./layout/PlanCanvas";
@@ -16,6 +17,7 @@ import { fitSeats, setSeatsFor } from "../lib/inventory";
 import CountsPanel from "./layout/CountsPanel";
 import KindIcon from "./layout/KindIcon";
 import TemplateGallery from "./layout/Templates";
+import StartWizard from "./layout/StartWizard";
 import AutoLayoutDialog from "./layout/AutoLayoutDialog";
 import LayersPanel from "./layout/LayersPanel";
 import ChecksPanel from "./layout/ChecksPanel";
@@ -29,29 +31,14 @@ const PlanCanvas = lazy(() => import("./layout/PlanCanvas"));
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const HISTORY = 80;
 
-export default function LayoutEditor({ p, fnId, onSave, onEvent, full = false }: { p: Proposal; fnId: string; onSave: (l: VenueLayout | undefined) => void; onEvent?: (e: TutorialEvent) => void; full?: boolean }) {
+export default function LayoutEditor({ p, fnId, onSave, onEvent, full = false, tutorial = false }: { p: Proposal; fnId: string; onSave: (l: VenueLayout | undefined) => void; onEvent?: (e: TutorialEvent) => void; full?: boolean; tutorial?: boolean }) {
   const saved = p.layouts?.[fnId];
-  return saved ? <Editor key={fnId} initial={saved} p={p} onSave={onSave} onEvent={onEvent} full={full} /> : <div className={full ? "min-h-0 flex-1 overflow-auto" : undefined}><Start p={p} onPick={onSave} /></div>;
-}
-
-/** No plan yet: pick a template sized for the guests (each with a preview), a saved venue plan, or an empty room. */
-function Start({ p, onPick }: { p: Proposal; onPick: (l: VenueLayout) => void }) {
-  const guests = Math.max(confirmedHeadcount(p), p.client.guests ?? 0) || 100;
-  return (
-    <section className="rounded-lg border border-line bg-card p-5 sm:p-6">
-      <h2 className="m-0 font-serif text-2xl text-ink">Start the floor plan</h2>
-      <p className="m-0 mt-1 text-sm text-ink-2">Pick a template, sized for {guests} guests. Everything can be moved, resized and changed afterwards, and ✨ Auto-layout can lay the tables out again any time.</p>
-      <div className="mt-5">
-        <TemplateGallery guests={guests} venue={p.client.venue} onPick={(l) => onPick(l)} />
-      </div>
-      <button type="button" className="btn-ghost mt-5" onClick={() => onPick(emptyLayout())}>Start with an empty 30 × 20 m room</button>
-    </section>
-  );
+  return saved ? <Editor key={fnId} initial={saved} p={p} fnId={fnId} onSave={onSave} onEvent={onEvent} full={full} tutorial={tutorial} /> : <div className={full ? "min-h-0 flex-1 overflow-auto" : undefined}><StartWizard p={p} onPick={onSave} /></div>;
 }
 
 type Menu = MenuRequest & { left: number; top: number };
 
-function Editor({ initial, p, onSave, onEvent, full }: { initial: VenueLayout; p: Proposal; onSave: (l: VenueLayout | undefined) => void; onEvent?: (e: TutorialEvent) => void; full: boolean }) {
+function Editor({ initial, p, fnId, onSave, onEvent, full, tutorial }: { initial: VenueLayout; p: Proposal; fnId: string; onSave: (l: VenueLayout | undefined) => void; onEvent?: (e: TutorialEvent) => void; full: boolean; tutorial: boolean }) {
   // fullscreen on a phone: the side panels fold away behind a button
   const [panels, setPanels] = useState(false);
   const [layers, setLayers] = useState(false);
@@ -170,6 +157,10 @@ function Editor({ initial, p, onSave, onEvent, full }: { initial: VenueLayout; p
   const clash = useMemo(() => (checks ? new Set([...overlapping, ...warnings.flatMap((i) => i.itemIds)]) : overlapping), [checks, overlapping, warnings]);
   const capacity = layoutCapacity(layout);
   const coming = confirmedHeadcount(p);
+  // the capacity bar plans for the larger of this function's confirmed guests and the expected number
+  const comingHere = Math.max(rsvpSummary(p).find((s) => s.fn.id === fnId)?.yes ?? 0, p.client.guests ?? 0);
+  const simple = view.ui === "simple" && !tutorial;
+  const [moreItems, setMoreItems] = useState(false);
   const venueMax = (p.client.venue ? venueCapacity(venues.venues, p.client.venue) : null)?.capacity ?? null;
 
   const addAt = (kind: LayoutKind, at?: { x: number; y: number }) => {
@@ -337,24 +328,32 @@ function Editor({ initial, p, onSave, onEvent, full }: { initial: VenueLayout; p
           <ToolBtn label="Zoom out" onClick={() => canvas.current?.zoomBy(0.8)}>−</ToolBtn>
           <ToolBtn label="Zoom in" onClick={() => canvas.current?.zoomBy(1.25)}>+</ToolBtn>
           <ToolBtn label="Fit the room" onClick={() => canvas.current?.fit()}>Fit</ToolBtn>
-          <ToolBtn label={grid ? "Hide the grid" : "Show the grid"} pressed={grid} onClick={() => setGrid(!grid)}>Grid</ToolBtn>
-          <ToolBtn label="Rulers" pressed={view.rulers} onClick={() => setView({ rulers: !view.rulers })}>Rulers</ToolBtn>
-          <ToolBtn label={view.look === "realistic" ? "Show plain shapes" : "Show furniture"} pressed={view.look === "realistic"} onClick={() => setView({ look: view.look === "realistic" ? "simple" : "realistic" })}>
-            {view.look === "realistic" ? "Realistic" : "Simple"}
-          </ToolBtn>
-          <span className="flex overflow-hidden rounded-sm border border-solid border-line" role="group" aria-label="Drag on the floor to">
-            <ToolBtn bare label="Select: drag a box to select (V)" pressed={tool === "select"} onClick={() => setTool("select")}>⬚ Select</ToolBtn>
-            <ToolBtn bare label="Hand: drag to move the view (H, or hold Space)" pressed={tool === "hand"} onClick={() => setTool("hand")}>✋ Hand</ToolBtn>
-          </span>
-          <ToolBtn label="Measure a distance (M)" pressed={tool === "measure"} onClick={() => setTool(tool === "measure" ? "select" : "measure")}>📏 Measure</ToolBtn>
+          {!simple && (
+            <>
+              <ToolBtn label={grid ? "Hide the grid" : "Show the grid"} pressed={grid} onClick={() => setGrid(!grid)}>Grid</ToolBtn>
+              <ToolBtn label="Rulers" pressed={view.rulers} onClick={() => setView({ rulers: !view.rulers })}>Rulers</ToolBtn>
+              <ToolBtn label={view.look === "realistic" ? "Show plain shapes" : "Show furniture"} pressed={view.look === "realistic"} onClick={() => setView({ look: view.look === "realistic" ? "simple" : "realistic" })}>
+                {view.look === "realistic" ? "Realistic" : "Plain"}
+              </ToolBtn>
+              <span className="flex overflow-hidden rounded-sm border border-solid border-line" role="group" aria-label="Drag on the floor to">
+                <ToolBtn bare label="Select: drag a box to select (V)" pressed={tool === "select"} onClick={() => setTool("select")}>⬚ Select</ToolBtn>
+                <ToolBtn bare label="Hand: drag to move the view (H, or hold Space)" pressed={tool === "hand"} onClick={() => setTool("hand")}>✋ Hand</ToolBtn>
+              </span>
+              <ToolBtn label="Measure a distance (M)" pressed={tool === "measure"} onClick={() => setTool(tool === "measure" ? "select" : "measure")}>📏 Measure</ToolBtn>
+            </>
+          )}
           <span className="mx-1 h-6 w-px bg-line" aria-hidden="true" />
           <ToolBtn label="Lay out the tables for the guests automatically" pressed={autoOpen} onClick={() => setAutoOpen(true)}>✨ Auto-layout</ToolBtn>
-          <ToolBtn label="Add a grid of tables" onClick={() => setArrayOpen(true)}>▦ Grid of tables</ToolBtn>
-          <ToolBtn label="Number the tables left to right, top to bottom" onClick={() => setItems(renumberTables(layout.items))}>1·2·3 Renumber</ToolBtn>
+          {!simple && <ToolBtn label="Add a grid of tables" onClick={() => setArrayOpen(true)}>▦ Grid of tables</ToolBtn>}
+          {!simple && <ToolBtn label="Number the tables left to right, top to bottom" onClick={() => setItems(renumberTables(layout.items))}>1·2·3 Renumber</ToolBtn>}
           <span data-tutorial="bulk-seats"><ToolBtn label="Set chairs for many tables" pressed={pop === "tables"} onClick={() => setPop(pop === "tables" ? null : "tables")}>Tables ▾</ToolBtn></span>
-          <ToolBtn label="Venue drawing to trace over" pressed={pop === "background" || moveBackdrop || calibrating} onClick={() => setPop(pop === "background" ? null : "background")}>🗺 Background ▾</ToolBtn>
-          <ToolBtn label="Print the plan to scale" pressed={pop === "print"} onClick={() => setPop(pop === "print" ? null : "print")}>🖨 Print ▾</ToolBtn>
-          <span data-tutorial="inventory"><ToolBtn label="Inventory for the vendor" pressed={pop === "inventory"} onClick={() => setPop(pop === "inventory" ? null : "inventory")}>Inventory ▾</ToolBtn></span>
+          {!simple && (
+            <>
+              <ToolBtn label="Venue drawing to trace over" pressed={pop === "background" || moveBackdrop || calibrating} onClick={() => setPop(pop === "background" ? null : "background")}>🗺 Background ▾</ToolBtn>
+              <ToolBtn label="Print the plan to scale" pressed={pop === "print"} onClick={() => setPop(pop === "print" ? null : "print")}>🖨 Print ▾</ToolBtn>
+              <span data-tutorial="inventory"><ToolBtn label="Inventory for the vendor" pressed={pop === "inventory"} onClick={() => setPop(pop === "inventory" ? null : "inventory")}>Inventory ▾</ToolBtn></span>
+            </>
+          )}
           <ToolBtn label="Download the plan as an image" disabled={saving} onClick={async () => {
             setSaving(true);
             try {
@@ -371,9 +370,16 @@ function Editor({ initial, p, onSave, onEvent, full }: { initial: VenueLayout; p
           <ToolBtn label={`Safety and clearance checks${warnings.length ? `: ${warnings.length} to look at` : ", all clear"}`} pressed={checks} onClick={() => { setChecks(!checks); if (!checks) setPanels(true); }}>
             {warnings.length ? <span className="text-danger-ink">⚠ Checks {warnings.length}</span> : "✓ Checks"}
           </ToolBtn>
-          <ToolBtn label="Layers: every item, show, hide, lock and order (L)" pressed={layers} onClick={() => { setLayers(!layers); if (!layers) setPanels(true); }}>☰ Layers</ToolBtn>
-          <span className="ml-auto text-xs text-stone" aria-live="polite">{layout.items.length} items · {capacity} seats{overlapping.size ? ` · ${overlapping.size} overlapping` : ""}</span>
+          {!simple && <ToolBtn label="Layers: every item, show, hide, lock and order (L)" pressed={layers} onClick={() => { setLayers(!layers); if (!layers) setPanels(true); }}>☰ Layers</ToolBtn>}
+          <span className="ml-auto flex items-center gap-2">
+            {overlapping.size > 0 && <span className="text-xs text-danger-ink" aria-live="polite">{overlapping.size} overlapping</span>}
+            <span className="flex overflow-hidden rounded-sm border border-solid border-line" role="group" aria-label="Tools shown">
+              <ToolBtn bare label={tutorial ? "Every tool shows during the tutorial" : "The everyday tools"} disabled={tutorial} pressed={simple} onClick={() => setView({ ui: "simple" })}>Simple</ToolBtn>
+              <ToolBtn bare label="Every tool" pressed={!simple} onClick={() => setView({ ui: "advanced" })}>Advanced</ToolBtn>
+            </span>
+          </span>
         </div>
+        <CapacityBar seats={capacity} guests={comingHere} onAdd={() => setAutoOpen(true)} />
         {pop === "tables" && (
           <div data-plan-menu className="mb-2 grid gap-3 rounded-md border border-solid border-line bg-card p-3 text-sm sm:grid-cols-2">
             <div className="grid gap-2">
@@ -556,7 +562,8 @@ function Editor({ initial, p, onSave, onEvent, full }: { initial: VenueLayout; p
           <p className="m-0 mb-2 text-xs text-stone">Click, or drag onto the plan.</p>
           <input className="search mb-2" type="search" placeholder="Find an item" aria-label="Find an item to add" value={find} onChange={(e) => setFind(e.target.value)} />
           <div className="grid gap-3" data-tutorial="palette">
-            {PALETTE_GROUPS.map((g) => {
+            {PALETTE_GROUPS.map((g, gi) => {
+              if (simple && !moreItems && !find.trim() && gi > 2) return null;
               const kinds = g.kinds.filter((k) => !find.trim() || KINDS[k].label.toLowerCase().includes(find.trim().toLowerCase()));
               if (!kinds.length) return null;
               return (
@@ -574,6 +581,9 @@ function Editor({ initial, p, onSave, onEvent, full }: { initial: VenueLayout; p
                 </div>
               );
             })}
+            {simple && !find.trim() && (
+              <button type="button" className="link-btn justify-self-start text-xs" aria-expanded={moreItems} onClick={() => setMoreItems(!moreItems)}>{moreItems ? "Fewer items" : "More items (décor, lighting, services…)"}</button>
+            )}
           </div>
         </section>
 
@@ -688,11 +698,10 @@ function Editor({ initial, p, onSave, onEvent, full }: { initial: VenueLayout; p
             </div>
             <p className="m-0 mb-4 text-sm text-ink-2">Replaces this plan with the template, sized for {Math.max(coming, p.client.guests ?? 0) || 100} guests. Undo brings your plan back.</p>
             <TemplateGallery guests={Math.max(coming, p.client.guests ?? 0) || 100} venue={p.client.venue} onPick={(l, name) => {
-              if (!window.confirm(`Replace this plan with "${name}"? Undo brings it back.`)) return;
               commit(l);
               setSel([]);
               setGalleryOpen(false);
-              setNote(`${name} applied.`);
+              setNote(`${name} applied. Undo (↶) brings your plan back.`);
               canvas.current?.fit();
             }} />
           </div>

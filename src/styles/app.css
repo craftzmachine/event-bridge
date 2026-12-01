@@ -3108,6 +3108,19 @@ a.dash-today-cell:hover { background: var(--gold-wash); }
 .ce-frame > .ce-rot::after { content: ""; position: absolute; left: 50%; top: 10px; width: 1.5px; height: 18px; background: var(--gold); }
 .ce-guide { position: absolute; background: var(--accent, var(--gold)); opacity: 0.9; }
 .ce-box { position: absolute; border: 1px dashed var(--gold); background: color-mix(in srgb, var(--gold) 10%, transparent); }
+.ce-crop { position: absolute; pointer-events: none; }
+.ce-crop-photo { position: absolute; border: 1px dashed color-mix(in srgb, var(--gold) 80%, transparent); background: color-mix(in srgb, var(--paper) 18%, transparent); }
+.ce-crop-frame { position: absolute; outline: 2px solid var(--gold); outline-offset: 1px; box-shadow: 0 0 0 9999px color-mix(in srgb, var(--espresso) 35%, transparent); }
+.ce-cropnote { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ce-zoom .btn-sm { min-width: 34px; justify-content: center; }
+.ce-palettes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.ce-palettes button { display: grid; gap: 4px; justify-items: center; padding: 0; border: 0; background: none; color: var(--ink-2); font: 11px var(--sans); cursor: pointer; text-align: center; }
+.ce-pal { display: flex; align-items: flex-end; justify-content: center; gap: 3px; width: 100%; aspect-ratio: 1; padding-bottom: 8px; border: 1px solid var(--line); border-radius: var(--r-sm); }
+.ce-palettes button:hover .ce-pal { border-color: var(--gold); }
+.ce-pal i { width: 12px; height: 12px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--ink) 20%, transparent); }
+.ce-layers li.is-grouped { flex-wrap: wrap; padding-left: 14px; border-left: 2px solid var(--gold-soft); }
+.ce-group-tag { flex-basis: 100%; margin-left: -12px; font-size: 10.5px; font-weight: 600; color: var(--stone); }
+.ce-insp-toggle { display: none; }
 .ce-textedit {
   position: absolute; z-index: 3; margin: 0; padding: 0; resize: none; overflow: hidden; border: 1.5px dashed var(--gold); border-radius: 2px;
   background: color-mix(in srgb, var(--card) 70%, transparent); outline: none; box-shadow: none; transform-origin: center; white-space: pre-wrap;
@@ -3135,10 +3148,21 @@ a.dash-today-cell:hover { background: var(--gold-wash); }
   .ce-body { grid-template-columns: 240px minmax(0, 1fr) 240px; }
 }
 @media (max-width: 860px) {
-  .ce-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 55vh) auto auto; overflow-y: auto; }
-  .ce-stage-wrap { order: 1; min-height: 55vh; }
-  .ce-inspector { order: 2; border-left: 0; border-top: 1px solid var(--line); }
-  .ce-rail { order: 3; border-right: 0; border-top: 1px solid var(--line); }
+  /* phones: the card fills the screen; the rail's tabs are a bottom bar whose panel opens as a sheet, and the
+     inspector is a sheet of its own while something is selected */
+  .ce-body { display: block; position: relative; padding-bottom: 46px; }
+  .ce-stage-wrap { height: 100%; }
+  .ce-rail { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; border-right: 0; border-top: 1px solid var(--line); display: flex; flex-direction: column-reverse; max-height: 60vh; overflow: hidden; }
+  .ce-tabs { flex-wrap: nowrap; overflow-x: auto; border-bottom: 0; border-top: 1px solid var(--line); padding: 4px 6px calc(4px + env(safe-area-inset-bottom)); }
+  .ce-tabs button { flex: none; padding: 8px 10px; }
+  .ce-panel { display: none; overflow-y: auto; max-height: calc(60vh - 46px); }
+  .ce.rail-open .ce-panel { display: grid; }
+  .ce-inspector { display: none; position: fixed; left: 0; right: 0; bottom: 46px; z-index: 2; max-height: 45vh; border-left: 0; border-top: 1px solid var(--line); border-radius: 14px 14px 0 0; box-shadow: var(--shadow-lift); }
+  .ce-inspector.has-sel { display: grid; }
+  .ce.rail-open .ce-inspector { display: none; }
+  .ce-insp-toggle { display: block; justify-self: stretch; padding: 4px; border: 0; background: none; color: var(--ink-2); font: 12.5px var(--sans); cursor: pointer; }
+  .ce.insp-closed .ce-inspector > :not(.ce-insp-toggle) { display: none; }
+  .ce-bar-group.ml-auto { margin-left: 0; }
   .ce-bar { padding: 8px 10px; }
   .ce-title { font-size: 17px; }
   .rd-cardbox { grid-template-columns: 90px minmax(0, 1fr); }
@@ -3178,4 +3202,58 @@ a.dash-today-cell:hover { background: var(--gold-wash); }
   .rd-desk-screen { height: 540px; padding: 12px; }
   .rd-full { padding: 10px; }
   .rd-phone-big, .rd-wa-big { width: 100%; }
+}
+
+/* ===== App-wide polish: toasts (.tst), the top bar's save pill (.shell-save), loading placeholders (.ld) and phone
+   dialogs as bottom sheets ===== */
+.tst { position: fixed; left: 50%; bottom: 24px; z-index: 95; display: grid; gap: 8px; width: max-content; max-width: calc(100vw - 32px); transform: translateX(-50%); }
+.tst-item {
+  display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 16px; border-radius: 12px; background: var(--espresso); color: var(--on-espresso);
+  font-size: 14px; box-shadow: var(--shadow-lift); animation: sheet 0.2s ease both;
+}
+.tst-msg { min-width: 0; }
+.tst-undo { padding: 6px 12px; border: 1px solid color-mix(in srgb, var(--on-espresso) 40%, transparent); border-radius: 999px; background: transparent; color: var(--gold-light, var(--gold)); font: 600 13px var(--sans); cursor: pointer; }
+.tst-undo:hover { background: color-mix(in srgb, var(--on-espresso) 12%, transparent); }
+.tst-x { width: 28px; height: 28px; border: 0; border-radius: 50%; background: transparent; color: color-mix(in srgb, var(--on-espresso) 70%, transparent); font-size: 18px; line-height: 1; cursor: pointer; }
+
+.shell-save { position: relative; }
+.shell-save > summary {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--card); color: var(--ink-2); font-size: 12.5px; white-space: nowrap; cursor: pointer; list-style: none;
+}
+.shell-save > summary::-webkit-details-marker { display: none; }
+.shell-save > summary:hover { border-color: var(--gold); }
+.shell-save-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gold); }
+.shell-save.is-due > summary { border-color: var(--gold); background: var(--gold-wash); color: var(--ink); font-weight: 600; }
+.shell-save.is-due .shell-save-dot { background: var(--danger); }
+.shell-save-pop {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; display: grid; gap: 8px; width: 280px; padding: 14px; border: 1px solid var(--line);
+  border-radius: var(--r); background: var(--card); box-shadow: var(--shadow-lift);
+}
+
+.ld { display: grid; gap: 14px; padding: 24px; max-width: 720px; }
+.ld-bars { display: grid; gap: 10px; }
+.ld-bar { display: block; height: 14px; border-radius: 6px; background: linear-gradient(90deg, var(--paper-2), color-mix(in srgb, var(--gold) 14%, var(--paper-2)), var(--paper-2)); background-size: 200% 100%; animation: ld-shine 1.4s ease-in-out infinite; }
+.ld-head { height: 28px; width: 45%; }
+.ld-short { width: 60%; }
+.ld-label { margin: 0; font-size: 13px; color: var(--stone); }
+.ld-compact { padding: 8px 0; }
+@keyframes ld-shine { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .ld-bar, .tst-item { animation: none; }
+}
+
+@media (max-width: 760px) {
+  .tst { bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .shell-save > summary { padding: 0 10px; }
+  .shell-save-pop { position: fixed; left: 12px; right: 12px; top: 64px; width: auto; }
+  /* dialogs slide up from the bottom, with a handle; the action footers stay sticky */
+  dialog.venue-dialog:not(.page-preview) {
+    width: 100vw; max-width: 100vw; height: auto; max-height: 92dvh; margin: auto 0 0; border: 1px solid var(--line); border-bottom: 0;
+    border-radius: 18px 18px 0 0; animation: sheet 0.25s ease both;
+  }
+  dialog.venue-dialog:not(.page-preview)::before { content: ""; display: block; width: 44px; height: 4px; margin: 8px auto 2px; border-radius: 999px; background: var(--line); }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: reduce) {
+  dialog.venue-dialog:not(.page-preview) { animation: none; }
 }

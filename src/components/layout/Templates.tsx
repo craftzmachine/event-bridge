@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react";
 import type { VenueLayout } from "../../types";
 import { KINDS, STARTERS, cloneItems, drawOrder, isTable, layoutCapacity, starterLayout, type Starter } from "../../lib/layout";
-import { removeTemplate, templatesFor } from "../../state/layouts";
+import { removeTemplate, saveTemplate, templatesFor } from "../../state/layouts";
+import { toast } from "../../lib/toast";
 
 /** a small top-down drawing of a plan, in the theme's colours */
 export function PlanThumb({ layout, title }: { layout: VenueLayout; title: string }) {
@@ -56,7 +57,7 @@ export default function TemplateGallery({ guests, venue, onPick }: { guests: num
                   <span className="tg-name">{t.name}</span>
                   <span className="tg-meta">{t.venue || "Any venue"} · {layoutCapacity(t.layout)} seats</span>
                 </button>
-                <button type="button" className="link-btn link-danger tg-remove" aria-label={`Delete saved plan ${t.name}`} onClick={() => { if (window.confirm(`Delete the saved plan "${t.name}"?`)) { removeTemplate(t.id); refresh((n) => n + 1); } }}>Delete</button>
+                <button type="button" className="link-btn link-danger tg-remove" aria-label={`Delete saved plan ${t.name}`} onClick={() => { removeTemplate(t.id); refresh((n) => n + 1); toast(`Deleted the saved plan "${t.name}".`, { undo: () => { saveTemplate({ name: t.name, venue: t.venue, layout: t.layout }); refresh((n) => n + 1); } }); }}>Delete</button>
               </div>
             ))}
           </div>

@@ -32,13 +32,18 @@ Press **Ctrl+K** (**⌘K** on a Mac), or the search box in the top bar, and star
 - proposals and weddings (by client, reference or venue)
 - enquiries, vendors, team tasks and floor plans
 - steps in the Help guide
+- **actions**: New proposal, Record an expense, New enquiry, New floor plan, Add a task and Add a vendor open their form straight away (they're listed when the box is empty, or type *add* or *new*)
 
 Use ↑ ↓ to move and Enter to open. Esc closes it.
 
 ### The top bar
 - **Search** (Ctrl+K)
+- **Saved on this device**: a reminder that your work lives in this browser. It turns gold as **Back up** when there's been no backup for a week; open it to see when you last backed up and press **Back up all proposals**.
 - **Appearance**: the theme (**Our brand** if your company has made one, then Dark, Parinay, Solarized Light, Solarized Dark, Nord, White) and **Aa**, which cycles the font (Classic, Sans, Mono). Both are remembered on this device.
 - your account, and **Sign out**
+
+### Deleting and Undo
+Deleting a guest, a proposal, an enquiry, a vendor, a task, a floor plan, a payment, a checklist item and the like happens straight away, and a message at the bottom of the screen offers **Undo** for a few seconds. Things that can't be brought back (turning off a client's link, clearing expenses from this device, resetting Settings) still ask first.
 
 ### Page headers
 Each page starts with a breadcrumb (**← Dashboard › …**), its title and a **?** that opens the help for that page beside it.
@@ -52,7 +57,7 @@ That means:
 
 ### Backing up and moving to another device
 1. Open **Proposal Studio**.
-2. Press **Back up all**. A file downloads with every proposal.
+2. Press **Back up all** (or **Back up all proposals** from **Saved on this device** in the top bar). A file downloads with every proposal.
 3. On the other device, press **Import** and choose that file.
 
 The CRM, Tasks, Vendors and Questionnaires each have their own **Export** and **Import**. Company settings (including your brand look) export from **Settings → Backup**. A reminder appears on the Studio home if you haven't backed up for 7 days.

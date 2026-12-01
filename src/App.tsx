@@ -34,6 +34,9 @@ const Rsvp = lazy(() => import("./pages/Rsvp"));
 const Docs = lazy(() => import("./pages/Docs"));
 import ClientView from "./pages/ClientView";
 import AppShell from "./components/AppShell";
+import Toaster from "./components/Toaster";
+import Loading from "./components/Loading";
+import { takeIntent } from "./lib/toast";
 import { endSession, readSession, SERVER_SIGNIN, startSession, type Session } from "./auth/auth";
 import { ApiError, api } from "./lib/api";
 
@@ -47,7 +50,7 @@ type Route = "landing" | "login" | "dashboard" | "events" | "guests" | "invites"
 type AppRoute = Exclude<Route, "landing" | "login" | "view" | "rsvp" | "docs">;
 const APP_ROUTES: Route[] = ["dashboard", "events", "guests", "invites", "plans", "crm", "tasks", "vendors", "questionnaires", "portal", "expenses", "studio", "venues", "visualize", "help", "settings"];
 const readRoute = (hash: string): Route => {
-  const h = hash.replace(/^#\/?/, "").split("/")[0].toLowerCase();
+  const h = hash.replace(/^#\/?/, "").split(/[/?]/)[0].toLowerCase();
   return h === "login" || h === "view" || h === "rsvp" || h === "docs" || APP_ROUTES.includes(h as Route) ? (h as Route) : "landing";
 };
 // the link token stays in the hash, so it never reaches servers or referrers
@@ -114,6 +117,15 @@ export default function App() {
     window.scrollTo(0, 0);
   }, [hash, openId]);
 
+  // Ctrl+K's "New proposal" (#/studio?new) starts one, once
+  const configReady = !!config && !("errors" in config);
+  useEffect(() => {
+    if (!configReady || !session || route !== "studio" || !takeIntent("new") || !config || "errors" in config) return;
+    const p = newProposal(config.brand, store.refs);
+    store.save(p);
+    setOpenId(p.id);
+  }, [configReady, session, route, hash]);
+
   if (!config) return <div className="boot">Loading…</div>;
   if ("errors" in config)
     return (
@@ -174,11 +186,11 @@ export default function App() {
               <Visualize onReauth={() => reauth("visualize")} />
             ) : route === "expenses" ? (
               // over an open proposal too: "Expenses" in the Builder's top bar comes here
-              <Suspense fallback={<p className="hint" role="status" style={{ padding: 24 }}>Opening expenses…</p>}>
+              <Suspense fallback={<Loading label="Opening expenses…" />}>
                 <Expenses path={hash.replace(/^#\/?/, "").split("/").slice(1)} proposals={store.list} account={session.email} />
               </Suspense>
             ) : route === "events" ? (
-              <Suspense fallback={<p className="hint" role="status" style={{ padding: 24 }}>Opening the event…</p>}>
+              <Suspense fallback={<Loading label="Opening the event…" />}>
                 <Events
                   path={hash.replace(/^#\/?/, "").split("/").slice(1)}
                   store={store}
@@ -191,7 +203,7 @@ export default function App() {
                 />
               </Suspense>
             ) : route === "crm" ? (
-              <Suspense fallback={<p className="hint" role="status" style={{ padding: 24 }}>Opening the CRM…</p>}>
+              <Suspense fallback={<Loading label="Opening the CRM…" />}>
                 <Crm
                   store={store}
                   account={session.email}
@@ -202,39 +214,39 @@ export default function App() {
                 />
               </Suspense>
             ) : route === "tasks" ? (
-              <Suspense fallback={<p className="hint" role="status" style={{ padding: 24 }}>Opening tasks…</p>}>
+              <Suspense fallback={<Loading label="Opening tasks…" />}>
                 <Tasks store={store} account={session.email} />
               </Suspense>
             ) : route === "questionnaires" ? (
-              <Suspense fallback={<p className="hint" role="status" style={{ padding: 24 }}>Opening questionnaires…</p>}>
+              <Suspense fallback={<Loading label="Opening questionnaires…" />}>
                 <Questionnaires store={store} />
               </Suspense>
             ) : route === "portal" ? (
-              <Suspense fallback={<p className="hint" role="status" style={{ padding: 24 }}>Opening client portals…</p>}>
+              <Suspense fallback={<Loading label="Opening client portals…" />}>
                 <Portal store={store} onReauth={() => reauth("portal")} />
               </Suspense>
             ) : route === "vendors" ? (
-              <Suspense fallback={<p className="hint" role="status" style={{ padding: 24 }}>Opening vendors…</p>}>
+              <Suspense fallback={<Loading label="Opening vendors…" />}>
                 <Vendors />
               </Suspense>
             ) : route === "help" ? (
-              <Suspense fallback={<p className="hint" role="status" style={{ padding: 24 }}>Opening help…</p>}>
+              <Suspense fallback={<Loading label="Opening help…" />}>
                 <Help path={hash.replace(/^#\/?/, "").split("/").slice(1)} />
               </Suspense>
             ) : route === "plans" ? (
-              <Suspense fallback={<p className="hint" role="status" style={{ padding: 24 }}>Opening floor plans…</p>}>
+              <Suspense fallback={<Loading label="Opening floor plans…" />}>
                 <Plans path={hash.replace(/^#\/?/, "").split("/").slice(1)} proposals={store.list} onCopyToWedding={(id, fn) => store.update(id, fn)} />
               </Suspense>
             ) : route === "invites" ? (
-              <Suspense fallback={<p className="hint" role="status" style={{ padding: 24 }}>Opening the RSVP Maker…</p>}>
+              <Suspense fallback={<Loading label="Opening the RSVP Maker…" />}>
                 <Invites list={store.list} />
               </Suspense>
             ) : route === "guests" ? (
-              <Suspense fallback={<p className="hint" role="status" style={{ padding: 24 }}>Opening guests…</p>}>
+              <Suspense fallback={<Loading label="Opening guests…" />}>
                 <Guests list={store.list} onNew={() => { startProposal(); go("studio"); }} />
               </Suspense>
             ) : route === "settings" ? (
-              <Suspense fallback={<p className="hint" role="status" style={{ padding: 24 }}>Opening settings…</p>}>
+              <Suspense fallback={<Loading label="Opening settings…" />}>
                 <Settings onSaved={() => loadConfig().then(setConfig)} />
               </Suspense>
             ) : route === "dashboard" ? (
@@ -257,6 +269,7 @@ export default function App() {
             )}
           </AppShell>
         )}
+        <Toaster />
       </ConfigContext.Provider>
     </AppearanceContext.Provider>
   );

@@ -1,3 +1,4 @@
+import { takeIntent, toast } from "../lib/toast";
 import { useEffect, useRef, useState } from "react";
 import EmptyState from "../components/EmptyState";
 import { createPortal } from "react-dom";
@@ -25,6 +26,10 @@ export default function Vendors() {
   const [category, setCategory] = useState("");
   const [area, setArea] = useState("");
   const [editing, setEditing] = useState<Vendor | null>(null);
+  // Ctrl+K's action (#/…?new) opens the form once
+  useEffect(() => {
+    if (takeIntent("new")) setEditing(blank());
+  }, []);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [msg, setMsg] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
@@ -118,10 +123,10 @@ export default function Vendors() {
             setEditing(null);
           }}
           onDelete={(v) => {
-            if (confirm(`Delete ${v.name} from the rolodex?`)) {
-              store.remove(v.id);
-              setEditing(null);
-            }
+            const at = store.list.findIndex((x) => x.id === v.id);
+            store.remove(v.id);
+            setEditing(null);
+            toast(`Deleted ${v.name} from the rolodex.`, { undo: () => store.restore(v, at) });
           }}
           onClose={() => setEditing(null)}
         />

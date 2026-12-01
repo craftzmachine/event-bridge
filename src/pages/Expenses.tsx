@@ -1,3 +1,5 @@
+import Loading from "../components/Loading";
+import { takeIntent } from "../lib/toast";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Proposal } from "../types";
 import { useConfig } from "../config/context";
@@ -185,6 +187,10 @@ function Index({ proposals, account }: { proposals: Proposal[]; account: string 
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [adding, setAdding] = useState(false);
+  // Ctrl+K's action (#/…?add) opens the form once
+  useEffect(() => {
+    if (takeIntent("add")) setAdding(true);
+  }, []);
   const [q, setQ] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const refresh = () => {
@@ -493,7 +499,7 @@ function Ledger({ book, account }: { book: Book; account: string }) {
       </div>
 
       {list === null ? (
-        <p className="hint" role="status">Loading…</p>
+        <Loading />
       ) : shown.length === 0 ? (
         <div className="empty-state">
           <p>
@@ -746,7 +752,7 @@ function Review({ id, account }: { id: string; account: string }) {
   useEffect(() => {
     getReceived(id).then((x) => setH(x ?? null)).catch(() => setH(null));
   }, [id]);
-  if (h === undefined) return <p className="hint" role="status">Loading…</p>;
+  if (h === undefined) return <Loading />;
   if (h === null) return <div className="empty-state"><p>This handover isn't on this device.</p><a className="btn-ghost" href="#/expenses">All events</a></div>;
 
   const live = h.pack.expenses.filter((e) => !e.removed);

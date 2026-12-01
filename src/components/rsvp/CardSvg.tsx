@@ -4,7 +4,7 @@
 // src/lib/exportCard.ts.
 import { useEffect, useId, useState, type PointerEvent as RPointerEvent } from "react";
 import type { CardEl, InviteCard } from "../../types";
-import { baselineAt, canvasFont, fillTokens, fontFamily, layoutText, type Measure, type TokenValues } from "../../lib/inviteCard";
+import { baselineAt, canvasFont, fillTokens, fontFamily, layoutText, photoRect, type Measure, type TokenValues } from "../../lib/inviteCard";
 import { ORN_VIEW, ornamentArt } from "./cardOrnaments";
 
 let ctx: CanvasRenderingContext2D | null = null;
@@ -106,7 +106,13 @@ function Element({ el, tokens, images, textless, uid }: { el: CardEl; tokens: To
           </clipPath>
         </defs>
         {url ? (
-          <image href={url} x={x0} y={y0} width={el.w} height={el.h} preserveAspectRatio={el.fit === "contain" ? "xMidYMid meet" : "xMidYMid slice"} clipPath={`url(#${clip})`} />
+          photoRect(el) ? (
+            <g clipPath={`url(#${clip})`}>
+              <image href={url} x={photoRect(el)!.x} y={photoRect(el)!.y} width={photoRect(el)!.w} height={photoRect(el)!.h} preserveAspectRatio="none" />
+            </g>
+          ) : (
+            <image href={url} x={x0} y={y0} width={el.w} height={el.h} preserveAspectRatio={el.fit === "contain" ? "xMidYMid meet" : "xMidYMid slice"} clipPath={`url(#${clip})`} />
+          )
         ) : (
           <g clipPath={`url(#${clip})`}>
             <rect x={x0} y={y0} width={el.w} height={el.h} fill="#e9e2d6" />

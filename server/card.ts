@@ -58,6 +58,7 @@ export function validateCard(raw: unknown): Card | null {
       ...(e.opacity !== undefined ? { opacity: num(e.opacity, 0, 1, 1) } : {}),
       ...(e.locked === true ? { locked: true } : {}),
       ...(e.hidden === true ? { hidden: true } : {}),
+      ...(typeof e.group === "string" && /^[A-Za-z0-9_-]{1,24}$/.test(e.group) ? { group: e.group } : {}),
     };
     if (e.t === "text" && typeof e.text === "string") {
       els.push({
@@ -73,7 +74,11 @@ export function validateCard(raw: unknown): Card | null {
         spacing: num(e.spacing, -5, 40, 0),
       });
     } else if (e.t === "image" && isImageId(e.src)) {
-      els.push({ ...base, t: "image", src: e.src, mask: oneOf(e.mask, MASK_IDS, "none"), fit: oneOf(e.fit, ["cover", "contain"] as const, "cover") });
+      els.push({
+        ...base, t: "image", src: e.src, mask: oneOf(e.mask, MASK_IDS, "none"), fit: oneOf(e.fit, ["cover", "contain"] as const, "cover"),
+        ...(e.ar !== undefined && Number.isFinite(Number(e.ar)) ? { ar: num(e.ar, 0.1, 10, 1) } : {}),
+        ...(isObj(e.crop) ? { crop: { x: num(e.crop.x, 0, 1, 0.5), y: num(e.crop.y, 0, 1, 0.5), zoom: num(e.crop.zoom, 1, 4, 1) } } : {}),
+      });
     } else if (e.t === "shape") {
       els.push({
         ...base, t: "shape",

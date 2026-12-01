@@ -1,3 +1,4 @@
+import { toast } from "../lib/toast";
 import { useState } from "react";
 import type { CoordinationKind, CoordinationSheet as Sheet, CoordPerson, Proposal } from "../types";
 import { useConfig } from "../config/context";
@@ -67,7 +68,12 @@ export default function CoordinationSheet({ p, onUpdate }: { p: Proposal; onUpda
     }
   }
   function reset() {
-    if (confirm(`Clear the ${fn.label} sheet and start again from the proposal?`)) onUpdate((cur) => setSheet(cur, newSheet(cur, fn)));
+    let before: Parameters<typeof setSheet>[1] | null = null;
+    onUpdate((cur) => {
+      before = sheetFor(cur, fn);
+      return setSheet(cur, newSheet(cur, fn));
+    });
+    toast(`Started the ${fn.label} sheet again.`, { undo: () => onUpdate((cur) => (before ? setSheet(cur, before) : cur)) });
   }
 
   return (
