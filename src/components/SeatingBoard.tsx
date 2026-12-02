@@ -221,7 +221,7 @@ export default function SeatingBoard({ p, fnId, onUpdate, full = false, layoutHr
             setBusy(true);
             try {
               const { downloadSeating } = await import("../lib/exportSeating");
-              await downloadSeating(p, fnId, layout, plan, brand);
+              await downloadSeating(p, fnId, layout, plan, brand, view.units);
             } finally {
               setBusy(false);
             }

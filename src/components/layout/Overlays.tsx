@@ -1,19 +1,15 @@
-// HTML overlays drawn over the floor-plan canvas: metre rulers along the top and left, and a minimap of the room
+// HTML overlays drawn over the floor-plan canvas: rulers (in the planner's unit) along the top and left, and a minimap of the room
 // with the visible area outlined (click or drag on it to move there). Both follow the canvas's pan and zoom.
 import { useEffect, useRef } from "react";
 import type { VenueLayout } from "../../types";
 import { KINDS } from "../../lib/layout";
 import type { Colors } from "./PlanCanvas";
+import { rulerLabel, rulerStep, type Unit } from "../../lib/units";
 
 export const RULER = 22;
 
 type View = { x: number; y: number; scale: number };
 
-/** a sensible tick spacing in metres for the zoom: about one label every 60–120 px */
-function step(scale: number): number {
-  for (const s of [0.5, 1, 2, 5, 10, 20, 50]) if (s * scale >= 60) return s;
-  return 100;
-}
 
 function useCanvas(draw: (g: CanvasRenderingContext2D, w: number, h: number) => void, w: number, h: number, deps: unknown[]) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -32,8 +28,8 @@ function useCanvas(draw: (g: CanvasRenderingContext2D, w: number, h: number) => 
   return ref;
 }
 
-export function Rulers({ view, size, c }: { view: View; size: { w: number; h: number }; c: Colors }) {
-  const s = step(view.scale);
+export function Rulers({ view, size, c, units = "m" }: { view: View; size: { w: number; h: number }; c: Colors; units?: Unit }) {
+  const s = rulerStep(view.scale, units);
   const minor = s / 5;
   const paint = (g: CanvasRenderingContext2D, len: number, horizontal: boolean) => {
     g.fillStyle = c.card;
@@ -68,7 +64,7 @@ export function Rulers({ view, size, c }: { view: View; size: { w: number; h: nu
       }
       g.stroke();
       if (major) {
-        const text = `${Math.round(m * 10) / 10}`;
+        const text = rulerLabel(m, units);
         if (horizontal) g.fillText(text, p + 3, 10);
         else {
           g.save();
@@ -80,13 +76,13 @@ export function Rulers({ view, size, c }: { view: View; size: { w: number; h: nu
       }
     }
   };
-  const top = useCanvas((g, w) => paint(g, w, true), size.w, RULER, [view, size.w, c]);
-  const left = useCanvas((g, _w, h) => paint(g, h, false), RULER, size.h, [view, size.h, c]);
+  const top = useCanvas((g, w) => paint(g, w, true), size.w, RULER, [view, size.w, c, units]);
+  const left = useCanvas((g, _w, h) => paint(g, h, false), RULER, size.h, [view, size.h, c, units]);
   return (
     <>
       <canvas ref={top} className="pointer-events-none absolute left-0 top-0" style={{ width: size.w, height: RULER }} aria-hidden="true" />
       <canvas ref={left} className="pointer-events-none absolute left-0 top-0" style={{ width: RULER, height: size.h }} aria-hidden="true" />
-      <span className="pointer-events-none absolute left-0 top-0 grid place-items-center text-[9px] text-stone" style={{ width: RULER, height: RULER, background: c.card }} aria-hidden="true">m</span>
+      <span className="pointer-events-none absolute left-0 top-0 grid place-items-center text-[9px] text-stone" style={{ width: RULER, height: RULER, background: c.card }} aria-hidden="true">{units}</span>
     </>
   );
 }

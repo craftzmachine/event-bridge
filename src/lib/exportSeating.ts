@@ -10,6 +10,7 @@ import { functionHeading } from "./functions";
 import { safeFilePart } from "./format";
 import { renderPdf } from "./exportPdf";
 import { saveBlob } from "./files";
+import { fmtSize, type Unit } from "./units";
 
 const INK = "#2e2620";
 const MUTED = "#8e8377";
@@ -72,7 +73,7 @@ export function seatingLists(p: Proposal, l: VenueLayout, plan: Plan) {
   return { tables, az };
 }
 
-export function buildSeatingDoc(p: Proposal, fnId: string, l: VenueLayout, plan: Plan, brand: Pick<Brand, "company">, logo?: string): TDocumentDefinitions {
+export function buildSeatingDoc(p: Proposal, fnId: string, l: VenueLayout, plan: Plan, brand: Pick<Brand, "company">, logo?: string, units: Unit = "m"): TDocumentDefinitions {
   const fn = guestFunctions(p).find((f) => f.id === fnId);
   const title = `${p.client.name || "Seating plan"}${fn?.id ? ` · ${functionHeading(fn)}` : ""}`;
   const { tables, az } = seatingLists(p, l, plan);
@@ -92,7 +93,7 @@ export function buildSeatingDoc(p: Proposal, fnId: string, l: VenueLayout, plan:
       margin: [0, 0, 0, 10],
     } as Content,
     { svg: layoutSvg(l, plan), fit: [523, 560], alignment: "center" } as unknown as Content,
-    { text: `${seated} seated at ${tables.length} tables · room ${l.w} × ${l.h} m`, fontSize: 8, color: MUTED, alignment: "center", margin: [0, 6, 0, 0] },
+    { text: `${seated} seated at ${tables.length} tables · room ${fmtSize(l.w, l.h, units)}`, fontSize: 8, color: MUTED, alignment: "center", margin: [0, 6, 0, 0] },
     { text: "Tables", fontSize: 14, color: INK, pageBreak: "before", margin: [0, 0, 0, 8] },
     {
       columns: [0, 1, 2].map((c) => ({
@@ -152,8 +153,8 @@ export function buildSeatingDoc(p: Proposal, fnId: string, l: VenueLayout, plan:
   };
 }
 
-export async function downloadSeating(p: Proposal, fnId: string, l: VenueLayout, plan: Plan, brand: Brand) {
-  const blob = await renderPdf(brand, (logo) => buildSeatingDoc(p, fnId, l, plan, brand, logo));
+export async function downloadSeating(p: Proposal, fnId: string, l: VenueLayout, plan: Plan, brand: Brand, units: Unit = "m") {
+  const blob = await renderPdf(brand, (logo) => buildSeatingDoc(p, fnId, l, plan, brand, logo, units));
   const fn = guestFunctions(p).find((f) => f.id === fnId);
   saveBlob(blob, `${["Seating", safeFilePart(p.client.name), fn?.id ? safeFilePart(fn.label) : "", fn?.date || p.client.date || ""].filter(Boolean).join("_")}.pdf`);
 }

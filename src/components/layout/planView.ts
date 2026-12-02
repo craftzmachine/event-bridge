@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { Look } from "./ItemNode";
 import type { ColourBy } from "../../lib/seating";
+import type { Unit } from "../../lib/units";
 
 const KEY = "event-bridge.plan-view.v1";
 
@@ -21,10 +22,12 @@ export interface PlanView {
   labels: boolean;
   /** the editor's toolbar: the everyday tools, or every tool */
   ui: "simple" | "advanced";
+  /** what lengths are shown and typed in; plans are always saved in metres */
+  units: Unit;
 }
 
 const coarse = () => typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches;
-const DEFAULTS: PlanView = { look: "realistic", rulers: false, mode: "2d", colourBy: "side", mood: "evening", quality: "high", labels: true, ui: "simple" };
+const DEFAULTS: PlanView = { look: "realistic", rulers: false, mode: "2d", colourBy: "side", mood: "evening", quality: "high", labels: true, ui: "simple", units: "m" };
 
 function read(): PlanView {
   try {
@@ -40,6 +43,7 @@ function read(): PlanView {
       labels: x.labels !== false,
       // a first visit starts simple; people who already used the editor keep every tool
       ui: x.ui === "simple" || x.ui === "advanced" ? x.ui : stored === null ? "simple" : "advanced",
+      units: x.units === "ft" || x.units === "cm" ? x.units : "m",
     };
   } catch {
     return { ...DEFAULTS, quality: coarse() ? "standard" : "high" };

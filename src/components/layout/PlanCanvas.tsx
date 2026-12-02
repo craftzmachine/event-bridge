@@ -9,6 +9,8 @@ import type { LayoutItem, VenueLayout } from "../../types";
 import { KINDS, bounds, boxSelect, clampToRoom, distance, drawOrder, isTable, itemsAt, resizeItem, snap, snapGuides, type Guide } from "../../lib/layout";
 import ItemNode, { type Look } from "./ItemNode";
 import { Minimap, Rulers } from "./Overlays";
+import { usePlanView } from "./planView";
+import { fmtLen, fmtSize } from "../../lib/units";
 
 Konva.hitOnDragEnabled = true;
 
@@ -132,6 +134,9 @@ const PlanCanvas = forwardRef<CanvasHandle, Props>(function PlanCanvas(props, re
     if (tool !== "measure") setMeasure(null);
   }, [tool]);
   const c = useThemeColors();
+  const [{ units }] = usePlanView();
+  // the scale bar under the room: 5 m, or 15 ft in feet
+  const barM = units === "ft" ? 15 * 0.3048 : 5;
   const box = useRef<HTMLDivElement>(null);
   const stage = useRef<Konva.Stage>(null);
   const tr = useRef<Konva.Transformer>(null);
@@ -309,7 +314,7 @@ const PlanCanvas = forwardRef<CanvasHandle, Props>(function PlanCanvas(props, re
       for (const [id, p] of s.others) nodes.current.get(id)?.position({ x: p.x + dx, y: p.y + dy });
     }
     const pos = stage.current?.getPointerPosition();
-    if (pos) setBadge({ text: `${r2(clamped.x).toFixed(2)}, ${r2(clamped.y).toFixed(2)} m`, x: pos.x, y: pos.y });
+    if (pos) setBadge({ text: `${fmtLen(r2(clamped.x), units)}, ${fmtLen(r2(clamped.y), units)}`, x: pos.x, y: pos.y });
   };
   const onDragEnd = () => {
     const s = dragStart.current;
@@ -349,7 +354,7 @@ const PlanCanvas = forwardRef<CanvasHandle, Props>(function PlanCanvas(props, re
     }
     const one = changed.size === 1 ? [...changed.values()][0] : null;
     const pos = stage.current?.getPointerPosition();
-    if (one && pos) setBadge({ text: `${one.w.toFixed(2)} × ${one.h.toFixed(2)} m · ${one.rot}°${isTable(one) ? ` · ${one.seats} seats` : ""}`, x: pos.x, y: pos.y });
+    if (one && pos) setBadge({ text: `${fmtSize(one.w, one.h, units)} · ${one.rot}°${isTable(one) ? ` · ${one.seats} seats` : ""}`, x: pos.x, y: pos.y });
     onEdit?.(layout.items.map((i) => changed.get(i.id) ?? i), "live");
   };
   const onTransformEnd = () => {
@@ -563,10 +568,10 @@ const PlanCanvas = forwardRef<CanvasHandle, Props>(function PlanCanvas(props, re
           <Rect x={0} y={0} width={layout.w} height={layout.h} fill={c.paper} stroke={c.ink2} strokeWidth={2} strokeScaleEnabled={false} />
           {gridLines.map((l, i) => <Line key={i} points={l.pts} stroke={c.line} strokeWidth={l.strong ? 1.2 : 0.6} strokeScaleEnabled={false} perfectDrawEnabled={false} />)}
           <Group x={0.5} y={layout.h + 0.6}>
-            <Line points={[0, 0, 5, 0]} stroke={c.ink2} strokeWidth={1.5} strokeScaleEnabled={false} />
+            <Line points={[0, 0, barM, 0]} stroke={c.ink2} strokeWidth={1.5} strokeScaleEnabled={false} />
             <Line points={[0, -0.15, 0, 0.15]} stroke={c.ink2} strokeWidth={1.5} strokeScaleEnabled={false} />
-            <Line points={[5, -0.15, 5, 0.15]} stroke={c.ink2} strokeWidth={1.5} strokeScaleEnabled={false} />
-            <Text x={5.3} y={-0.2} text={`5 m · room ${layout.w} × ${layout.h} m`} fontSize={0.38} fill={c.stone} fontFamily="Inter, system-ui, sans-serif" />
+            <Line points={[barM, -0.15, barM, 0.15]} stroke={c.ink2} strokeWidth={1.5} strokeScaleEnabled={false} />
+            <Text x={barM + 0.3} y={-0.2} text={`${fmtLen(barM, units)} · room ${fmtSize(layout.w, layout.h, units)}`} fontSize={0.38} fill={c.stone} fontFamily="Inter, system-ui, sans-serif" />
           </Group>
         </Layer>
         {backdrop && (
@@ -600,7 +605,7 @@ const PlanCanvas = forwardRef<CanvasHandle, Props>(function PlanCanvas(props, re
               <Group x={(measure.a.x + measure.b.x) / 2} y={(measure.a.y + measure.b.y) / 2}>
                 <Rect x={-0.9 * (22 / view.scale) * 2} y={-14 / view.scale} width={1.8 * (22 / view.scale) * 2} height={28 / view.scale} cornerRadius={4 / view.scale} fill={c.ink} opacity={0.85} />
                 <Text x={-0.9 * (22 / view.scale) * 2} y={-14 / view.scale} width={1.8 * (22 / view.scale) * 2} height={28 / view.scale} align="center" verticalAlign="middle"
-                  text={`${distance(measure.a, measure.b).toFixed(2)} m`} fontSize={14 / view.scale} fill={c.card} fontFamily="Inter, system-ui, sans-serif" />
+                  text={fmtLen(distance(measure.a, measure.b), units)} fontSize={14 / view.scale} fill={c.card} fontFamily="Inter, system-ui, sans-serif" />
               </Group>
             </Group>
           )}
@@ -625,7 +630,7 @@ const PlanCanvas = forwardRef<CanvasHandle, Props>(function PlanCanvas(props, re
       {badge && <div className="pointer-events-none absolute z-10 whitespace-nowrap rounded-sm bg-espresso px-2 py-1 text-xs tabular-nums text-on-espresso" style={{ left: badge.x + 14, top: badge.y + 14 }}>{badge.text}</div>}
       {tip && <div className="pointer-events-none absolute z-10 whitespace-nowrap rounded-sm bg-espresso px-2 py-1 text-xs text-on-espresso" style={{ left: tip.x + 12, top: tip.y - 30 }}>{tip.text}</div>}
       {overlayBox && overlay?.(overlayBox)}
-      {rulers && <Rulers view={view} size={size} c={c} />}
+      {rulers && <Rulers view={view} size={size} c={c} units={units} />}
       {minimap && size.w >= 560 && <Minimap layout={layout} view={view} size={size} c={c} onJump={(x, y) => setView((v) => ({ ...v, x: size.w / 2 - x * v.scale, y: size.h / 2 - y * v.scale }))} />}
     </div>
   );
