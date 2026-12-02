@@ -95,6 +95,20 @@ export async function clearEvent(eventId: string) {
 }
 
 /**
+ * The master delete: every expense of an event (removed ones too) with its images, every advance (open ones too) and
+ * every handover sent for it, gone from this device.
+ */
+export async function wipeEvent(eventId: string) {
+  const list = await listExpenses(eventId);
+  await run<void>("proofs", "readwrite", (s) => void list.forEach((e) => e.proof && s.delete(e.proof.fileId)));
+  await run<void>("expenses", "readwrite", (s) => void list.forEach((e) => s.delete(e.id)));
+  const advances = await listAdvances(eventId);
+  await run<void>("advances", "readwrite", (s) => void advances.forEach((a) => s.delete(a.id)));
+  const sent = await listSent(eventId);
+  await run<void>("sent", "readwrite", (s) => void sent.forEach((h) => s.delete(h.id)));
+}
+
+/**
  * Removes these expenses of a book and their images from this device, and the book's closed advances. A company
  * handover covers one month, so only its own expenses go; the rest of the company ledger stays.
  */

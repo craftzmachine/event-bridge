@@ -30,6 +30,7 @@ async function run<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRe
 }
 
 export const saveCardImage = (id: string, dataUrl: string) => run("readwrite", (s) => s.put(dataUrl, id)).then(() => undefined);
+export const deleteCardImages = (ids: string[]) => Promise.all(ids.map((id) => run("readwrite", (s) => s.delete(id)))).then(() => undefined);
 export const loadCardImage = (id: string) => run<string | undefined>("readonly", (s) => s.get(id) as IDBRequest<string | undefined>);
 
 /** the pictures that are on this device, by id */

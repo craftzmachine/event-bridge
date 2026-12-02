@@ -47,6 +47,11 @@ This wedding's expense ledger. See [Expenses](05-expenses.md).
 ### Proposal
 The proposal as the client sees it, with a link to edit it in Proposal Studio.
 
+## Deleting an event
+**Delete event…** (top of a wedding's workspace) removes the event with everything connected to it: the proposal, guests and RSVP replies, floor plans and seating, checklist, coordination sheets, payments, questionnaires, expenses, advances and handovers, the CRM enquiry it came from and its team tasks. Its RSVP link, shared page or PDF and client portal are turned off on the server too. **Clean sheet…** on the Events page does the same for every event at once.
+
+Both ask for the **master password** (ask the owner for it) and can't be undone, so back up first (**Back up** in the top bar) if you might want anything back.
+
 ## Tips
 - The checklist and coordination sheet are internal: they never appear on anything the client sees.
 - Duplicating a proposal does **not** copy its checklist, coordination sheet or answers.
