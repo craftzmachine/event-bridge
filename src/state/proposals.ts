@@ -99,6 +99,14 @@ export function isProposal(x: unknown): x is Proposal {
 export function useProposals() {
   const [list, setList] = useState<Proposal[]>(read);
   useEffect(() => write(list), [list]);
+  // another tab saved: take its list, so this tab's next save doesn't write an old one over it
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === KEY) setList(read());
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
 
   const save = useCallback((p: Proposal) => {
     const next = { ...p, updatedAt: new Date().toISOString() };

@@ -65,7 +65,17 @@ export default function Dashboard({ list, account, onOpen, onNew }: { list: Prop
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [view, setView] = useState<"list" | "calendar">("list");
   const [allAttention, setAllAttention] = useState(false);
-  const now = useMemo(() => new Date(), []);
+  // "today" moves on when the page is looked at again after midnight (a Dashboard left open overnight)
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const check = () => setNow((n) => (todayISO(new Date()) !== todayISO(n) ? new Date() : n));
+    window.addEventListener("focus", check);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      window.removeEventListener("focus", check);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, []);
   const today = todayISO(now);
   const [calMonth, setCalMonth] = useState(monthOf(today));
   const [day, setDay] = useState<string | null>(null);

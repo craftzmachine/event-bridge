@@ -21,13 +21,39 @@ function open(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains("received")) db.createObjectStore("received", { keyPath: "id" });
       if (!db.objectStoreNames.contains("advances")) db.createObjectStore("advances", { keyPath: "id" }).createIndex("eventId", "eventId");
     };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error ?? new Error("This browser can't store expenses (IndexedDB is unavailable, for example in a private window)."));
+    let done = false;
+    req.onsuccess = () => {
+      const d = req.result;
+      // gave up already (blocked): don't keep this connection, it would block the next try
+      if (done) return d.close();
+      done = true;
+      // a newer version of the app opened in another tab: let it upgrade instead of hanging there
+      d.onversionchange = () => {
+        d.close();
+        dbPromise = null;
+      };
+      resolve(d);
+    };
+    req.onerror = () => {
+      done = true;
+      reject(req.error ?? new Error("This browser can't store expenses (IndexedDB is unavailable, for example in a private window)."));
+    };
+    // an older copy of the app in another tab holds the database open, so the update can't finish
+    req.onblocked = () => {
+      if (done) return;
+      done = true;
+      reject(new Error("Expenses are being updated. Close other Event Bridge tabs, then reload this page."));
+    };
   });
 }
 
 let dbPromise: Promise<IDBDatabase> | null = null;
-const db = () => (dbPromise ??= open());
+// a failed open isn't kept, so the next action tries again
+const db = () =>
+  (dbPromise ??= open().catch((e) => {
+    dbPromise = null;
+    throw e;
+  }));
 
 function run<T>(store: string, mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest | void): Promise<T> {
   return db().then(

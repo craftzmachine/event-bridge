@@ -1,8 +1,8 @@
 // #/plans — Floor Plans: venue layouts and seating that don't belong to a wedding (sales mock-ups, venue plans,
 // practice). #/plans/<id>[/<tab>] opens one with the same Layout and Seating editor as a wedding, plus a simple guest
 // list. A plan can be copied into a wedding, and "Start the tutorial" opens a practice plan with the tutorial on.
-import { takeIntent, toast } from "../lib/toast";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useIntent, toast } from "../lib/toast";
+import { useMemo, useRef, useState } from "react";
 import type { Proposal } from "../types";
 import { useConfig } from "../config/context";
 import { asProposal, copyIntoWedding, duplicatePlan, fromProposal, isFloorPlan, newPlan, FLOOR_PLANS_FORMAT, type FloorPlan } from "../lib/floorPlans";
@@ -57,10 +57,8 @@ type Store = ReturnType<typeof useFloorPlans>;
 function Index({ store }: { store: Store }) {
   const { venues } = useConfig();
   const [creating, setCreating] = useState(false);
-  // Ctrl+K's action (#/…?new) opens the form once
-  useEffect(() => {
-    if (takeIntent("new")) setCreating(true);
-  }, []);
+  // Ctrl+K's action (#/…?new) opens the form
+  useIntent("new", () => setCreating(true));
   const [form, setForm] = useState({ name: "", venue: "", expected: "" });
   const [note, setNote] = useState("");
   const file = useRef<HTMLInputElement>(null);

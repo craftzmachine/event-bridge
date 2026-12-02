@@ -59,6 +59,9 @@ describe("canvas editing helpers", () => {
     expect(seatsFor("round", 1.8, 1.8)).toBe(10);
     expect(seatsFor("rect", 2.4, 0.9)).toBe(8);
     expect(seatsFor("row", 5, 0.6)).toBe(10);
+    // stood on end, the chairs still line up along w: only what fits on 0.9 m a side
+    expect(seatsFor("rect", 0.9, 2.4)).toBe(3);
+    expect(seatsFor("row", 0.6, 5)).toBe(1);
     expect(resizeItem(newItem("stage", { x: 5, y: 5 }), 0.1, 0.1)).toMatchObject({ w: 0.4, h: 0.4 });
     expect(seatsFor("rect", 20, 1)).toBe(24);
   });

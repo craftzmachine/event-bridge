@@ -11,6 +11,10 @@ export default function HelpDrawer({ topic: first, onClose }: { topic: string; o
   const panel = useRef<HTMLDivElement>(null);
   const close = useRef<HTMLButtonElement>(null);
   const topic = HELP.find((t) => t.id === id) ?? HELP[0];
+  // the parent passes a new onClose on every render; through a ref, a re-render of the page behind doesn't re-run the
+  // effect below (which would pull focus back to ✕)
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
@@ -18,7 +22,7 @@ export default function HelpDrawer({ topic: first, onClose }: { topic: string; o
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (e.key !== "Tab" || !panel.current) return;
@@ -39,7 +43,7 @@ export default function HelpDrawer({ topic: first, onClose }: { topic: string; o
       window.removeEventListener("keydown", key, true);
       before?.focus?.();
     };
-  }, [onClose]);
+  }, []);
 
   useEffect(() => {
     panel.current?.querySelector(".hd-body")?.scrollTo({ top: 0 });

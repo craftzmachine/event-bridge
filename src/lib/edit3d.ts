@@ -32,6 +32,17 @@ export function isTypingTarget(el: EventTarget | null): boolean {
   return /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || !!t.isContentEditable;
 }
 
+/**
+ * a key press inside a dialog, drawer or panel laid over the plan (templates, auto-layout, help): the plan's shortcuts
+ * leave it to that dialog. `root` is the editor itself, so a dialog that holds the whole editor doesn't count.
+ */
+export function inOverlay(el: EventTarget | null, root?: Element | null): boolean {
+  const t = el as Element | null;
+  if (!t || typeof t.closest !== "function") return false;
+  const d = t.closest('[role="dialog"], dialog, [aria-modal="true"]');
+  return !!d && !(root && d.contains(root));
+}
+
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const norm = (deg: number) => ((Math.round(deg * 100) / 100) % 360 + 360) % 360;
 

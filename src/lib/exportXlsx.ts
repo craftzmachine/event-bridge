@@ -191,13 +191,14 @@ export function buildWorkbook(p: Proposal, catalog: Catalog, brand: Brand, logoP
   const subRow = totalRow("Sub Total", { formula: sumRange, result: t.subTotal }, { bold: true });
   const coordRow = totalRow(
     `${brand.coordinationLabel} (${p.coordinationPct}%)`,
-    { formula: `G${subRow}*F${r}`, result: t.coordination },
+    // rounded to the paisa like totals.ts, so the Grand Total matches the PDF exactly
+    { formula: `ROUND(G${subRow}*F${r},2)`, result: t.coordination },
     { pct: p.coordinationPct },
   );
   const roundRow = totalRow("Rounded Off", t.roundOff, { input: true });
   const gtRow = totalRow("Grand Total", { formula: `G${subRow}+G${coordRow}+G${roundRow}`, result: t.grandTotal }, { big: true });
   r++;
-  const gstRow = totalRow(`GST @ ${brand.gstPct}% (for reference)`, { formula: `G${gtRow}*F${r}`, result: t.gst }, { pct: brand.gstPct });
+  const gstRow = totalRow(`GST @ ${brand.gstPct}% (for reference)`, { formula: `ROUND(G${gtRow}*F${r},2)`, result: t.gst }, { pct: brand.gstPct });
   totalRow("Total including GST", { formula: `G${gtRow}+G${gstRow}`, result: t.totalWithGst }, { bold: true });
   r++;
 

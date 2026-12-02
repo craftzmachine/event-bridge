@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import type { FunctionDetails, Guest, Proposal, RsvpSettings } from "../../types";
 import { useConfig } from "../../config/context";
 import { api, ApiError } from "../../lib/api";
-import { MEALS_DEFAULT, WA_TEXT_DEFAULT, guestFunctions, inviteKey, inviteMessage, inviteSnapshot, listOf, rsvpLink } from "../../lib/guestList";
+import { MEALS_DEFAULT, WA_TEXT_DEFAULT, guestFunctions, inviteKey, inviteMessage, inviteSnapshot, listOf, mergeRsvp, rsvpLink, type WireReply } from "../../lib/guestList";
 import { INVITE_DESIGNS, isMapUrl } from "../../lib/invite";
 import { functionHeading } from "../../lib/functions";
 import { waLink, waNumber } from "../../lib/whatsapp";
@@ -91,10 +91,20 @@ export default function RsvpDesigner({ p, onUpdate, syncNote }: { p: Proposal; o
   const turnOff = async () => {
     if (!window.confirm("Turn off the RSVP link? Guests won't be able to open it. Replies already in stay on the list.")) return;
     setBusy(true);
+    setError("");
     try {
+      // bring in the latest replies first: once the link is off the server can't hand them over any more
+      const r = await api<{ replies: Record<string, WireReply> }>(`staff/rsvp?id=${rsvp.shareId}`);
+      onUpdate((cur) => mergeRsvp(cur, r.replies) ?? cur);
       await api(`staff/rsvp?id=${rsvp.shareId}`, { method: "DELETE" });
-    } catch {
-      /* already gone */
+    } catch (e) {
+      const err = e as ApiError;
+      // a link that's already gone is off; anything else (signed out, offline) leaves it live, so say so and keep it
+      if (err.status !== 404) {
+        setError(err.status === 0 ? "Couldn't reach the RSVP service, so the link is still on. Try again when you're back online." : `${err.message} The link is still on.`);
+        setBusy(false);
+        return;
+      }
     }
     set({ shareId: undefined, token: undefined, synced: undefined });
     setBusy(false);

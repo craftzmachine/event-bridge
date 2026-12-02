@@ -773,8 +773,9 @@ export function seatsFor(kind: LayoutKind, w: number, h: number, opts: { sides?:
   else if (kind === "curve") {
     const g = curveGeom({ w, arc: opts.arc });
     n = ((opts.sides === 1 ? g.R : g.R + g.r) * 2 * g.half) / 0.55;
-  } else if (kind === "rect") n = opts.sides === 1 ? w / 0.55 : opts.sides === 4 ? (2 * (w + h) - 1.2) / 0.55 : (2 * Math.max(w, h)) / 0.55;
-  else n = Math.max(w, h) / 0.5;
+  } else if (kind === "rect") n = opts.sides === 1 ? w / 0.55 : opts.sides === 4 ? (2 * (w + h) - 1.2) / 0.55 : (2 * w) / 0.55;
+  // chairs line up along w (seatPositions), so a table or row stood on end holds what fits along w
+  else n = w / 0.5;
   return Math.max(1, Math.min(max, Math.floor(n + 1e-6)));
 }
 

@@ -97,9 +97,22 @@ export default function CardEditor({ initial, tokens, name, brand, onSave, onRem
   const images = useMemo(() => ({ ...stored, ...added }), [stored, added]);
 
   // ---------- saving and history ----------
+  // the history in refs as well, so two quick Ctrl+Z presses before a re-render each undo a step
+  const pastRef = useRef(past);
+  pastRef.current = past;
+  const futureRef = useRef(future);
+  futureRef.current = future;
+  /** something was changed since the editor opened: only then is the card saved (opening and closing changes nothing) */
+  const edited = useRef(false);
+  const onSaveRef = useRef(onSave);
+  onSaveRef.current = onSave;
   const persist = (next: InviteCard) => {
+    edited.current = true;
     window.clearTimeout(saveTimer.current);
-    saveTimer.current = window.setTimeout(() => onSave(next), 350);
+    saveTimer.current = window.setTimeout(() => {
+      saveTimer.current = undefined;
+      onSaveRef.current(next);
+    }, 350);
   };
   const commit = (next: InviteCard, before: InviteCard = latest.current) => {
     setPast((p) => [...p.slice(-79), before]);
@@ -109,28 +122,47 @@ export default function CardEditor({ initial, tokens, name, brand, onSave, onRem
     persist(next);
   };
   const undo = () => {
-    if (!past.length) return;
-    const prev = past[past.length - 1];
-    setPast(past.slice(0, -1));
-    setFuture((f) => [latest.current, ...f]);
+    const p = pastRef.current;
+    if (!p.length) return;
+    const prev = p[p.length - 1];
+    pastRef.current = p.slice(0, -1);
+    futureRef.current = [latest.current, ...futureRef.current];
+    setPast(pastRef.current);
+    setFuture(futureRef.current);
+    latest.current = prev;
     setCard(prev);
     persist(prev);
   };
   const redo = () => {
-    if (!future.length) return;
-    const [next, ...rest] = future;
+    const f = futureRef.current;
+    if (!f.length) return;
+    const [next, ...rest] = f;
+    futureRef.current = rest;
+    pastRef.current = [...pastRef.current, latest.current];
     setFuture(rest);
-    setPast((p) => [...p, latest.current]);
+    setPast(pastRef.current);
+    latest.current = next;
     setCard(next);
     persist(next);
   };
   const close = () => {
     window.clearTimeout(saveTimer.current);
-    onSave(latest.current);
+    saveTimer.current = undefined;
+    if (edited.current) onSave(latest.current);
     onClose();
   };
+  // closed some other way (the page changed, browser back): keep what was typed or still waiting to save
+  useEffect(
+    () => () => {
+      if (saveTimer.current === undefined && !edited.current) return;
+      window.clearTimeout(saveTimer.current);
+      if (edited.current) onSaveRef.current(latest.current);
+    },
+    [],
+  );
   /** a change while a gesture runs: drawn now, kept out of history and not saved until the gesture ends */
   const live = (next: InviteCard) => {
+    edited.current = true;
     latest.current = next;
     setCard(next);
   };
@@ -151,7 +183,9 @@ export default function CardEditor({ initial, tokens, name, brand, onSave, onRem
     if (els.some((e, i) => e !== card.els[i])) {
       const next = { ...card, els };
       setCard(next);
-      persist(next);
+      latest.current = next;
+      // measuring alone (other fonts on this device) isn't a change worth sending: save only once something was edited
+      if (edited.current) persist(next);
     }
   });
 
@@ -419,10 +453,13 @@ export default function CardEditor({ initial, tokens, name, brand, onSave, onRem
     if (!files?.length) return;
     setNote("Adding the photo…");
     try {
+      // the selected frame takes the first photo; the rest come in as photos of their own
+      let frame = one && !asBackground && (one.t === "shape" && one.shape !== "line" || one.t === "image") ? one : null;
       for (const f of Array.from(files)) {
         const pic = await addCardImage(f);
         setAdded((a) => ({ ...a, [pic.id]: pic.url }));
-        const target = one && !asBackground && (one.t === "shape" && one.shape !== "line" || one.t === "image") ? one : null;
+        const target = frame;
+        frame = null;
         if (asBackground) commit({ ...latest.current, bg: { ...latest.current.bg, image: pic.id, imageOpacity: latest.current.bg.imageOpacity ?? 1 } });
         else if (target) {
           // fill the selected frame: the photo takes its place, shape and size

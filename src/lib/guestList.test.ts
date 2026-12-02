@@ -40,6 +40,12 @@ describe("guest list and RSVP", () => {
     // an older reply doesn't overwrite a newer one
     expect(mergeRsvp(merged, { [m.code]: { replies: { f1: { status: "no", count: 0 } }, at: Date.parse("2026-11-01") } })).toBeNull();
     expect(invitedTo(merged, r)).toEqual(["f1", "f2"]);
+    // the open guest changes their answer to both functions and more people: none of it is cut down
+    const again = mergeRsvp(merged, {
+      "open-0123456789abcdef": { name: "Asha", phone: "9847012345", replies: { f1: { status: "yes", count: 4 }, f2: { status: "yes", count: 4 } }, at: Date.parse("2026-12-03") },
+    })!;
+    const asha = again.guestList!.guests.find((g) => g.source === "rsvp")!;
+    expect([asha.invited, asha.fns, asha.reply?.f1?.count]).toEqual([4, ["f1", "f2"], 4]);
   });
 
   it("sends the server only names, party sizes and functions, and keeps guests off the shared proposal", () => {

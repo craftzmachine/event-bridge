@@ -9,6 +9,7 @@ import { AUTO_STYLES, type AutoStyle } from "../../lib/autoLayout";
 import { ROOM_MAX, ROOM_MIN, emptyLayout } from "../../lib/layout";
 import { roomForGuests, roomFromVenue, wizardLayout, wizardToFit, type WizardOptions } from "../../lib/planWizard";
 import TemplateGallery, { PlanThumb } from "./Templates";
+import NumInput from "./NumInput";
 
 type Step = 0 | 1 | 2;
 const STEPS = ["The room", "The style", "The guests"];
@@ -87,11 +88,11 @@ export default function StartWizard({ p, onPick }: { p: Proposal; onPick: (l: Ve
               ))}
               {roomChoice("typed", "I know the size", (
                 <span className="flex flex-wrap items-center gap-2 text-sm">
-                  <input type="number" aria-label="Width in metres" min={ROOM_MIN} max={ROOM_MAX} value={typed.w} className="w-20 rounded-sm border border-line bg-card px-2 py-1"
-                    onChange={(e) => { setTyped({ ...typed, w: Math.max(ROOM_MIN, Math.min(ROOM_MAX, Number(e.target.value) || ROOM_MIN)) }); resetGrow(); }} />
+                  <NumInput aria-label="Width in metres" min={ROOM_MIN} max={ROOM_MAX} value={typed.w} className="w-20 rounded-sm border border-line bg-card px-2 py-1"
+                    onChange={(w) => { setTyped((t) => ({ ...t, w })); resetGrow(); }} />
                   ×
-                  <input type="number" aria-label="Length in metres" min={ROOM_MIN} max={ROOM_MAX} value={typed.h} className="w-20 rounded-sm border border-line bg-card px-2 py-1"
-                    onChange={(e) => { setTyped({ ...typed, h: Math.max(ROOM_MIN, Math.min(ROOM_MAX, Number(e.target.value) || ROOM_MIN)) }); resetGrow(); }} />
+                  <NumInput aria-label="Length in metres" min={ROOM_MIN} max={ROOM_MAX} value={typed.h} className="w-20 rounded-sm border border-line bg-card px-2 py-1"
+                    onChange={(h) => { setTyped((t) => ({ ...t, h })); resetGrow(); }} />
                   metres
                 </span>
               ))}
@@ -126,8 +127,8 @@ export default function StartWizard({ p, onPick }: { p: Proposal; onPick: (l: Ve
           {step === 2 && (
             <label className="grid max-w-xs gap-1 text-sm text-ink">
               How many guests?
-              <input type="number" min={1} max={5000} value={guests} className="rounded-sm border border-line bg-card px-2 py-1.5"
-                onChange={(e) => { setGuests(Math.max(1, Math.min(5000, Math.round(Number(e.target.value) || 1)))); resetGrow(); }} />
+              <NumInput whole min={1} max={5000} value={guests} className="rounded-sm border border-line bg-card px-2 py-1.5"
+                onChange={(n) => { setGuests(n); resetGrow(); }} />
               <span className="text-xs text-stone">{startGuests !== guests ? `The wedding has ${startGuests}.` : "From the guest list and the proposal."}</span>
             </label>
           )}

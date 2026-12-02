@@ -213,12 +213,16 @@ export function mergeRsvp(p: Proposal, incoming: Record<string, WireReply> | und
   const guests = list.guests.map((g) => {
     const raw = incoming[g.code];
     if (!raw) return g;
-    const r = cleanReply(raw, invitedTo(p, g), g.invited, meals);
+    // someone who answered the open link can change their answer to more functions or more people, so their reply is
+    // checked against everything the open link offers, not against their first answer
+    const open = isOpenKey(g.code);
+    const r = open ? cleanReply(raw, fnIds, PARTY_MAX, meals) : cleanReply(raw, invitedTo(p, g), g.invited, meals);
     if (!r) return g;
     const at = new Date(r.at).toISOString();
     if (g.repliedAt && g.repliedAt >= at) return g;
     changed = true;
-    return { ...g, reply: r.replies, meal: r.meal, dietary: r.dietary, note: r.note ?? g.note, repliedAt: at };
+    const reshaped = open ? { invited: Math.max(1, ...Object.values(r.replies).map((x) => x.count)), fns: Object.keys(r.replies) } : {};
+    return { ...g, ...reshaped, reply: r.replies, meal: r.meal, dietary: r.dietary, note: r.note ?? g.note, repliedAt: at };
   });
   for (const [key, raw] of Object.entries(incoming)) {
     if (!isOpenKey(key) || byCode.has(key)) continue;

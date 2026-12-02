@@ -13,6 +13,7 @@ import { colourLegend, guestOf, normalise, tablesOf, toneFor } from "../lib/seat
 import LayoutEditor from "./LayoutEditor";
 import HelpButton from "./help/HelpButton";
 import { usePlanView } from "./layout/planView";
+import { inOverlay } from "../lib/edit3d";
 
 const SeatingBoard = lazy(() => import("./SeatingBoard"));
 const Plan3D = lazy(() => import("./layout/Plan3D"));
@@ -79,7 +80,7 @@ export default function VenuePlan({ p, mode, onUpdate, tutorial: startOn = false
     const change = () => setFull(document.fullscreenElement && document.fullscreenElement === root.current ? "native" : (f) => (f === "native" ? null : f));
     const key = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      if (t?.closest?.("input, textarea, select, [contenteditable]") || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (t?.closest?.("input, textarea, select, [contenteditable]") || inOverlay(t, root.current) || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === "f" || e.key === "F") {
         e.preventDefault();
         void toggleFull();
@@ -170,7 +171,7 @@ export default function VenuePlan({ p, mode, onUpdate, tutorial: startOn = false
         <LayoutEditor key={fn.id} p={p} fnId={fn.id} onSave={(l) => onUpdate((cur) => setLayout(cur, fn.id, l))} onEvent={emit} full={isFull} tutorial={!!tut?.active} />
       ) : (
         <Suspense fallback={<Loading label="Opening seating…" />}>
-          <SeatingBoard key={fn.id} p={p} fnId={fn.id} onUpdate={onUpdate} full={isFull} />
+          <SeatingBoard key={fn.id} p={p} fnId={fn.id} onUpdate={onUpdate} full={isFull} layoutHref={standalone ? `#/plans/${p.id}/layout` : `#/events/${p.id}/layout`} />
         </Suspense>
       )}
       {tut && <PlanTutorial state={tut} onChange={setTutorial} onClose={() => setTutorial(null)} />}

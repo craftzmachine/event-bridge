@@ -28,7 +28,7 @@ import type { Tone } from "./PlanCanvas";
 import { usePlanView } from "./planView";
 import Decor3DPanel from "./Decor3DPanel";
 import { GRID, KINDS, isTable, snap } from "../../lib/layout";
-import { duplicateItems, isTypingTarget, moveTo, nudge, removeItems, resizeTo, rotateGroup, rotateTo, setSeats, TOOLS_3D, toolForKey, type Tool3D } from "../../lib/edit3d";
+import { duplicateItems, inOverlay, isTypingTarget, moveTo, nudge, removeItems, resizeTo, rotateGroup, rotateTo, setSeats, TOOLS_3D, toolForKey, type Tool3D } from "../../lib/edit3d";
 
 const TOOL_ICON: Record<Tool3D, string> = { select: "⬚", move: "✥", rotate: "⟳", resize: "⤡", zoom: "🔍" };
 type Pick = (itemId: string | undefined, e: ThreeEvent<MouseEvent>) => void;
@@ -212,7 +212,8 @@ export default function Plan3D({ layout, title, seatTone, seatName, full = false
   useEffect(() => {
     if (!editable || photo || preset === "walk") return;
     const key = (e: KeyboardEvent) => {
-      if (isTypingTarget(e.target) || e.altKey) return;
+      // the help drawer, a dialog or the Style panel keep their keys (Esc, arrows, Delete) to themselves
+      if (isTypingTarget(e.target) || e.altKey || inOverlay(e.target) || (e.target as Element | null)?.closest?.('[role="region"]')) return;
       const mod = e.ctrlKey || e.metaKey;
       const k = e.key.toLowerCase();
       let handled = true;
@@ -844,6 +845,8 @@ function DanceFloor({ p, onPick }: { p: Part; onPick?: Pick }) {
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
   }, [p.w, p.d]);
+  // a material doesn't free its map: each resize would otherwise leave the old texture on the GPU
+  useEffect(() => () => tex.dispose(), [tex]);
   return (
     <mesh position={[p.x, p.y, p.z]} rotation-y={p.rotY} receiveShadow onClick={onPick ? (e) => onPick(p.itemId, e) : undefined}>
       <boxGeometry args={[p.w, p.h, p.d]} />
@@ -1051,6 +1054,8 @@ function Labels({ scene }: { scene: Scene3D }) {
       }),
     [scene.labels],
   );
+  // every 3D edit rebuilds the labels: free the old textures
+  useEffect(() => () => sprites.forEach((s) => s.t.dispose()), [sprites]);
   return (
     <>
       {sprites.map(({ l, t, scale }, i) => (

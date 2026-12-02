@@ -1,4 +1,4 @@
-import { takeIntent, toast } from "../lib/toast";
+import { useIntent, toast } from "../lib/toast";
 import { useEffect, useRef, useState } from "react";
 import EmptyState from "../components/EmptyState";
 import { createPortal } from "react-dom";
@@ -26,10 +26,8 @@ export default function Vendors() {
   const [category, setCategory] = useState("");
   const [area, setArea] = useState("");
   const [editing, setEditing] = useState<Vendor | null>(null);
-  // Ctrl+K's action (#/…?new) opens the form once
-  useEffect(() => {
-    if (takeIntent("new")) setEditing(blank());
-  }, []);
+  // Ctrl+K's action (#/…?new) opens the form
+  useIntent("new", () => setEditing(blank()));
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [msg, setMsg] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
