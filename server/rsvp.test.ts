@@ -4,7 +4,7 @@ import { memoryFiles, memoryKv } from "./store";
 import { run, type Deps, type Handler } from "./deps";
 import { hashPassword } from "./passwords";
 import { staffLogin } from "./visualize";
-import { rsvpLinks, rsvpRespond, validateInvite } from "./rsvp";
+import { phoneKey, rsvpLinks, rsvpRespond, validateInvite } from "./rsvp";
 
 // test-only account
 const STAFF = "staff@studio.test";
@@ -72,6 +72,16 @@ describe("rsvp", () => {
     expect(unknown.body.error).toBe(wrong.body.error);
     // a personal-only invitation refuses the bare link
     expect((await call(rsvpRespond, "/api/rsvp", { method: "POST", json: { token } })).status).toBe(404);
+  });
+
+  it("shows a household only the functions they're invited to, and keeps line breaks in the story", async () => {
+    const { token } = await create({ story: "We met in college.\n\nThe rest is history." });
+    const rahul = await call(rsvpRespond, "/api/rsvp", { method: "POST", json: { token, code: "XYZ2345678" } });
+    expect(rahul.body.invite.fns.map((f: { id: string }) => f.id)).toEqual(["f2"]);
+    expect(JSON.stringify(rahul.body)).not.toContain("Sangeet");
+    expect(rahul.body.invite.story).toBe("We met in college.\n\nThe rest is history.");
+    expect(validateInvite({ ...invite(), fns: Array.from({ length: 13 }, (_, i) => ({ id: `f${i}`, label: "x", date: "2027-02-14", venue: "" })) })).toHaveProperty("error");
+    expect(phoneKey("+91 98765 43210")).toBe(phoneKey("098765-43210"));
   });
 
   it("cleans replies to what the household was invited to, and staff read them back", async () => {

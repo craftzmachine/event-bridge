@@ -1,6 +1,7 @@
 // Packages: ready-made starting points for a proposal. The team's come from public/config/packages.json;
 // a planner's own ("Save as package") are kept on their device.
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { putBack } from "../lib/toast";
 import type { Brand, Proposal, ProposalPackage } from "../types";
 import { newProposal, uid } from "./proposals";
 
@@ -59,6 +60,22 @@ export function proposalFromPackage(pk: ProposalPackage, brand: Brand, takenRefs
 
 export function usePackages() {
   const [mine, setMine] = useState<ProposalPackage[]>(read);
+  // another tab saved or removed one
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === KEY) setMine(read());
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+  /** puts a removed package back where it was (Undo) */
+  const restore = useCallback((pk: ProposalPackage, index: number) => {
+    setMine((l) => {
+      const next = putBack(l, pk, index);
+      write(next);
+      return next;
+    });
+  }, []);
   const save = useCallback((pk: ProposalPackage) => {
     setMine((l) => {
       const next = [pk, ...l.filter((x) => x.id !== pk.id)];
@@ -73,5 +90,5 @@ export function usePackages() {
       return next;
     });
   }, []);
-  return { mine, save, remove };
+  return { mine, save, remove, restore };
 }

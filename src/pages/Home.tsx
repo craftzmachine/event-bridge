@@ -165,9 +165,10 @@ export default function Home({
           <PackagePicker
             mine={packages.mine}
             onRemove={(id) => {
-              const pk = packages.mine.find((x) => x.id === id);
+              const at = packages.mine.findIndex((x) => x.id === id);
+              const pk = packages.mine[at];
               packages.remove(id);
-              if (pk) toast(`Deleted the package “${pk.name}”.`, { undo: () => packages.save(pk) });
+              if (pk) toast(`Deleted the package “${pk.name}”.`, { undo: () => packages.restore(pk, at) });
             }}
             onClose={() => setPicking(false)}
             onUse={(pk) => {

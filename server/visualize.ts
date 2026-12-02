@@ -172,7 +172,7 @@ export async function shares(req: Request, d: Deps) {
       const token = decrypt(d.env.fileKey, Buffer.from(r.tokenEnc, "base64")).toString();
       await d.kv.del(shareKey(id), tokenKey(d, token));
       await d.files.del([filePath(id, "original"), filePath(id, "view")]);
-      bundleCache.delete(id);
+      dropBundle(id);
     }
     await d.kv.zrem(ALL, id);
     return json(200, { ok: true });
@@ -197,7 +197,7 @@ export async function shares(req: Request, d: Deps) {
     const data = Buffer.from(JSON.stringify(check.portal));
     await d.files.put(filePath(r.id, "original"), encrypt(d.env.fileKey, data));
     await d.files.put(filePath(r.id, "view"), encrypt(d.env.fileKey, packPage(check.portal)));
-    bundleCache.delete(r.id);
+    dropBundle(r.id);
     // re-read just before writing, so a view or an answer in between isn't lost
     const latest = (await d.kv.get<ShareRecord>(shareKey(r.id))) ?? r;
     const next: ShareRecord = { ...latest, size: data.length, updatedAt: d.now() };
@@ -324,6 +324,9 @@ export async function unlock(req: Request, d: Deps) {
 
 // decrypted bundles are reused while the same function instance stays warm
 const bundleCache = new Map<string, Buffer>();
+const dropBundle = (id: string) => {
+  for (const k of bundleCache.keys()) if (k.startsWith(`${id}:`)) bundleCache.delete(k);
+};
 
 /** The share this viewer session may see right now: bound to that share, not expired, not revoked. */
 async function liveShare(req: Request, d: Deps) {
@@ -338,12 +341,15 @@ async function liveShare(req: Request, d: Deps) {
 
 async function viewable(req: Request, d: Deps) {
   const { id, r, session } = await liveShare(req, d);
-  let data = bundleCache.get(id);
+  // keyed by version too: a portal refreshed through another instance has a newer updatedAt, so this one reloads it
+  const key = `${id}:${r.updatedAt ?? 0}:${r.size ?? 0}`;
+  let data = bundleCache.get(key);
   if (!data) {
     const enc = await d.files.get(filePath(id, "view"));
     if (!enc) throw new HttpError(410, "This proposal is no longer available.", { reason: "gone" });
     data = decrypt(d.env.fileKey, enc);
-    bundleCache.set(id, data);
+    dropBundle(id);
+    bundleCache.set(key, data);
     if (bundleCache.size > 4) bundleCache.delete(bundleCache.keys().next().value as string);
   }
   return { r, session, bundle: unpack(data) };

@@ -73,6 +73,14 @@ const isCode = (s: unknown): s is string => typeof s === "string" && /^[2-9A-HJK
 const isFnId = (s: unknown): s is string => typeof s === "string" && /^[A-Za-z0-9_-]{0,64}$/.test(s);
 const isDate = (s: unknown): s is string => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
 const text = (s: unknown, n: number) => (typeof s === "string" ? s.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, n) : "");
+/** text that keeps its line breaks (the message and story are shown with white-space: pre-line) */
+const lines = (s: unknown, n: number) =>
+  typeof s === "string" ? s.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, n) : "";
+/** an Indian mobile typed with or without +91 / 0 gives the same digits, so one phone is one open reply */
+export const phoneKey = (phone: string) => {
+  const d = phone.replace(/\D/g, "");
+  return d.length === 12 && d.startsWith("91") ? d.slice(2) : d.length === 11 && d.startsWith("0") ? d.slice(1) : d;
+};
 const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
 // the invitation's designed parts; mirrored in src/lib/invite.ts, keep both in step
 const DESIGNS = ["kasavu", "floral", "temple", "minimal"];
@@ -97,7 +105,10 @@ export function validateInvite(raw: unknown): { invite: Invite } | { error: stri
     }
   }
   if (!isObj(x)) return { error: "The invitation didn't arrive complete." };
-  const fns = Array.isArray(x.fns) ? x.fns.slice(0, FNS_MAX).filter(isObj) : [];
+  // the cap applies however it arrived (the Studio sends an object, not a string)
+  if (typeof raw !== "string" && JSON.stringify(x).length > INVITE_MAX_BYTES) return { error: "The guest list is too large to share." };
+  if (Array.isArray(x.fns) && x.fns.length > FNS_MAX) return { error: `An invitation can list at most ${FNS_MAX} functions.` };
+  const fns = Array.isArray(x.fns) ? x.fns.filter(isObj) : [];
   const cleanFns = fns
     .filter((f) => isFnId(f.id))
     .map((f) => ({
@@ -128,7 +139,7 @@ export function validateInvite(raw: unknown): { invite: Invite } | { error: stri
     invite: {
       title: text(x.title, 160) || "Our wedding",
       host: text(x.host, 120),
-      ...(text(x.message, 1000) ? { message: text(x.message, 1000) } : {}),
+      ...(lines(x.message, 1000) ? { message: lines(x.message, 1000) } : {}),
       ...(isDate(x.deadline) ? { deadline: x.deadline } : {}),
       meals,
       open: x.open === true,
@@ -136,7 +147,7 @@ export function validateInvite(raw: unknown): { invite: Invite } | { error: stri
       ...(x.design !== undefined ? { design: DESIGNS.includes(x.design as string) ? (x.design as string) : "kasavu" } : {}),
       ...(Array.isArray(x.couple) && (text(x.couple[0], 60) || text(x.couple[1], 60)) ? { couple: [text(x.couple[0], 60), text(x.couple[1], 60)] as [string, string] } : {}),
       ...(text(x.headline, 120) ? { headline: text(x.headline, 120) } : {}),
-      ...(text(x.story, 1500) ? { story: text(x.story, 1500) } : {}),
+      ...(lines(x.story, 1500) ? { story: lines(x.story, 1500) } : {}),
       ...(text(x.dress, 200) ? { dress: text(x.dress, 200) } : {}),
       ...(x.card !== undefined && validateCard(x.card) ? { card: validateCard(x.card)! } : {}),
       fns: cleanFns,
@@ -233,7 +244,8 @@ export async function rsvpLinks(req: Request, d: Deps) {
     const r = await d.kv.get<RsvpRecord>(recKey(id));
     if (r) {
       const token = decrypt(d.env.fileKey, Buffer.from(r.tokenEnc, "base64")).toString();
-      // replies are kept until the link record goes, so a planner who turns it off by mistake hasn't lost them in Studio
+      // without the record the replies can't be read any more (they expire with their TTL), so the Studio fetches and
+      // merges them just before it turns a link off
       await d.kv.del(recKey(id), tokKey(d, token));
     }
     await d.files.del([imagesPath(id)]);
@@ -258,6 +270,9 @@ export async function rsvpLinks(req: Request, d: Deps) {
     const next: RsvpRecord = { ...r, inviteEnc: sealInvite(d, check.invite), updatedAt: now };
     await storePics(r.id);
     await d.kv.set(recKey(r.id), next, LINK_DAYS * 86400);
+    // the guests' link lives as long as the record: refresh its expiry too
+    const token = decrypt(d.env.fileKey, Buffer.from(r.tokenEnc, "base64")).toString();
+    await d.kv.set(tokKey(d, token), r.id, LINK_DAYS * 86400);
     return json(200, { rsvp: forStaff(d, next) });
   }
 
@@ -304,7 +319,9 @@ export async function rsvpRespond(req: Request, d: Deps) {
   if (code !== null && !guest) throw new HttpError(404, GONE);
   if (code === null && !invite.open) throw new HttpError(404, "This invitation is personal. Please use the link sent to you.");
 
-  const { guests: _all, ...publicInvite } = invite;
+  const { guests: _all, ...everyone } = invite;
+  // a personal link shows only the functions that household is invited to (an older list with none shows them all)
+  const publicInvite = guest && guest.fns.length ? { ...everyone, fns: everyone.fns.filter((f) => guest.fns.includes(f.id)) } : everyone;
   const closed = !!invite.deadline && new Date(`${invite.deadline}T23:59:59+05:30`).getTime() < d.now();
 
   if (!saving) {
@@ -333,12 +350,15 @@ export async function rsvpRespond(req: Request, d: Deps) {
     const phone = text(raw.phone, 20);
     if (!name) throw new HttpError(400, "Please enter your name.");
     if (!/^[+\d][\d\s-]{7,19}$/.test(phone)) throw new HttpError(400, "Please enter a phone number we can reach you on.");
-    const n = await d.kv.incr(openCount(r.id), LINK_DAYS * 86400);
-    if (n > RSVP_OPEN_MAX) throw new HttpError(429, "This invitation has reached its reply limit. Please contact the family directly.");
+    // one open reply per phone number on this link, so answering again replaces the earlier answer
+    who = `open-${keyedHash(d.env.sessionSecret, `${r.id}:${phoneKey(phone)}`).slice(0, 16)}`;
+    // only a new phone counts towards the limit; changing a reply doesn't use it up
+    if ((await d.kv.get(replyKey(r.id, who))) == null) {
+      const n = await d.kv.incr(openCount(r.id), LINK_DAYS * 86400);
+      if (n > RSVP_OPEN_MAX) throw new HttpError(429, "This invitation has reached its reply limit. Please contact the family directly.");
+    }
     reply.name = name;
     reply.phone = phone;
-    // one open reply per phone number on this link, so answering again replaces the earlier answer
-    who = `open-${keyedHash(d.env.sessionSecret, `${r.id}:${phone.replace(/\D/g, "")}`).slice(0, 16)}`;
   }
   await d.kv.set(replyKey(r.id, who), sealReply(d, reply), LINK_DAYS * 86400);
   await d.kv.zadd(whoSet(r.id), reply.at, who);
