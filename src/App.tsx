@@ -266,7 +266,7 @@ export default function App() {
                 <Settings onSaved={() => loadConfig().then(setConfig)} />
               </Suspense>
             ) : route === "dashboard" ? (
-              <Dashboard list={store.list} account={session.email} onOpen={setOpenId} onNew={() => startProposal()} />
+              <Dashboard list={store.list} store={store} account={session.email} onOpen={setOpenId} onNew={() => startProposal()} />
             ) : route === "venues" ? (
               <Venues onStartProposal={(v) => startProposal({ venue: v.name, location: v.area })} />
             ) : (

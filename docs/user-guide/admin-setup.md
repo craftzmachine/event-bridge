@@ -17,6 +17,7 @@ Press **Save changes**. New proposals, PDFs and Excel files use them straight aw
 - Settings are saved **on this device**. Set up one device, then **Export settings** and **Import settings** on each colleague's device. The file carries the company details, catalogue and brand look.
 - A proposal shared as a **web page** shows the logo published with the site, not one uploaded in Settings. PDFs and Excel files use your uploaded logo.
 - The **Set up Event Bridge** card on the Dashboard ticks off company details, catalogue, first enquiry, first proposal and first share as you go.
+- **Try with a sample wedding** on that card adds one sample wedding (Anjali & Rahul, about six weeks away) with guests and replies, payments, a checklist, floor plans, an RSVP card, two enquiries, four vendors, team tasks and expenses, so you can explore every app. **Remove sample data** takes out only those records; your own data stays.
 - If a saved setting stops being valid (for example after the site's files change), it's set aside with a message at the top of Settings rather than stopping the app.
 
 ## Building your catalogue quickly
