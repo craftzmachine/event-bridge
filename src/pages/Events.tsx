@@ -27,6 +27,10 @@ import ClientAnswer from "../components/ClientAnswer";
 import SentQuestionnaires from "../components/SentQuestionnaires";
 import GuestList from "../components/GuestList";
 import VenuePlan from "../components/VenuePlan";
+import { DANGER, allEvents } from "../lib/masterDelete";
+
+// the master delete dialog loads only when asked for
+const MasterDelete = lazy(() => import("../components/MasterDelete"));
 
 // the event's ledger is part of the (lazy) expenses page
 const EventLedger = lazy(() => import("./Expenses").then((m) => ({ default: m.EventLedger })));
@@ -58,21 +62,29 @@ export default function Events({ path, store, account, onOpen }: { path: string[
   return p ? (
     <Workspace p={p} tab={(TABS.find((t) => t.id === path[1])?.id ?? "overview") as Tab} store={store} account={account} onOpen={onOpen} />
   ) : (
-    <Index list={store.list} />
+    <Index list={store.list} remove={store.remove} />
   );
 }
 
 // ---- #/events ------------------------------------------------------------------------------------------------
 
-function Index({ list }: { list: Proposal[] }) {
+function Index({ list, remove }: { list: Proposal[]; remove: (id: string) => void }) {
   const { catalog } = useConfig();
   const [tab, setTab] = useState<EventsTab>("upcoming");
   const [q, setQ] = useState("");
+  const [clean, setClean] = useState(false);
   const today = todayISO();
+  const everyEvent = allEvents(list, today);
   const shown = eventsFor(list, tab, today).filter((p) => matchesSearch(p, q));
   return (
     <div className="ev-page">
-      <PageHeader help="events" crumbs={[{ label: "Dashboard", href: "#/dashboard" }, { label: "Events" }]} title="Events" subtitle="Every wedding in play: accepted proposals and anything with a date." tour="events-page" />
+      <PageHeader help="events" crumbs={[{ label: "Dashboard", href: "#/dashboard" }, { label: "Events" }]} title="Events" subtitle="Every wedding in play: accepted proposals and anything with a date." tour="events-page"
+        actions={everyEvent.length ? <button type="button" className="btn-ghost" style={DANGER} onClick={() => setClean(true)}>Clean sheet…</button> : undefined} />
+      {clean && (
+        <Suspense fallback={null}>
+          <MasterDelete events={everyEvent} title="Clean sheet: delete every event" remove={remove} onClose={() => setClean(false)} onDone={() => setClean(false)} />
+        </Suspense>
+      )}
       <main className="ev-main">
         <div className="ev-filters">
           <div className="seg" role="group" aria-label="Show">
@@ -136,6 +148,7 @@ function Workspace({ p, tab, store, account, onOpen }: { p: Proposal; tab: Tab; 
       })
       .catch(() => {});
   }, [portalId, p.id]);
+  const [del, setDel] = useState(false);
   const setPatch = (patch: Partial<Proposal> | ((cur: Proposal) => Partial<Proposal>)) => update((cur) => ({ ...cur, ...(typeof patch === "function" ? patch(cur) : patch) }));
 
   return (
@@ -148,6 +161,7 @@ function Workspace({ p, tab, store, account, onOpen }: { p: Proposal; tab: Tab; 
           <>
             {wa && <a className="btn-ghost" href={waLink(wa, `Dear ${p.client.name || "there"}, this is ${brand.company}.`)} target="_blank" rel="noopener noreferrer">WhatsApp client</a>}
             <button type="button" className="btn-primary" onClick={() => onOpen(p.id)}>Open in Studio</button>
+            <button type="button" className="btn-ghost" style={DANGER} onClick={() => setDel(true)}>Delete event…</button>
           </>
         }
       >
@@ -172,6 +186,11 @@ function Workspace({ p, tab, store, account, onOpen }: { p: Proposal; tab: Tab; 
         )}
         {tab === "proposal" && <ProposalSummary p={p} onOpen={onOpen} />}
       </main>
+      {del && (
+        <Suspense fallback={null}>
+          <MasterDelete events={[p]} title="Delete this event" remove={store.remove} onClose={() => setDel(false)} onDone={() => { setDel(false); location.hash = "#/events"; }} />
+        </Suspense>
+      )}
     </div>
   );
 }

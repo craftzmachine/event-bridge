@@ -121,6 +121,7 @@ export const HELP: HelpTopic[] = [
     faqs: [
       { q: "How do payment milestones work?", a: "Unless you set your own plan, 70% is due on booking and 30% a week before the first event date, as shares of the total including GST. Payments you record are applied to the milestones in order, and each one gets a numbered receipt." },
       { q: "Can the family see the checklist?", a: "Only the tasks marked for the family, and only through their client portal. The team's tasks, the coordination sheet and the expenses stay internal." },
+      { q: "How do I delete an event completely?", a: "Delete event… in the wedding's workspace removes it with everything connected: the proposal, guests and RSVP replies, floor plans and seating, checklist, payments, expenses and advances, the CRM enquiry it came from and its team tasks, and it turns off its RSVP link and shared pages. Clean sheet… on the Events page does the same for every event. Both ask for the master password, and neither can be undone." },
     ],
     figure: "events",
     related: ["guests", "layout", "expenses", "portal"],
