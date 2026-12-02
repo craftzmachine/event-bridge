@@ -44,9 +44,10 @@ export async function loadSample(data: SampleData, store: ProposalStore) {
   add(TASKS_KEY, isTeamTask, data.tasks);
   add(FLOOR_PLANS_KEY, isFloorPlan, data.plans);
   try {
-    await putExpenses(data.expenses);
+    // an IndexedDB open held up by another tab can wait forever, which left the button busy: give up after 5 s
+    await Promise.race([putExpenses(data.expenses), new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 5000))]);
   } catch {
-    /* IndexedDB blocked: the sample works without its expenses */
+    /* IndexedDB blocked or slow: the sample works without its expenses */
   }
 }
 
