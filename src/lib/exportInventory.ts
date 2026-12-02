@@ -6,13 +6,14 @@ import type { Brand, VenueLayout } from "../types";
 import { inventory, planCounts, type InventoryRow } from "./inventory";
 import { renderPdf } from "./exportPdf";
 import { saveBlob } from "./files";
+import { fmtSize, unitText, type Unit } from "./units";
 import { safeFilePart, todayISO, formatDate } from "./format";
 
 const INK = "#2e2620";
 const MUTED = "#8e8377";
 const LINE = "#d8cfbf";
 
-export function buildInventoryDoc(title: string, venue: string, l: VenueLayout, brand: Pick<Brand, "company">, logo?: string, dated = todayISO()): TDocumentDefinitions {
+export function buildInventoryDoc(title: string, venue: string, l: VenueLayout, brand: Pick<Brand, "company">, logo?: string, dated = todayISO(), units: Unit = "m"): TDocumentDefinitions {
   const rows = inventory(l);
   const c = planCounts(l);
   const content: Content[] = [
@@ -29,7 +30,7 @@ export function buildInventoryDoc(title: string, venue: string, l: VenueLayout, 
         { text: [{ text: `${c.tables}`, bold: true }, " tables"] },
         { text: [{ text: `${c.chairs}`, bold: true }, " chairs"] },
         { text: [{ text: `${c.chairRows}`, bold: true }, " chair rows"] },
-        { text: [{ text: `${l.w} × ${l.h} m`, bold: true }, " room"] },
+        { text: [{ text: fmtSize(l.w, l.h, units), bold: true }, " room"] },
       ],
       fontSize: 10,
       margin: [0, 0, 0, 10],
@@ -40,7 +41,7 @@ export function buildInventoryDoc(title: string, venue: string, l: VenueLayout, 
         widths: ["*", 130, 40, 130],
         body: [
           [{ text: "Item", bold: true }, { text: "Size", bold: true }, { text: "Qty", bold: true, alignment: "right" }, { text: "Note", bold: true }],
-          ...rows.map((r: InventoryRow) => [r.item, r.size, { text: String(r.qty), alignment: "right" }, { text: r.note ?? "", color: MUTED }]),
+          ...rows.map((r: InventoryRow) => [r.item, unitText(r.size, units), { text: String(r.qty), alignment: "right" }, { text: r.note ?? "", color: MUTED }]),
         ],
       },
       layout: { hLineColor: () => LINE, vLineColor: () => LINE, hLineWidth: () => 0.5, vLineWidth: () => 0, paddingTop: () => 5, paddingBottom: () => 5 },
@@ -64,7 +65,7 @@ export function buildInventoryDoc(title: string, venue: string, l: VenueLayout, 
   };
 }
 
-export function buildInventoryWorkbook(title: string, venue: string, l: VenueLayout): ExcelJS.Workbook {
+export function buildInventoryWorkbook(title: string, venue: string, l: VenueLayout, units: Unit = "m"): ExcelJS.Workbook {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Inventory");
   ws.columns = [
@@ -76,17 +77,17 @@ export function buildInventoryWorkbook(title: string, venue: string, l: VenueLay
   ws.spliceRows(1, 0, [`Inventory — ${[title, venue].filter(Boolean).join(" · ")}`], []);
   ws.getRow(1).font = { bold: true, size: 14 };
   ws.getRow(3).font = { bold: true };
-  for (const r of inventory(l)) ws.addRow({ item: r.item, size: r.size, qty: r.qty, note: r.note ?? "" });
+  for (const r of inventory(l)) ws.addRow({ item: r.item, size: unitText(r.size, units), qty: r.qty, note: r.note ?? "" });
   return wb;
 }
 
-export async function downloadInventory(kind: "pdf" | "xlsx", title: string, venue: string, l: VenueLayout, brand: Brand) {
+export async function downloadInventory(kind: "pdf" | "xlsx", title: string, venue: string, l: VenueLayout, brand: Brand, units: Unit = "m") {
   const name = `Inventory_${safeFilePart(title) || "plan"}`;
   if (kind === "pdf") {
-    const blob = await renderPdf(brand, (logo) => buildInventoryDoc(title, venue, l, brand, logo));
+    const blob = await renderPdf(brand, (logo) => buildInventoryDoc(title, venue, l, brand, logo, undefined, units));
     saveBlob(blob, `${name}.pdf`);
     return;
   }
-  const buf = await buildInventoryWorkbook(title, venue, l).xlsx.writeBuffer();
+  const buf = await buildInventoryWorkbook(title, venue, l, units).xlsx.writeBuffer();
   saveBlob(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `${name}.xlsx`);
 }

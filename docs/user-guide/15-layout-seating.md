@@ -106,8 +106,9 @@ The **Counts** panel (right-hand side) totals tables by size and seats, chairs, 
 | Tool | What it does |
 |---|---|
 | **Realistic / Simple** | Realistic draws chairs with backrests, tablecloths with **numbered badges**, a chequered dance floor, the mandap's pillars and garland, the stage's skirt and steps, and soft shadows. Simple draws plain shapes. Your choice is remembered on this device |
-| **Rulers** | Metre rulers along the top and left that follow as you pan and zoom |
-| **📏 Measure** (or M) | Drag to measure any distance in metres; hold Shift to keep the line straight; Esc to finish |
+| **m · ft · cm** | Shows every length in metres, feet and inches, or centimetres: sizes, rulers, measurements, counts and printouts. Type a length in any unit (`60'`, `12' 6"`, `240 cm`) and it's converted. Plans are always saved in metres, so switching never changes them |
+| **Rulers** | Rulers along the top and left, in your unit, that follow as you pan and zoom |
+| **📏 Measure** (or M) | Drag to measure any distance in your unit; hold Shift to keep the line straight; Esc to finish |
 | **Minimap** | The small map in the corner: the red box is what's on screen; click or drag on it to jump there |
 | **▦ Grid of tables** | Add rows × columns of round tables, long tables or chair rows in one go, with the gap between them and seats each. They're placed in the middle of the view and selected, so you can drag them all into place |
 | **1·2·3 Renumber** | Numbers the tables "Table 1, 2, 3…" left to right, top to bottom (also in the right-click menu) |

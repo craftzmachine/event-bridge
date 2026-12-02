@@ -362,6 +362,7 @@ export const HELP: HelpTopic[] = [
       "Download seating PDF prints the floor plan, each table's guests and an A–Z list for the welcome desk.",
     ],
     tips: [
+      "m · ft · cm in the toolbar shows every length in metres, feet and inches (the way venues quote halls) or centimetres: the sizes, rulers, measurements, counts and printouts. Type a length in any unit, such as 60' or 12' 6\" or 240 cm, and it's converted. Plans are always saved in metres, so switching never changes them.",
       "Templates… covers the common seating styles: round tables, banquet long tables, family-style rows, U-shaped, horseshoe, serpentine, square tables, cocktail-style (mostly standing at high tables), lounge (sofas, armchairs, coffee tables) and mixed, plus the ceremony, sadya, reception and engagement plans. Each is sized for your guests.",
       "The Curved table (under Seating) builds horseshoes and serpentines: set its curve (30–180°) and whether chairs go on both edges or the outside only. A long table can also seat one side only (for a U or a head table) or all round (square tables).",
       "Standing cocktail tables, coffee tables and armchairs (a sofa size) dress cocktail and lounge areas; they aren't seats in the seating chart.",

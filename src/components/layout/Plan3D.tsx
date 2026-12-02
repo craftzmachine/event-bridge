@@ -26,6 +26,7 @@ import { decorPaints, moodLights, uplightSpots, type DecorPaints, type MoodLight
 import { saveBlob } from "../../lib/files";
 import type { Tone } from "./PlanCanvas";
 import { usePlanView } from "./planView";
+import { fmtLen, fmtSize, type Unit } from "../../lib/units";
 import Decor3DPanel from "./Decor3DPanel";
 import { GRID, KINDS, isTable, snap } from "../../lib/layout";
 import { duplicateItems, inOverlay, isTypingTarget, moveTo, nudge, removeItems, resizeTo, rotateGroup, rotateTo, setSeats, TOOLS_3D, toolForKey, type Tool3D } from "../../lib/edit3d";
@@ -1317,6 +1318,9 @@ function Gizmo({ items, room, sel, tool, orbit, busy, readout, onCommit }: {
   const { camera, gl, scene } = useThree();
   const proxy = useMemo(() => new THREE.Group(), []);
   const tcRef = useRef<TransformControls | null>(null);
+  // the readout is written from TransformControls' listeners, so it reads the unit through a ref
+  const units = useRef<Unit>("m");
+  units.current = usePlanView()[0].units;
   const live = useRef({ items, sel, tool, room, onCommit });
   live.current = { items, sel, tool, room, onCommit };
   const mods = useRef({ shift: false, alt: false });
@@ -1343,9 +1347,10 @@ function Gizmo({ items, room, sel, tool, orbit, busy, readout, onCommit }: {
     const show = () => {
       const t = live.current.tool;
       const one = chosen()[0];
-      if (t === "move") say(`x ${proxy.position.x.toFixed(2)} m · y ${proxy.position.z.toFixed(2)} m`);
+      const u = units.current;
+      if (t === "move") say(`x ${fmtLen(proxy.position.x, u)} · y ${fmtLen(proxy.position.z, u)}`);
       else if (t === "rotate") say(`${Math.round(turned())}°`);
-      else if (t === "resize" && one) say(`${(one.w * Math.abs(proxy.scale.x)).toFixed(2)} × ${(one.h * Math.abs(proxy.scale.z)).toFixed(2)} m`);
+      else if (t === "resize" && one) say(fmtSize(one.w * Math.abs(proxy.scale.x), one.h * Math.abs(proxy.scale.z), u));
     };
     const finish = () => {
       const s = start;

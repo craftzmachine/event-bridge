@@ -26,6 +26,8 @@ import { loadBackdrop, saveBackdrop, useBackdropUrl } from "../state/backdrops";
 import { SCALES, fits, orientationFor, pickScale, type Orientation, type Paper } from "../lib/scalePlan";
 import { calibrate, placeBackdrop, roomForBackdrop } from "../lib/backdrop";
 import NumInput from "./layout/NumInput";
+import LenInput from "./layout/LenInput";
+import { UNITS, fmtLen, fmtSize, parseLen, unitText } from "../lib/units";
 import { TOOLS_2D, inOverlay, isTypingTarget, toolForKey as toolForKey2D, type Gizmo2D } from "../lib/edit3d";
 
 const PlanCanvas = lazy(() => import("./layout/PlanCanvas"));
@@ -63,6 +65,7 @@ function Editor({ initial, p, fnId, onSave, onEvent, full, tutorial }: { initial
   const [menu, setMenu] = useState<Menu | null>(null);
   const [ghost, setGhost] = useState<{ kind: LayoutKind; x: number; y: number } | null>(null);
   const [view, setView] = usePlanView();
+  const units = view.units;
   // phones and tablets start with the hand (one finger pans); a mouse starts with box selection
   const [tool, setTool] = useState<"select" | "hand" | "measure" | "zoom">(() => (window.matchMedia?.("(pointer: coarse)").matches ? "hand" : "select"));
   // which handles the selection gets: Q all, W none (drag to move), E the rotate knob, R the resize handles
@@ -141,13 +144,14 @@ function Editor({ initial, p, fnId, onSave, onEvent, full, tutorial }: { initial
   };
   const onMeasured = (a: { x: number; y: number }, b: { x: number; y: number }) => {
     if (!calibrating || !layout.backdrop) return;
-    const answer = window.prompt(`You measured ${Math.hypot(b.x - a.x, b.y - a.y).toFixed(2)} m on the drawing. How long is it really, in metres?`);
+    const name = UNITS.find((u) => u.id === units)?.name;
+    const answer = window.prompt(`You measured ${fmtLen(Math.hypot(b.x - a.x, b.y - a.y), units)} on the drawing. How long is it really, in ${name}?`);
     setCalibrating(false);
     setTool("select");
-    const m = Number(answer?.replace(",", "."));
-    if (!answer || !(m > 0)) return setNote("Scale not changed.");
+    const m = answer ? parseLen(answer, units) : null;
+    if (!m || !(m > 0)) return setNote("Scale not changed.");
     commit({ ...layout, backdrop: calibrate(layout.backdrop, a, b, m) });
-    setNote(`Drawing scaled: that length is now ${m} m.`);
+    setNote(`Drawing scaled: that length is now ${fmtLen(m, units)}.`);
   };
   const patchItems = (ids: string[], fn: (it: LayoutItem) => LayoutItem) => setItems(layout.items.map((it) => (ids.includes(it.id) ? clampToRoom(fn(it), layout) : it)));
 
@@ -355,6 +359,11 @@ function Editor({ initial, p, fnId, onSave, onEvent, full, tutorial }: { initial
           <ToolBtn label="Zoom out" onClick={() => canvas.current?.zoomBy(0.8)}>−</ToolBtn>
           <ToolBtn label="Zoom in" onClick={() => canvas.current?.zoomBy(1.25)}>+</ToolBtn>
           <ToolBtn label="Fit the room" onClick={() => canvas.current?.fit()}>Fit</ToolBtn>
+          <span className="flex overflow-hidden rounded-sm border border-solid border-line" role="group" aria-label="Show lengths in">
+            {UNITS.map((u) => (
+              <ToolBtn key={u.id} bare label={`Show lengths in ${u.name}`} pressed={units === u.id} onClick={() => setView({ units: u.id })}>{u.label}</ToolBtn>
+            ))}
+          </span>
           <span className="flex overflow-hidden rounded-sm border border-solid border-line" role="group" aria-label="Edit tools" data-tutorial="edit-tools">
             {TOOLS_2D.map((t) => {
               const on = t.id === "zoom" ? tool === "zoom" : tool !== "zoom" && gizmo === t.id;
@@ -480,7 +489,7 @@ function Editor({ initial, p, fnId, onSave, onEvent, full, tutorial }: { initial
                   <button type="button" className="btn-ghost btn-sm" title="Resize the room to the drawing and move the drawing to the corner" onClick={() => commit(roomForBackdrop(layout))}>Fit the room to it</button>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-xs text-stone">
-                  <span className="mr-auto">{layout.backdrop.name ? `${layout.backdrop.name} · ` : ""}{layout.backdrop.w} × {layout.backdrop.h} m on the plan</span>
+                  <span className="mr-auto">{layout.backdrop.name ? `${layout.backdrop.name} · ` : ""}{fmtSize(layout.backdrop.w, layout.backdrop.h, units)} on the plan</span>
                   <button type="button" className="link-btn" disabled={saving} onClick={() => backdropFile.current?.click()}>{backdropUrl === "missing" ? "Upload it again" : "Replace"}</button>
                   <button type="button" className="link-btn link-danger" onClick={() => { setMoveBackdrop(false); setCalibrating(false); setBackdrop(null); }}>Remove</button>
                 </div>
@@ -518,7 +527,7 @@ function Editor({ initial, p, fnId, onSave, onEvent, full, tutorial }: { initial
                   try {
                     const { downloadScalePlan } = await import("../lib/exportScalePlan");
                     const backdropBlob = print.backdrop && layout.backdrop && !layout.backdrop.hidden ? await loadBackdrop(layout.backdrop.imageId) : undefined;
-                    const sc = await downloadScalePlan({ title: p.client.name || "Floor plan", venue: p.client.venue, layout, paper: print.paper, orientation: print.orientation, scale: print.scale, seatNumbers: print.seatNumbers, backdropBlob }, brand);
+                    const sc = await downloadScalePlan({ title: p.client.name || "Floor plan", venue: p.client.venue, layout, paper: print.paper, orientation: print.orientation, scale: print.scale, seatNumbers: print.seatNumbers, backdropBlob, units }, brand);
                     setNote(sc ? `Saved at 1:${sc}. Print at 100% (actual size) to keep the scale.` : "Saved, fitted to the page (the room is too big to print to scale on this paper).");
                   } catch (e) {
                     setNote((e as Error).message);
@@ -541,7 +550,7 @@ function Editor({ initial, p, fnId, onSave, onEvent, full, tutorial }: { initial
                 setSaving(true);
                 try {
                   const { downloadInventory } = await import("../lib/exportInventory");
-                  await downloadInventory(k, p.client.name || "Floor plan", p.client.venue, layout, brand);
+                  await downloadInventory(k, p.client.name || "Floor plan", p.client.venue, layout, brand, units);
                   emit("inventory");
                 } catch (e) {
                   setNote((e as Error).message);
@@ -663,8 +672,8 @@ function Editor({ initial, p, fnId, onSave, onEvent, full, tutorial }: { initial
           <section className="rounded-lg border border-line bg-card p-4">
             <h3 className="m-0 mb-3 text-sm font-medium text-ink-2">Room</h3>
             <div className="grid grid-cols-2 gap-2">
-              <NumField label="Width (m)" value={layout.w} min={ROOM_MIN} max={ROOM_MAX} onCommit={(w) => setRoom(w, layout.h)} />
-              <NumField label="Length (m)" value={layout.h} min={ROOM_MIN} max={ROOM_MAX} onCommit={(h) => setRoom(layout.w, h)} />
+              <LenField label="Width" value={layout.w} min={ROOM_MIN} max={ROOM_MAX} onCommit={(w) => setRoom(w, layout.h)} />
+              <LenField label="Length" value={layout.h} min={ROOM_MIN} max={ROOM_MAX} onCommit={(h) => setRoom(layout.w, h)} />
             </div>
             <dl className="m-0 mt-4 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-sm">
               <dt className="text-ink-2">Seats in the plan</dt><dd className="m-0 text-right tabular-nums text-ink">{capacity}</dd>
@@ -853,6 +862,7 @@ function ToolBtn({ label, children, onClick, disabled, pressed, bare, keys }: { 
 function Inspector({ it, onChange, onPreset, onDuplicate, onDelete, onLock }: { it: LayoutItem; onChange: (p: Partial<LayoutItem>) => void; onPreset: (s: { w: number; h: number; seats?: number; sides?: 1 | 2 | 4 }) => void; onDuplicate: () => void; onDelete: () => void; onLock: () => void }) {
   const k = KINDS[it.kind];
   const presets = SIZE_PRESETS[it.kind] ?? [];
+  const [{ units }] = usePlanView();
   return (
     <section className="rounded-lg border border-line bg-card p-4">
       <h3 className="m-0 mb-3 text-sm font-medium text-ink-2">{k.label}{it.locked ? " · locked" : ""}</h3>
@@ -863,8 +873,8 @@ function Inspector({ it, onChange, onPreset, onDuplicate, onDelete, onLock }: { 
         </label>
         {isTable(it) && <NumField label="Seats" value={it.seats ?? 0} min={1} max={SEATS_MAX[it.kind] ?? 24} step={1} onCommit={(n) => onChange({ seats: Math.round(n) })} />}
         <NumField label="Rotation (°)" value={it.rot} min={0} max={359} step={15} onCommit={(n) => onChange({ rot: ((Math.round(n) % 360) + 360) % 360 })} />
-        <NumField label={k.round ? "Diameter (m)" : it.kind === "curve" ? "Across (m)" : "Width (m)"} value={it.w} min={0.4} max={60} step={GRID} onCommit={(n) => onChange(k.round ? { w: n, h: n } : { w: n })} />
-        {!k.round && it.kind !== "curve" && <NumField label="Length (m)" value={it.h} min={0.1} max={60} step={GRID} onCommit={(n) => onChange({ h: n })} />}
+        <LenField label={k.round ? "Diameter" : it.kind === "curve" ? "Across" : "Width"} value={it.w} min={0.4} max={60} onCommit={(n) => onChange(k.round ? { w: n, h: n } : { w: n })} />
+        {!k.round && it.kind !== "curve" && <LenField label="Length" value={it.h} min={0.1} max={60} onCommit={(n) => onChange({ h: n })} />}
         {it.kind === "curve" && <NumField label="Curve (°)" value={arcOf(it)} min={ARC_MIN} max={ARC_MAX} step={15} onCommit={(n) => onChange({ arc: Math.round(n) })} />}
         {(it.kind === "rect" || it.kind === "curve") && (
           <label className="field col-span-2">
@@ -886,7 +896,7 @@ function Inspector({ it, onChange, onPreset, onDuplicate, onDelete, onLock }: { 
               return (
                 <button key={s.label} type="button" aria-pressed={on} onClick={() => onPreset(s)}
                   className={`rounded-sm border border-solid px-2 py-1 text-xs ${on ? "border-gold bg-gold-soft text-ink" : "border-line bg-paper text-ink-2 hover:border-gold"}`}>
-                  {s.label}
+                  {unitText(s.label, units)}
                 </button>
               );
             })}
@@ -920,6 +930,17 @@ function NumField({ label, value, min, max, step = 0.5, onCommit }: { label: str
   );
 }
 
+/** a labelled length box in the planner's unit (see LenInput) */
+function LenField({ label, value, min, max, onCommit }: { label: string; value: number; min: number; max: number; onCommit: (m: number) => void }) {
+  const [{ units }] = usePlanView();
+  return (
+    <label className="field">
+      <span>{label} ({units})</span>
+      <LenInput value={value} min={min} max={max} onChange={onCommit} />
+    </label>
+  );
+}
+
 /** "Add a grid of tables": kind, rows × columns, the gap between them and seats per table */
 function ArrayDialog({ onClose, onAdd }: { onClose: () => void; onAdd: (kind: LayoutKind, rows: number, cols: number, gapX: number, gapY: number, seats: number) => void }) {
   const [kind, setKind] = useState<LayoutKind>("round");
@@ -942,7 +963,7 @@ function ArrayDialog({ onClose, onAdd }: { onClose: () => void; onAdd: (kind: La
       <div className="grid grid-cols-2 gap-2">
         <NumField label="Rows" value={rows} min={1} max={30} step={1} onCommit={(n) => setRows(Math.round(n))} />
         <NumField label="Columns" value={cols} min={1} max={30} step={1} onCommit={(n) => setCols(Math.round(n))} />
-        <NumField label="Gap between (m)" value={gap} min={0} max={10} step={0.1} onCommit={setGap} />
+        <LenField label="Gap between" value={gap} min={0} max={10} onCommit={setGap} />
         <NumField label="Seats each" value={seats} min={1} max={SEATS_MAX[kind] ?? 24} step={1} onCommit={(n) => setSeats(Math.round(n))} />
       </div>
       <p className="m-0 text-xs text-stone">{rows * cols} {rows * cols === 1 ? "item" : "items"} · {rows * cols * seats} seats, placed in the middle of the view. The gap is between chairs.</p>

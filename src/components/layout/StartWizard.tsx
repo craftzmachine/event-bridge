@@ -10,12 +10,17 @@ import { ROOM_MAX, ROOM_MIN, emptyLayout } from "../../lib/layout";
 import { roomForGuests, roomFromVenue, wizardLayout, wizardToFit, type WizardOptions } from "../../lib/planWizard";
 import TemplateGallery, { PlanThumb } from "./Templates";
 import NumInput from "./NumInput";
+import LenInput from "./LenInput";
+import { usePlanView } from "./planView";
+import { UNITS, fmtSize } from "../../lib/units";
 
 type Step = 0 | 1 | 2;
 const STEPS = ["The room", "The style", "The guests"];
 type RoomFrom = "venue" | "typed" | "guests";
 
 export default function StartWizard({ p, onPick }: { p: Proposal; onPick: (l: VenueLayout) => void }) {
+  const [{ units }] = usePlanView();
+  const unitName = UNITS.find((u) => u.id === units)?.name ?? "metres";
   const { venues } = useConfig();
   const list = venues.venues;
   const startGuests = Math.max(confirmedHeadcount(p), p.client.guests ?? 0) || 100;
@@ -81,19 +86,19 @@ export default function StartWizard({ p, onPick }: { p: Proposal; onPick: (l: Ve
                   </select>
                   <span className="text-xs text-stone">
                     {fromVenue
-                      ? `${fromVenue.space}: ${fromVenue.w} × ${fromVenue.h} m, ${fromVenue.from === "area" ? "from its stated size" : "estimated from its capacity"}. Check it on site.`
+                      ? `${fromVenue.space}: ${fmtSize(fromVenue.w, fromVenue.h, units)}, ${fromVenue.from === "area" ? "from its stated size" : "estimated from its capacity"}. Check it on site.`
                       : "This venue doesn't list a size or capacity, so the room will be sized for your guests."}
                   </span>
                 </span>
               ))}
               {roomChoice("typed", "I know the size", (
                 <span className="flex flex-wrap items-center gap-2 text-sm">
-                  <NumInput aria-label="Width in metres" min={ROOM_MIN} max={ROOM_MAX} value={typed.w} className="w-20 rounded-sm border border-line bg-card px-2 py-1"
+                  <LenInput aria-label={`Width in ${unitName}`} min={ROOM_MIN} max={ROOM_MAX} value={typed.w} className="w-20 rounded-sm border border-line bg-card px-2 py-1"
                     onChange={(w) => { setTyped((t) => ({ ...t, w })); resetGrow(); }} />
                   ×
-                  <NumInput aria-label="Length in metres" min={ROOM_MIN} max={ROOM_MAX} value={typed.h} className="w-20 rounded-sm border border-line bg-card px-2 py-1"
+                  <LenInput aria-label={`Length in ${unitName}`} min={ROOM_MIN} max={ROOM_MAX} value={typed.h} className="w-20 rounded-sm border border-line bg-card px-2 py-1"
                     onChange={(h) => { setTyped((t) => ({ ...t, h })); resetGrow(); }} />
-                  metres
+                  {unitName}
                 </span>
               ))}
               {roomChoice("guests", "Size it for my guests", <span className="text-xs text-stone">The room grows until everyone has a seat.</span>)}
@@ -143,7 +148,7 @@ export default function StartWizard({ p, onPick }: { p: Proposal; onPick: (l: Ve
         <figure className="m-0 grid content-start gap-2" aria-live="polite">
           <div className="rounded-md border border-line bg-paper p-2"><PlanThumb layout={room} title="The plan so far" /></div>
           <figcaption className="text-xs text-ink-2">
-            {room.w} × {room.h} m · {result.tables} {style === "rows" ? "rows" : "tables"} · {result.seats} seats for {guests} guests
+            {fmtSize(room.w, room.h, units)} · {result.tables} {style === "rows" ? "rows" : "tables"} · {result.seats} seats for {guests} guests
             {result.short > 0 ? (
               <span className="mt-1 block text-danger-ink">{result.short} guests don't fit.</span>
             ) : (
@@ -152,7 +157,7 @@ export default function StartWizard({ p, onPick }: { p: Proposal; onPick: (l: Ve
           </figcaption>
           {bigger && (
             <button type="button" className="btn-ghost btn-sm justify-self-start" onClick={() => setGrown({ w: bigger.w, h: bigger.h })}>
-              Make the room bigger ({bigger.w} × {bigger.h} m)
+              Make the room bigger ({fmtSize(bigger.w, bigger.h, units)})
             </button>
           )}
         </figure>
@@ -160,7 +165,7 @@ export default function StartWizard({ p, onPick }: { p: Proposal; onPick: (l: Ve
 
       <div className="mt-5 flex flex-wrap gap-3 border-0 border-t border-solid border-line pt-4 text-sm">
         <button type="button" className="link-btn" aria-expanded={gallery} onClick={() => setGallery(!gallery)}>{gallery ? "Hide the templates" : "Or browse all templates"}</button>
-        <button type="button" className="link-btn" onClick={() => onPick(emptyLayout())}>Start with an empty 30 × 20 m room</button>
+        <button type="button" className="link-btn" onClick={() => onPick(emptyLayout())}>Start with an empty {fmtSize(30, 20, units)} room</button>
       </div>
       {gallery && (
         <div className="mt-4">

@@ -5,8 +5,11 @@ import type { VenueLayout } from "../../types";
 import { AUTO_STYLES, DEFAULT_TABLE, autoLayout, type AutoStyle } from "../../lib/autoLayout";
 import { SIZE_PRESETS, isTable } from "../../lib/layout";
 import NumInput from "./NumInput";
+import LenInput from "./LenInput";
+import { usePlanView } from "./planView";
 
 export default function AutoLayoutDialog({ layout, guests: start, onApply, onClose }: { layout: VenueLayout; guests: number; onApply: (l: VenueLayout, note: string) => void; onClose: () => void }) {
+  const [{ units }] = usePlanView();
   const [style, setStyle] = useState<AutoStyle>("rounds");
   const [guests, setGuests] = useState(start);
   const [size, setSize] = useState(0);
@@ -47,8 +50,8 @@ export default function AutoLayoutDialog({ layout, guests: start, onApply, onClo
         )}
         {style === "rows" && (
           <label className="field w-28">
-            <span>Centre aisle (m)</span>
-            <NumInput min={1} max={4} step={0.1} value={aisle} onChange={setAisle} />
+            <span>Centre aisle ({units})</span>
+            <LenInput min={1} max={4} value={aisle} onChange={setAisle} />
           </label>
         )}
       </div>
