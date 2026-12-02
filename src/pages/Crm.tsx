@@ -1,4 +1,4 @@
-import { takeIntent, toast } from "../lib/toast";
+import { useIntent, toast } from "../lib/toast";
 import { useEffect, useRef, useState } from "react";
 import EmptyState from "../components/EmptyState";
 import { createPortal } from "react-dom";
@@ -50,10 +50,8 @@ export default function Crm({ store, account, onOpen }: { store: Store; account:
   const [view, setView] = useState<View>("board");
   const [q, setQ] = useState("");
   const [editing, setEditing] = useState<Lead | null>(null);
-  // Ctrl+K's action (#/…?new) opens the form once
-  useEffect(() => {
-    if (takeIntent("new")) setEditing(blank(account));
-  }, []);
+  // Ctrl+K's action (#/…?new) opens the form
+  useIntent("new", () => setEditing(blank(account)));
   const [msg, setMsg] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const today = todayISO();

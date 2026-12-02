@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import type { VenueLayout } from "../../types";
 import { AUTO_STYLES, DEFAULT_TABLE, autoLayout, type AutoStyle } from "../../lib/autoLayout";
 import { SIZE_PRESETS, isTable } from "../../lib/layout";
+import NumInput from "./NumInput";
 
 export default function AutoLayoutDialog({ layout, guests: start, onApply, onClose }: { layout: VenueLayout; guests: number; onApply: (l: VenueLayout, note: string) => void; onClose: () => void }) {
   const [style, setStyle] = useState<AutoStyle>("rounds");
@@ -12,8 +13,9 @@ export default function AutoLayoutDialog({ layout, guests: start, onApply, onClo
   const [aisle, setAisle] = useState(1.5);
   const kind = DEFAULT_TABLE[style].kind;
   const sizes = style === "sadya" ? [] : (SIZE_PRESETS[kind] ?? []).filter((s) => s.seats);
-  const table = sizes[size] && sizes[size].seats ? { w: sizes[size].w, h: sizes[size].h, seats: sizes[size].seats! } : undefined;
-  const r = useMemo(() => autoLayout(layout, { style, guests, ...(table ? { table } : {}), aisle }), [layout, style, guests, table?.w, table?.h, table?.seats, aisle]);
+  // the preset's seating sides too (a square table seats all round)
+  const table = sizes[size] && sizes[size].seats ? { w: sizes[size].w, h: sizes[size].h, seats: sizes[size].seats!, ...(sizes[size].sides ? { sides: sizes[size].sides } : {}) } : undefined;
+  const r = useMemo(() => autoLayout(layout, { style, guests, ...(table ? { table } : {}), aisle }), [layout, style, guests, table?.w, table?.h, table?.seats, table?.sides, aisle]);
   const replaced = layout.items.filter(isTable).length;
   const unit = style === "rows" ? "rows" : "tables";
 
@@ -33,7 +35,7 @@ export default function AutoLayoutDialog({ layout, guests: start, onApply, onClo
       <div className="flex flex-wrap items-end gap-3 text-sm">
         <label className="field w-24">
           <span>Guests</span>
-          <input type="number" min={1} max={3000} value={guests} onChange={(e) => setGuests(Math.max(1, Math.round(Number(e.target.value) || 1)))} />
+          <NumInput whole min={1} max={3000} value={guests} onChange={setGuests} />
         </label>
         {sizes.length > 0 && (
           <label className="field">
@@ -46,7 +48,7 @@ export default function AutoLayoutDialog({ layout, guests: start, onApply, onClo
         {style === "rows" && (
           <label className="field w-28">
             <span>Centre aisle (m)</span>
-            <input type="number" min={1} max={4} step={0.1} value={aisle} onChange={(e) => setAisle(Math.max(1, Number(e.target.value) || 1.5))} />
+            <NumInput min={1} max={4} step={0.1} value={aisle} onChange={setAisle} />
           </label>
         )}
       </div>

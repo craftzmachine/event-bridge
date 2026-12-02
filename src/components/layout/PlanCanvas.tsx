@@ -284,7 +284,8 @@ const PlanCanvas = forwardRef<CanvasHandle, Props>(function PlanCanvas(props, re
       id: it.id,
       x: e.target.x(),
       y: e.target.y(),
-      others: new Map(ids.filter((x) => x !== it.id).map((x) => [x, { x: nodes.current.get(x)?.x() ?? 0, y: nodes.current.get(x)?.y() ?? 0 }])),
+      // locked items in the selection stay where they are
+      others: new Map(ids.filter((x) => x !== it.id && !layout.items.find((i) => i.id === x)?.locked).map((x) => [x, { x: nodes.current.get(x)?.x() ?? 0, y: nodes.current.get(x)?.y() ?? 0 }])),
     };
   };
   const onDragMove = (e: KonvaEventObject<DragEvent>, it: LayoutItem) => {

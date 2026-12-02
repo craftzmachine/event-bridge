@@ -18,7 +18,8 @@ const SIDE_TONE: Record<string, Tone> = { bride: "gold", groom: "ink2", both: "t
 /** a seat tone as its CSS token, for the legend dots */
 const TONE_VAR: Record<Tone, string> = { gold: "gold", ink2: "ink-2", taupe: "taupe", stone: "stone", danger: "danger", accent: "primary-accent" };
 
-export default function SeatingBoard({ p, fnId, onUpdate, full = false }: { p: Proposal; fnId: string; onUpdate: Update; full?: boolean }) {
+/** `layoutHref`: where "Open the layout" goes (a standalone floor plan lives under #/plans, not #/events) */
+export default function SeatingBoard({ p, fnId, onUpdate, full = false, layoutHref = `#/events/${p.id}/layout` }: { p: Proposal; fnId: string; onUpdate: Update; full?: boolean; layoutHref?: string }) {
   const { brand } = useConfig();
   const layout = p.layouts?.[fnId];
   const tables = useMemo(() => tablesOf(layout), [layout]);
@@ -118,7 +119,7 @@ export default function SeatingBoard({ p, fnId, onUpdate, full = false }: { p: P
 
   if (!layout || !tables.length)
     return (
-      <EmptyState icon="pin" title={layout ? "No tables in this plan" : "Draw the floor plan first"} actions={<a className="btn-primary" href={`#/events/${p.id}/layout`}>Open the layout</a>}>
+      <EmptyState icon="pin" title={layout ? "No tables in this plan" : "Draw the floor plan first"} actions={<a className="btn-primary" href={layoutHref}>Open the layout</a>}>
         Seating uses the tables on this function's floor plan. Add round tables, long tables or chair rows there, then come back to seat your guests.
       </EmptyState>
     );

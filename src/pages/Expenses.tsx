@@ -1,5 +1,5 @@
 import Loading from "../components/Loading";
-import { takeIntent } from "../lib/toast";
+import { useIntent } from "../lib/toast";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Proposal } from "../types";
 import { useConfig } from "../config/context";
@@ -187,10 +187,8 @@ function Index({ proposals, account }: { proposals: Proposal[]; account: string 
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [adding, setAdding] = useState(false);
-  // Ctrl+K's action (#/…?add) opens the form once
-  useEffect(() => {
-    if (takeIntent("add")) setAdding(true);
-  }, []);
+  // Ctrl+K's action (#/…?add) opens the form
+  useIntent("add", () => setAdding(true));
   const [q, setQ] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const refresh = () => {

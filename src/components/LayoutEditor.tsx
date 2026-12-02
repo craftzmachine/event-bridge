@@ -25,7 +25,8 @@ import { checkPlan } from "../lib/safety";
 import { loadBackdrop, saveBackdrop, useBackdropUrl } from "../state/backdrops";
 import { SCALES, fits, orientationFor, pickScale, type Orientation, type Paper } from "../lib/scalePlan";
 import { calibrate, placeBackdrop, roomForBackdrop } from "../lib/backdrop";
-import { TOOLS_2D, isTypingTarget, toolForKey as toolForKey2D, type Gizmo2D } from "../lib/edit3d";
+import NumInput from "./layout/NumInput";
+import { TOOLS_2D, inOverlay, isTypingTarget, toolForKey as toolForKey2D, type Gizmo2D } from "../lib/edit3d";
 
 const PlanCanvas = lazy(() => import("./layout/PlanCanvas"));
 
@@ -179,13 +180,18 @@ function Editor({ initial, p, fnId, onSave, onEvent, full, tutorial }: { initial
     setSel([it.id]);
     emit(`add:${kind}`);
   };
+  const isLocked = (id: string) => !!layout.items.find((i) => i.id === id)?.locked;
+  /** removes the selection; locked items stay (unlock them first) */
   const remove = (ids = sel) => {
-    if (!ids.length) return;
-    setItems(layout.items.filter((i) => !ids.includes(i.id)));
-    setSel([]);
+    const gone = ids.filter((id) => !isLocked(id));
+    if (gone.length < ids.length) setNote("Locked items stay put: unlock them to delete them.");
+    if (!gone.length) return;
+    setItems(layout.items.filter((i) => !gone.includes(i.id)));
+    setSel(sel.filter((id) => !gone.includes(id)));
   };
   const paste = (src: LayoutItem[], at?: { x: number; y: number }) => {
     if (!src.length) return;
+    if (layout.items.length + src.length > ITEMS_MAX) return setNote(`A plan holds up to ${ITEMS_MAX} items.`);
     const cx = src.reduce((t, i) => t + i.x, 0) / src.length;
     const cy = src.reduce((t, i) => t + i.y, 0) / src.length;
     const dx = at ? snap(at.x - cx) : 1;
@@ -197,7 +203,7 @@ function Editor({ initial, p, fnId, onSave, onEvent, full, tutorial }: { initial
   };
   const duplicate = (ids = sel) => paste(layout.items.filter((i) => ids.includes(i.id)));
   const nudge = (dx: number, dy: number) => patchItems(movable, (it) => ({ ...it, x: r2(it.x + dx), y: r2(it.y + dy) }));
-  const rotateBy = (d: number, ids = movable) => patchItems(ids, (it) => ({ ...it, rot: (((it.rot + d) % 360) + 360) % 360 }));
+  const rotateBy = (d: number, ids = movable) => patchItems(ids.filter((id) => !isLocked(id)), (it) => ({ ...it, rot: (((it.rot + d) % 360) + 360) % 360 }));
   const setSeats = (it: LayoutItem, n: number) => {
     patchItems([it.id], (x) => ({ ...x, seats: Math.max(1, Math.min(SEATS_MAX[x.kind] ?? 24, n)) }));
     emit("seats");
@@ -228,7 +234,8 @@ function Editor({ initial, p, fnId, onSave, onEvent, full, tutorial }: { initial
 
   // keyboard shortcuts while the editor has focus
   const onKey = (e: React.KeyboardEvent) => {
-    if (isTypingTarget(e.target) || e.altKey) return;
+    // a dialog over the plan (templates, auto-layout, grid of tables) keeps its keys to itself
+    if (isTypingTarget(e.target) || e.altKey || inOverlay(e.target)) return;
     const mod = e.ctrlKey || e.metaKey;
     const step = e.shiftKey ? 1 : GRID;
     const key = e.key.toLowerCase();
@@ -298,16 +305,22 @@ function Editor({ initial, p, fnId, onSave, onEvent, full, tutorial }: { initial
       if (!dragging && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) > 6) dragging = true;
       if (dragging) setGhost({ kind, x: ev.clientX, y: ev.clientY });
     };
-    const up = (ev: PointerEvent) => {
+    const stop = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", stop);
       setGhost(null);
+    };
+    const up = (ev: PointerEvent) => {
+      stop();
       if (!dragging) return addAt(kind);
       const at = canvas.current?.toRoom(ev.clientX, ev.clientY);
       if (at) addAt(kind, { x: snap(at.x), y: snap(at.y) });
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
+    // a system gesture took the touch: drop it without adding anything
+    window.addEventListener("pointercancel", stop);
   };
 
   const openMenu = (m: MenuRequest) => {
@@ -417,7 +430,7 @@ function Editor({ initial, p, fnId, onSave, onEvent, full, tutorial }: { initial
                   <option value="all">All tables and rows</option>
                 </select>
                 <span className="text-ink-2">to</span>
-                <input className="w-16 rounded-sm border border-line bg-card px-2 py-1.5" type="number" min={1} max={40} aria-label="Seats each" value={bulk.seats} onChange={(e) => setBulk({ ...bulk, seats: Math.max(1, Math.round(Number(e.target.value) || 1)) })} />
+                <NumInput whole className="w-16 rounded-sm border border-line bg-card px-2 py-1.5" min={1} max={40} aria-label="Seats each" value={bulk.seats} onChange={(seats) => setBulk((b) => ({ ...b, seats }))} />
                 <span className="text-ink-2">seats</span>
                 <button type="button" className="btn-primary btn-sm" onClick={() => applySeats(bulkIds(bulk.kind), bulk.seats)}>Set</button>
               </div>
@@ -640,7 +653,7 @@ function Editor({ initial, p, fnId, onSave, onEvent, full, tutorial }: { initial
             {selected.some(isTable) && (
               <div className="mt-3 flex items-center gap-2 text-sm">
                 <span className="text-ink-2">Seats each</span>
-                <input className="w-16 rounded-sm border border-line bg-card px-2 py-1" type="number" min={1} max={40} aria-label="Seats each for the selected tables" value={bulk.seats} onChange={(e) => setBulk({ ...bulk, seats: Math.max(1, Math.round(Number(e.target.value) || 1)) })} />
+                <NumInput whole className="w-16 rounded-sm border border-line bg-card px-2 py-1" min={1} max={40} aria-label="Seats each for the selected tables" value={bulk.seats} onChange={(seats) => setBulk((b) => ({ ...b, seats }))} />
                 <button type="button" className="btn-ghost btn-sm" onClick={() => applySeats(selected.filter((i) => isTable(i) && !i.locked).map((i) => i.id), bulk.seats)}>Apply</button>
               </div>
             )}
@@ -846,7 +859,7 @@ function Inspector({ it, onChange, onPreset, onDuplicate, onDelete, onLock }: { 
       <div className="grid grid-cols-2 gap-2">
         <label className="field col-span-2">
           <span>Label</span>
-          <input key={it.id} defaultValue={it.label ?? ""} maxLength={40} onBlur={(e) => e.target.value !== (it.label ?? "") && onChange({ label: e.target.value })} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
+          <input key={`${it.id}:${it.label ?? ""}`} defaultValue={it.label ?? ""} maxLength={40} onBlur={(e) => e.target.value !== (it.label ?? "") && onChange({ label: e.target.value })} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
         </label>
         {isTable(it) && <NumField label="Seats" value={it.seats ?? 0} min={1} max={SEATS_MAX[it.kind] ?? 24} step={1} onCommit={(n) => onChange({ seats: Math.round(n) })} />}
         <NumField label="Rotation (°)" value={it.rot} min={0} max={359} step={15} onCommit={(n) => onChange({ rot: ((Math.round(n) % 360) + 360) % 360 })} />

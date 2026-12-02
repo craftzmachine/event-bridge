@@ -1,5 +1,6 @@
 // Short messages that float at the bottom of the screen and go by themselves, optionally with an Undo. Deleting
 // something reversible happens at once and offers Undo here, instead of asking first. Toaster.tsx shows them.
+import { useEffect, useRef } from "react";
 
 export interface Toast {
   id: number;
@@ -48,5 +49,23 @@ export function takeIntent(word: "new" | "add"): boolean {
   const [path, q] = window.location.hash.split("?");
   if (!q || !q.split("&").includes(word)) return false;
   history.replaceState(history.state, "", `${window.location.pathname}${window.location.search}${path}`);
+  // replaceState fires no hashchange: tell App, so its copy of the address drops the ?… too and the same action
+  // asked for again is a change it notices
+  window.dispatchEvent(new Event(INTENT_EVENT));
   return true;
+}
+export const INTENT_EVENT = "event-bridge:intent";
+
+/** runs `fn` when the address asks for `word`: on arrival, and again each time it's asked while the page is open */
+export function useIntent(word: "new" | "add", fn: () => void) {
+  const latest = useRef(fn);
+  latest.current = fn;
+  useEffect(() => {
+    const check = () => {
+      if (takeIntent(word)) latest.current();
+    };
+    check();
+    window.addEventListener("hashchange", check);
+    return () => window.removeEventListener("hashchange", check);
+  }, [word]);
 }

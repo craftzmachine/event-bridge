@@ -36,7 +36,7 @@ import ClientView from "./pages/ClientView";
 import AppShell from "./components/AppShell";
 import Toaster from "./components/Toaster";
 import Loading from "./components/Loading";
-import { takeIntent } from "./lib/toast";
+import { INTENT_EVENT, takeIntent } from "./lib/toast";
 import { endSession, readSession, SERVER_SIGNIN, startSession, type Session } from "./auth/auth";
 import { ApiError, api } from "./lib/api";
 
@@ -60,6 +60,12 @@ const go = (r: Exclude<Route, "view" | "rsvp" | "docs">) => {
 };
 // where to land after signing in, when sign-in interrupted the way to a feature app
 let returnTo: AppRoute = "dashboard";
+// …and the full address there (#/events/<id>/checklist), so a deep link survives signing in
+let returnHash = "";
+const goBack = () => {
+  if (returnHash && readRoute(returnHash) === returnTo) window.location.hash = returnHash.replace(/^#/, "");
+  else go(returnTo);
+};
 
 export default function App() {
   const [config, setConfig] = useState<Loaded | null>(null);
@@ -99,7 +105,12 @@ export default function App() {
   useEffect(() => {
     const onHash = () => setHash(window.location.hash);
     window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
+    // a page took its ?new / ?add (replaceState fires no hashchange), so the same action asked again is a change
+    window.addEventListener(INTENT_EVENT, onHash);
+    return () => {
+      window.removeEventListener("hashchange", onHash);
+      window.removeEventListener(INTENT_EVENT, onHash);
+    };
   }, []);
 
   // keep the address bar honest: the studio needs a session, and a signed-in visitor has no use for the sign-in page
@@ -107,9 +118,13 @@ export default function App() {
   useEffect(() => {
     if (APP_ROUTES.includes(route) && !session) {
       returnTo = route as AppRoute;
+      returnHash = hash;
       go("login");
-    } else if (route === "login" && session) go(returnTo);
-    else if (session && route === returnTo) returnTo = "dashboard";
+    } else if (route === "login" && session) goBack();
+    else if (session && route === returnTo) {
+      returnTo = "dashboard";
+      returnHash = "";
+    }
   }, [route, session]);
 
   // braces matter: newer browsers return a Promise from scrollTo, which React would treat as a cleanup
@@ -153,6 +168,7 @@ export default function App() {
     endSession();
     setSession(null);
     returnTo = back;
+    returnHash = window.location.hash;
     go("login");
   };
   return (
@@ -174,7 +190,7 @@ export default function App() {
           <Login
             onSignedIn={(email) => {
               setSession(startSession(email));
-              go(returnTo);
+              goBack();
             }}
           />
         ) : open && (route === "studio" || route === "dashboard" || route === "venues") ? (
