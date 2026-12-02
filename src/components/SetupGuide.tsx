@@ -67,11 +67,16 @@ export default function SetupGuide({ list, onNew, store, account = "" }: { list:
     { title: "Share it with the family", hint: "A private, password-protected page they can approve.", href: "#/studio", cta: "Open the Studio", done: list.some((p) => !!p.shareId) },
   ];
   const done = steps.filter((s) => s.done).length;
+  // with the card hidden or finished, a slim bar still offers the sample (it was unreachable once the card was hidden)
   if (hidden || done === steps.length)
-    return store && sample ? (
+    return store ? (
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-card px-4 py-3">
-        <p className="m-0 text-sm text-ink-2">The sample wedding and its enquiries, vendors, tasks, expenses and floor plan are on this device.</p>
-        <SampleButton store={store} account={account} present />
+        <p className="m-0 text-sm text-ink-2">
+          {sample
+            ? "The sample wedding and its enquiries, vendors, tasks, expenses and floor plan are on this device."
+            : "Showing Event Bridge to someone? Add a sample wedding to explore, and remove it in one click afterwards."}
+        </p>
+        <SampleButton store={store} account={account} present={sample} />
       </div>
     ) : null;
   const next = steps.find((s) => !s.done);
