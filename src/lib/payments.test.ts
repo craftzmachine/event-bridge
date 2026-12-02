@@ -50,6 +50,8 @@ describe("payment plan", () => {
     expect(s.milestones.map((m) => m.state)).toEqual(["paid", "due"]);
     expect(dueItems(p, brand, "2027-02-01")).toHaveLength(1);
     expect(nextReceiptNo(p)).toBe(`R-${p.ref}-3`);
+    // with the first payment removed, the next receipt still doesn't reuse -2
+    expect(nextReceiptNo({ ...p, payments: { received: [{ ...p.payments.received[1], receiptNo: `R-${p.ref}-2` }] } })).toBe(`R-${p.ref}-3`);
     p.payments.received.push(pay(s0.milestones[1].amount + 500, 3));
     expect(schedule(p, brand).balance).toBe(-500);
   });

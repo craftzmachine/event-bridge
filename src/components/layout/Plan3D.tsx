@@ -845,6 +845,8 @@ function DanceFloor({ p, onPick }: { p: Part; onPick?: Pick }) {
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
   }, [p.w, p.d]);
+  // a material doesn't free its map: each resize would otherwise leave the old texture on the GPU
+  useEffect(() => () => tex.dispose(), [tex]);
   return (
     <mesh position={[p.x, p.y, p.z]} rotation-y={p.rotY} receiveShadow onClick={onPick ? (e) => onPick(p.itemId, e) : undefined}>
       <boxGeometry args={[p.w, p.h, p.d]} />
@@ -1052,6 +1054,8 @@ function Labels({ scene }: { scene: Scene3D }) {
       }),
     [scene.labels],
   );
+  // every 3D edit rebuilds the labels: free the old textures
+  useEffect(() => () => sprites.forEach((s) => s.t.dispose()), [sprites]);
   return (
     <>
       {sprites.map(({ l, t, scale }, i) => (

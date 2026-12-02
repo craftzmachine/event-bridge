@@ -85,8 +85,14 @@ export function schedule(p: Proposal, brand: Brand, today = todayISO()): Payment
 
 export const paidTotal = (p: Pick<Proposal, "payments">) => (p.payments?.received ?? []).reduce((s, x) => s + x.amount, 0);
 
-/** "R-20261102-KQZ-2": the quotation reference and the payment's number on it. */
-export const nextReceiptNo = (p: Pick<Proposal, "ref" | "payments">) => `R-${p.ref || "DRAFT"}-${(p.payments?.received.length ?? 0) + 1}`;
+/**
+ * "R-20261102-KQZ-2": the quotation reference and the payment's number on it. One past the highest number used, so a
+ * removed payment's number is never given to the next one (two receipts with the same number).
+ */
+export const nextReceiptNo = (p: Pick<Proposal, "ref" | "payments">) => {
+  const used = (p.payments?.received ?? []).map((x) => Number(/-(\d+)$/.exec(x.receiptNo ?? "")?.[1] ?? 0));
+  return `R-${p.ref || "DRAFT"}-${Math.max(used.length, ...used) + 1}`;
+};
 
 /** Milestones still owed: overdue ones and those due in the next 14 days, for the dashboard. */
 export function dueItems(p: Proposal, brand: Brand, today = todayISO()) {
