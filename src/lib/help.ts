@@ -98,6 +98,7 @@ export const HELP: HelpTopic[] = [
     tips: [
       "The Today strip at the top shows the next event with its countdown, how many things need you, what's been received this week and the functions in the next seven days.",
       "The setup checklist helps a new team set up: company settings, the catalogue, a first enquiry, a proposal and a share. Hide it once you're done.",
+      "To try Event Bridge before using it for real, press Try with a sample wedding on the setup card: it adds one wedding with guests, payments, floor plans, enquiries, vendors and expenses. Remove sample data takes out only those.",
       "Client names open the wedding's workspace under Events.",
     ],
   },

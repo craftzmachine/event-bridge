@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import EmptyState from "../components/EmptyState";
 import SetupGuide from "../components/SetupGuide";
+import type { ProposalStore } from "../state/sample";
 import type { Proposal } from "../types";
 import { useConfig } from "../config/context";
 import { api } from "../lib/api";
@@ -58,7 +59,7 @@ const KIND_LABEL: Record<Attention["kind"], string> = { payment: "Payment", "fol
  * upcoming events (list or calendar) beside one "Needs attention" list, then the pipeline, what's selling and
  * this month's spending. Built from this device's data, plus link activity when sharing is connected.
  */
-export default function Dashboard({ list, account, onOpen, onNew }: { list: Proposal[]; account: string; onOpen: (id: string) => void; onNew: () => void }) {
+export default function Dashboard({ list, store, account, onOpen, onNew }: { list: Proposal[]; store?: ProposalStore; account: string; onOpen: (id: string) => void; onNew: () => void }) {
   const { catalog, brand, venues } = useConfig();
   const [shares, setShares] = useState<Share[] | null>(null);
   const [linkInfo, setLinkInfo] = useState<"loading" | "ok" | "off">("loading");
@@ -205,7 +206,7 @@ export default function Dashboard({ list, account, onOpen, onNew }: { list: Prop
           ))}
         </nav>
 
-        <SetupGuide list={list} onNew={onNew} />
+        <SetupGuide list={list} onNew={onNew} store={store} account={account} />
         <section className="dash-stats" data-tour="stats" aria-label={`${month(now)} at a glance`}>
           <div className="dash-stat">
             <span>Upcoming events</span>

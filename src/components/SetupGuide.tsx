@@ -3,6 +3,9 @@
 import { useState } from "react";
 import { readLeads } from "../state/crm";
 import { readSettings } from "../state/settings";
+import { hasSample, loadSample, removeSample, type ProposalStore } from "../state/sample";
+import { useConfig } from "../config/context";
+import { toast } from "../lib/toast";
 import type { Proposal } from "../types";
 
 const HIDDEN = "event-bridge.setup-hidden.v1";
@@ -24,9 +27,38 @@ function readHidden(): boolean {
   }
 }
 
-export default function SetupGuide({ list, onNew }: { list: Proposal[]; onNew: () => void }) {
+/** "Try with a sample wedding" / "Remove sample data": a demo that doesn't start from an empty app */
+function SampleButton({ store, account, present, primary }: { store: ProposalStore; account: string; present: boolean; primary?: boolean }) {
+  const { catalog, brand } = useConfig();
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    setBusy(true);
+    try {
+      if (present) {
+        await removeSample(store);
+        toast("Sample data removed. Your own data is untouched.");
+      } else {
+        const { buildSample } = await import("../lib/sampleData");
+        await loadSample(buildSample(catalog, brand, account), store);
+        toast("Sample wedding added: Anjali & Rahul, in about six weeks. Open Events to explore it.");
+      }
+    } catch {
+      toast("That didn't work. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button type="button" className={primary && !present ? "btn-primary btn-sm" : "btn-ghost btn-sm"} onClick={run} disabled={busy}>
+      {present ? "Remove sample data" : "Try with a sample wedding"}
+    </button>
+  );
+}
+
+export default function SetupGuide({ list, onNew, store, account = "" }: { list: Proposal[]; onNew: () => void; store?: ProposalStore; account?: string }) {
   const [hidden, setHidden] = useState(readHidden);
   const settings = readSettings();
+  const sample = hasSample(list);
   const steps: Step[] = [
     { title: "Add your company details and logo", hint: "They go on every proposal, PDF and receipt.", href: "#/settings", cta: "Open Settings", done: !!settings.brand },
     { title: "Make the catalogue yours", hint: "Your categories, elements and starting rates.", href: "#/settings", cta: "Edit catalogue", done: !!settings.catalog },
@@ -35,7 +67,13 @@ export default function SetupGuide({ list, onNew }: { list: Proposal[]; onNew: (
     { title: "Share it with the family", hint: "A private, password-protected page they can approve.", href: "#/studio", cta: "Open the Studio", done: list.some((p) => !!p.shareId) },
   ];
   const done = steps.filter((s) => s.done).length;
-  if (hidden || done === steps.length) return null;
+  if (hidden || done === steps.length)
+    return store && sample ? (
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-card px-4 py-3">
+        <p className="m-0 text-sm text-ink-2">The sample wedding and its enquiries, vendors, tasks, expenses and floor plan are on this device.</p>
+        <SampleButton store={store} account={account} present />
+      </div>
+    ) : null;
   const next = steps.find((s) => !s.done);
   const hide = () => {
     try {
@@ -53,7 +91,10 @@ export default function SetupGuide({ list, onNew }: { list: Proposal[]; onNew: (
           <h2 id="setup-title" className="m-0 font-serif text-2xl text-ink">Set up Event Bridge</h2>
           <p className="m-0 mt-1 text-sm text-ink-2">{done} of {steps.length} done. Each step ticks itself off as you go.</p>
         </div>
-        <button type="button" className="link-btn" onClick={hide}>Hide this</button>
+        <div className="flex flex-wrap items-center gap-3">
+          {store && <SampleButton store={store} account={account} present={sample} primary={list.length === 0} />}
+          <button type="button" className="link-btn" onClick={hide}>Hide this</button>
+        </div>
       </div>
       <div className="mb-5 h-1.5 overflow-hidden rounded-full bg-paper-2" role="progressbar" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={done} aria-label="Setup progress">
         <div className="h-full rounded-full bg-gold transition-[width] duration-500" style={{ width: `${(done / steps.length) * 100}%` }} />
