@@ -16,6 +16,10 @@ describe("brand look", () => {
       expect(contrast(t["--ink-2"], t["--paper"]), p.id).toBeGreaterThanOrEqual(4.5);
       expect(contrast(t["--gold-text"], t["--paper"]), p.id).toBeGreaterThanOrEqual(4.5);
       expect(contrast(t["--on-primary"], t["--primary"]), p.id).toBeGreaterThanOrEqual(4.5);
+      for (const k of ["ok", "warn"]) {
+        expect(contrast(t[`--${k}-ink`], t[`--${k}-soft`]), `${p.id} ${k}`).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(t[`--${k}-ink`], t["--card"]), `${p.id} ${k}`).toBeGreaterThanOrEqual(4.5);
+      }
     }
   });
 

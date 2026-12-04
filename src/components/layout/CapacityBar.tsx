@@ -13,7 +13,7 @@ export default function CapacityBar({ seats, guests, onAdd, seated }: {
 }) {
   const s = capacityStatus(seats, guests);
   const pct = guests > 0 ? Math.min(100, Math.round((seats / guests) * 100)) : 100;
-  const tone = s.state === "short" ? "bg-danger" : s.state === "tight" ? "bg-gold-text" : "bg-gold";
+  const tone = s.state === "short" ? "bg-danger" : s.state === "tight" ? "bg-warn" : "bg-ok";
   return (
     <div className="mb-2 grid gap-1" role="status" aria-label="Seats and guests">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-2">
@@ -23,8 +23,8 @@ export default function CapacityBar({ seats, guests, onAdd, seated }: {
           {seated !== undefined && guests > 0 && <> · {seated} seated</>}
         </span>
         {s.state === "short" && <span className="font-medium text-danger-ink">{s.short} short</span>}
-        {s.state === "tight" && <span className="text-gold-text">Only {s.spare} spare</span>}
-        {s.state === "fits" && <span className="text-gold-text">✓ {s.spare} spare</span>}
+        {s.state === "tight" && <span className="text-warn-ink">Only {s.spare} spare</span>}
+        {s.state === "fits" && <span className="text-ok-ink">✓ {s.spare} spare</span>}
         {s.state === "short" && onAdd && (
           <button type="button" className="link-btn text-xs" onClick={onAdd}>Add tables…</button>
         )}
