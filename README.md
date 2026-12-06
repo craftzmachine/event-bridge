@@ -104,7 +104,7 @@ Duplicating a proposal starts the copy as a draft, with the payment plan but no 
 **Sending the link**: after a private link is created, **Link on WhatsApp** and **Password on WhatsApp** open WhatsApp with each message ready, as two separate messages, addressed to the client's number when it looks like a mobile number. **Email the link** opens your email. Nothing is sent until you press Send.
 
 **Dashboard** (`#/dashboard`, where sign-in lands): the team's home, and the only way into the apps.
-- **Header:** a greeting with today's date, and **New proposal** and **Record expense**. **Record expense** opens the add-expense form right there: choose what it's **For** (Company or an event; it starts on the one you used last, or the next event), attach the proof and save.
+- **Header:** a greeting with today's date, and **New proposal** and **Add expense**. **Add expense** opens the add-expense form right there: choose what it's **For** (Company or an event; it starts on the one you used last, or the next event), attach the proof and save.
 - **Apps bar:** all thirteen apps, one click each.
 - **Four figures:** upcoming events (and functions in the next 7 days), awaiting decision (the value of proposals sent, and the win rate), received this month (and what's still to come, plus the margin when costs exist), and needs attention (red when something is overdue).
 - **Upcoming events:** the next functions with date, client, function, venue, guests and status, or **Calendar**: a month grid with each day's functions. Pick a day to list it. Each opens the event's workspace.

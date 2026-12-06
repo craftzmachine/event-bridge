@@ -1,4 +1,5 @@
 import Loading from "../components/Loading";
+import EmptyState from "../components/EmptyState";
 import { useIntent } from "../lib/toast";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Proposal } from "../types";
@@ -25,7 +26,7 @@ import {
   useEventExpenses,
   writeCustomCategories,
 } from "../state/expenses";
-import { filterExpenses, flagsOf, maskUpi, monthOf, monthsOf, payerLabel, summarise, type Expense, type ExpenseFilter, type ReviewState } from "../lib/expenses";
+import { filterExpenses, flagMap, flagsOf, maskUpi, monthOf, monthsOf, payerLabel, summarise, type Expense, type ExpenseFilter, type ReviewState } from "../lib/expenses";
 import { bookFromProposal, categoriesFor, COMPANY_BOOK_ID, companyBook, defaultLedger, ledgerChoices, monthLabel, packEvent, previousMonth, type Book } from "../lib/books";
 import { advanceAlerts, advanceState, balanceOf, canManage, defaultSettleBy, settlement, STATE_LABEL, type Advance } from "../lib/advances";
 import { applyReply, canReviewPack, dueText, handoverReceiptDoc, packData, packSummaryDoc, signOff, withReviews, type PackData, type ReceivedHandover, type SentHandover } from "../lib/handover";
@@ -168,7 +169,7 @@ export default function Expenses({ path, proposals, account }: { path: string[];
         ) : book ? (
           <Ledger key={book.id} book={book} account={account} />
         ) : path[0] ? (
-          <div className="empty-state"><p>That proposal isn't on this device. Expenses are kept on the device they were recorded on.</p><a className="btn-ghost" href="#/expenses">All expenses</a></div>
+          <EmptyState icon="wallet" title="Not on this device" actions={<a className="btn-ghost" href="#/expenses">All expenses</a>}>That proposal isn't on this device. Expenses are kept on the device they were recorded on.</EmptyState>
         ) : (
           <Index proposals={proposals} account={account} />
         )}
@@ -181,7 +182,9 @@ export default function Expenses({ path, proposals, account }: { path: string[];
 
 function Index({ proposals, account }: { proposals: Proposal[]; account: string }) {
   const { catalog } = useConfig();
-  const [all, setAll] = useState<Expense[]>([]);
+  // null until the first read, so the page doesn't flash "nothing recorded" and ₹0
+  const [loaded, setAll] = useState<Expense[] | null>(null);
+  const all = loaded ?? [];
   const [received, setReceived] = useState<ReceivedHandover[]>([]);
   const [advances, setAdvances] = useState<Advance[]>([]);
   const [msg, setMsg] = useState("");
@@ -192,7 +195,10 @@ function Index({ proposals, account }: { proposals: Proposal[]; account: string 
   const [q, setQ] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const refresh = () => {
-    listExpenses().then(setAll).catch((e: Error) => setErr(e.message));
+    listExpenses().then(setAll).catch((e: Error) => {
+      setAll([]);
+      setErr(e.message);
+    });
     listReceived().then(setReceived).catch(() => {});
     listAdvances().then(setAdvances).catch(() => {});
   };
@@ -225,7 +231,11 @@ function Index({ proposals, account }: { proposals: Proposal[]; account: string 
 
   const live = all.filter((e) => !e.removed);
   const byEvent = new Map<string, Expense[]>();
-  for (const e of live) byEvent.set(e.eventId, [...(byEvent.get(e.eventId) ?? []), e]);
+  for (const e of live) {
+    const group = byEvent.get(e.eventId);
+    if (group) group.push(e);
+    else byEvent.set(e.eventId, [e]);
+  }
   // money still with staff on each ledger: what's left on its open advances
   const withStaff = new Map<string, number>();
   for (const a of advances) if (!a.closed) withStaff.set(a.eventId, (withStaff.get(a.eventId) ?? 0) + Math.max(balanceOf(a, all).left, 0));
@@ -261,6 +271,7 @@ function Index({ proposals, account }: { proposals: Proposal[]; account: string 
       {msg && <p className="toast" role="status">{msg}</p>}
       {err && <p className="error" role="alert">{err}</p>}
 
+      {loaded === null ? <Loading label="Loading expenses…" /> : <>
       <section className="dash-kpis exp-kpis" aria-label="At a glance">
         <div className="dash-kpi">
           <span>Spent in {monthLabel(thisMonth)}</span>
@@ -289,7 +300,7 @@ function Index({ proposals, account }: { proposals: Proposal[]; account: string 
                 <li key={r.id}>
                   <a href={`#/expenses/review/${r.id}`}>
                     <strong>{r.pack.event.client || "Untitled client"}</strong>
-                    <span>{r.pack.event.title} · from {r.pack.from} · {s.count} expenses, {formatINR(s.total)}</span>
+                    <span>{r.pack.event.title} · from {r.pack.from} · {s.count} expenses, {formatINRShort(s.total)}</span>
                   </a>
                   <span className={`exp-state is-${r.state}`}>{r.state === "reviewing" ? "To review" : r.state === "reconciled" ? "Reconciled" : "Returned"}</span>
                 </li>
@@ -303,10 +314,9 @@ function Index({ proposals, account }: { proposals: Proposal[]; account: string 
         <section className="dash-card">
           <h2>Recent</h2>
           {recent.length === 0 ? (
-            <div className="exp-empty">
-              <p className="dash-empty">Nothing recorded yet. Add the first expense with its GPay screenshot or a photo of the receipt.</p>
-              <button className="btn-primary" onClick={() => setAdding(true)}>Add expense</button>
-            </div>
+            <EmptyState icon="wallet" title="Nothing recorded yet" actions={<button className="btn-primary" onClick={() => setAdding(true)}>Add expense</button>}>
+              Add the first expense with its GPay screenshot or a photo of the receipt.
+            </EmptyState>
           ) : (
             <ul className="exp-events exp-recent">
               {recent.map((e) => (
@@ -362,9 +372,14 @@ function Index({ proposals, account }: { proposals: Proposal[]; account: string 
               );
             })}
           </ul>
-          {!showCompany && events.length === 0 && <p className="dash-empty">No ledger matches “{q.trim()}”.</p>}
+          {!showCompany && events.length === 0 && (
+            <p className="dash-empty">
+              No ledger matches “{q.trim()}”. <button type="button" className="link-btn" onClick={() => setQ("")}>Clear search</button>
+            </p>
+          )}
         </section>
       </div>
+      </>}
 
       {adding && (
         <QuickExpense
@@ -405,12 +420,13 @@ function Ledger({ book, account }: { book: Book; account: string }) {
   const event: ExpenseEventInfo = useMemo(() => ({ id: book.id, ref: book.ref, functions: book.functions, window: book.window }), [book]);
   const all = list ?? [];
   // the month's expenses (removed ones too, for the "Removed" filter and the handover's record)
-  const scoped = filter.month ? all.filter((e) => monthOf(e.paidOn) === filter.month) : all;
-  const s = summarise(scoped);
-  const months = summarise(all).byMonth;
+  const scoped = useMemo(() => (filter.month ? all.filter((e) => monthOf(e.paidOn) === filter.month) : all), [all, filter.month]);
+  const s = useMemo(() => summarise(scoped), [scoped]);
+  const months = useMemo(() => summarise(all).byMonth, [all]);
+  const flags = useMemo(() => flagMap(all), [all]);
   const monthTotal = (m: string) => months.find((x) => x.month === m)?.total ?? 0;
   const yearSoFar = months.filter((x) => x.month.slice(0, 4) === thisMonth.slice(0, 4) && x.month <= thisMonth).reduce((t, x) => t + x.total, 0);
-  const shown = filterExpenses(all, filter);
+  const shown = useMemo(() => filterExpenses(all, filter), [all, filter]);
   const catLabel = (id: string) => cats.all.find((c) => c.id === id)?.label ?? id;
   const fnLabel = (id?: string) => event.functions.find((f) => f.id === id)?.label;
   // past payees and the vendor rolodex
@@ -499,14 +515,15 @@ function Ledger({ book, account }: { book: Book; account: string }) {
       {list === null ? (
         <Loading />
       ) : shown.length === 0 ? (
-        <div className="empty-state">
-          <p>
-            {all.length
-              ? company && filter.month && !scoped.length ? `No company expenses in ${monthLabel(filter.month)} yet.` : "No expenses match."
-              : company ? "No company expenses yet. Add rent, fuel, ads or wages with the bill or GPay screenshot." : "No expenses yet. Add the first one with its GPay screenshot or a photo of the receipt."}
-          </p>
-          {!all.length && <button className="btn-primary" onClick={() => setEditing("new")}>Add expense</button>}
-        </div>
+        all.length && !(company && filter.month && !scoped.length) ? (
+          <EmptyState icon="wallet" title="No expenses match" actions={<button className="btn-ghost" onClick={() => setFilter(company ? { month: filter.month } : {})}>Clear filters</button>}>
+            Nothing here fits the search and filters.
+          </EmptyState>
+        ) : (
+          <EmptyState icon="wallet" title={company && filter.month && all.length ? `Nothing in ${monthLabel(filter.month)} yet` : "No expenses yet"} actions={<button className="btn-primary" onClick={() => setEditing("new")}>Add expense</button>}>
+            {company ? "Add rent, fuel, ads or wages with the bill or GPay screenshot." : "Add the first one with its GPay screenshot or a photo of the receipt."}
+          </EmptyState>
+        )
       ) : (
         <ul className="exp-list">
           {shown.map((e) => (
@@ -517,7 +534,7 @@ function Ledger({ book, account }: { book: Book; account: string }) {
                   <strong>{e.vendor}</strong>
                   <span>{[e.description, catLabel(e.category), fnLabel(e.fn), payerLabel(e), maskUpi(e.payeeUpi)].filter(Boolean).join(" · ")}</span>
                   <span className="exp-flags">
-                    {flagsOf(e, all).map((f) => <em key={f} className={`is-${f}`}>{FLAG_LABEL[f]}</em>)}
+                    {(flags.get(e.id) ?? []).map((f) => <em key={f} className={`is-${f}`}>{FLAG_LABEL[f]}</em>)}
                     {e.review.state === "checked" && <em className="is-checked">Checked</em>}
                     {e.removed && <em>Removed: {e.removed.reason}</em>}
                   </span>
@@ -751,7 +768,7 @@ function Review({ id, account }: { id: string; account: string }) {
     getReceived(id).then((x) => setH(x ?? null)).catch(() => setH(null));
   }, [id]);
   if (h === undefined) return <Loading />;
-  if (h === null) return <div className="empty-state"><p>This handover isn't on this device.</p><a className="btn-ghost" href="#/expenses">All events</a></div>;
+  if (h === null) return <EmptyState icon="wallet" title="Handover not found" actions={<a className="btn-ghost" href="#/expenses">All expenses</a>}>This handover isn't on this device.</EmptyState>;
 
   const live = h.pack.expenses.filter((e) => !e.removed);
   const own = !canReviewPack(h.pack, account);

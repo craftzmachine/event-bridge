@@ -93,7 +93,7 @@ export const HELP: HelpTopic[] = [
       "Four figures sum up the business: upcoming events, proposals awaiting a decision, money received this month and how many things need attention.",
       "Upcoming events shows the next weddings as a list, or switch to the month calendar and step through the months with the arrows.",
       "Needs attention gathers overdue payments, overdue tasks, proposals and enquiries to follow up, payments due soon and questionnaires the family hasn't answered. Each line opens the right place.",
-      "Below are the pipeline (draft, sent, accepted and their values), what's selling, and this month's spending, with Record expense for a quick entry.",
+      "Below are the pipeline (draft, sent, accepted and their values), what's selling, and this month's spending, with Add expense for a quick entry.",
     ],
     tips: [
       "The Today strip at the top shows the next event with its countdown, how many things need you, what's been received this week and the functions in the next seven days.",
@@ -218,7 +218,7 @@ export const HELP: HelpTopic[] = [
   app("expenses", {
     summary: "Record what's spent on each wedding and by the company, with proof, staff advances and handovers for review.",
     steps: [
-      "Press Record expense on the Dashboard, or Add expense on the Expenses page. Choose what it's For: Company, or the event. It starts on the one you used last.",
+      "Press Add expense on the Dashboard, or Add expense on the Expenses page. Choose what it's For: Company, or the event. It starts on the one you used last.",
       "Attach the GPay screenshot or a receipt photo (Take photo, Choose screenshot, or paste), then the amount, date, who was paid, the category, who paid and the UPI transaction ID. Time and the payee's UPI ID are under More details.",
       "The Expenses page shows this month's spending, recent expenses and every ledger (Company first). Open one to see its full list, filters and advances.",
       "Give money records a staff advance: who it's for, the amount and a settle-by date. Their expenses then come out of it, and the card shows what's left.",

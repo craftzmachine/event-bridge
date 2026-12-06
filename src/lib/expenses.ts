@@ -178,6 +178,31 @@ export function flagsOf(e: Expense, all: Expense[]): Flag[] {
   return f;
 }
 
+/**
+ * Every expense's flags at once, in one pass: the same answers as flagsOf for each, without scanning the whole list
+ * per row (the ledger re-reads them on every keystroke).
+ */
+export function flagMap(all: Expense[]): Map<string, Flag[]> {
+  const keysOf = (e: Expense) => [
+    ...(e.upiRef && cleanRef(e.upiRef) ? [`u:${cleanRef(e.upiRef)}`] : []),
+    ...(e.proof ? [`p:${e.proof.sha256}`] : []),
+    `a:${e.amount}|${e.paidOn}|${norm(e.vendor)}`,
+  ].map((k) => `${e.eventId}|${k}`);
+  const counts = new Map<string, number>();
+  for (const e of all) if (!e.removed) for (const k of new Set(keysOf(e))) counts.set(k, (counts.get(k) ?? 0) + 1);
+  const out = new Map<string, Flag[]>();
+  for (const e of all) {
+    const f: Flag[] = [];
+    if (!e.proof) f.push("missingProof");
+    // another live expense shares a key (this one counts itself only when it's live)
+    if ([...new Set(keysOf(e))].some((k) => (counts.get(k) ?? 0) - (e.removed ? 0 : 1) > 0)) f.push("possibleDuplicate");
+    if (e.review.state === "queried") f.push("queried");
+    if (e.review.state === "rejected") f.push("rejected");
+    out.set(e.id, f);
+  }
+  return out;
+}
+
 export interface ExpenseSummary {
   total: number;
   count: number;
@@ -224,7 +249,10 @@ export function summarise(list: Expense[]): ExpenseSummary {
       .map(([month, g]) => ({ month, total: g.total, count: g.count }))
       .sort((a, b) => b.month.localeCompare(a.month)),
     missingProof: live.filter((e) => !e.proof).length,
-    duplicates: live.filter((e) => flagsOf(e, live).includes("possibleDuplicate")).length,
+    duplicates: (() => {
+      const flags = flagMap(live);
+      return live.filter((e) => flags.get(e.id)?.includes("possibleDuplicate")).length;
+    })(),
     queried: live.filter((e) => e.review.state === "queried").length,
   };
 }
@@ -251,12 +279,13 @@ export interface ExpenseFilter {
 
 export function filterExpenses(list: Expense[], f: ExpenseFilter): Expense[] {
   const q = norm(f.q);
+  const flags = f.flag && f.flag !== "removed" ? flagMap(list) : undefined;
   return list
     .filter((e) => (f.flag === "removed" ? !!e.removed : !e.removed))
     .filter((e) => !f.month || monthOf(e.paidOn) === f.month)
     .filter((e) => !f.category || e.category === f.category)
     .filter((e) => !f.payer || payerKey(e) === f.payer)
-    .filter((e) => !f.flag || f.flag === "removed" || flagsOf(e, list).includes(f.flag))
+    .filter((e) => !f.flag || f.flag === "removed" || !!flags?.get(e.id)?.includes(f.flag))
     .filter((e) => !q || [e.vendor, e.description, e.upiRef, e.payer.name, String(e.amount)].some((x) => norm(x).includes(q)))
     .sort((a, b) => (b.paidOn + (b.paidAt ?? "")).localeCompare(a.paidOn + (a.paidAt ?? "")) || b.recordedAt.localeCompare(a.recordedAt));
 }

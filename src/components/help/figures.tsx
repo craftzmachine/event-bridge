@@ -98,7 +98,7 @@ const FIG: Record<FigureId, { title: string; draw: () => ReactNode }> = {
         <rect x={28} y={240} width={150} height={10} rx={5} fill="var(--gold)" opacity={0.35} />
         <rect x={178} y={240} width={90} height={10} rx={0} fill="var(--gold)" opacity={0.65} />
         <rect x={268} y={240} width={60} height={10} rx={5} fill="var(--gold)" />
-        <Btn x={370} y={237} w={84} label="Record expense" />
+        <Btn x={370} y={237} w={84} label="Add expense" />
         <C n={5} x={16} y={226} />
       </>
     ),
