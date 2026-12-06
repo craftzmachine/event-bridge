@@ -34,11 +34,26 @@
   --color-danger-soft: var(--danger-soft);
   --color-danger-line: var(--danger-line);
   --color-danger-ink: var(--danger-ink);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-ok-line: var(--ok-line);
+  --color-ok-ink: var(--ok-ink);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-warn-line: var(--warn-line);
+  --color-warn-ink: var(--warn-ink);
 
   --font-serif: var(--serif);
   --font-caps: var(--caps);
   --font-script: var(--script);
   --font-sans: var(--sans);
+
+  /* body sizes follow the --fs-* scale; xl and up keep Tailwind's steps, which the headings already use */
+  --text-2xs: var(--fs-2xs);
+  --text-xs: var(--fs-xs);
+  --text-sm: var(--fs-sm);
+  --text-base: var(--fs-md);
+  --text-lg: var(--fs-lg);
 
   --radius-sm: var(--r-sm);
   --radius-md: var(--r);

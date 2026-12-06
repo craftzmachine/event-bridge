@@ -5,7 +5,7 @@ The Dashboard is where you start every day. It answers three questions: what's c
 [Screenshot: Dashboard]
 
 ## What's on it
-1. **Greeting and quick actions** — **New proposal** and **Record expense**.
+1. **Greeting and quick actions** — **New proposal** and **Add expense**.
 2. **Apps bar**: one button per app (the same apps as the sidebar, handy on a tablet).
 3. **Four figures:**
    - **Upcoming events** — weddings with a date ahead
@@ -26,5 +26,5 @@ The Dashboard is where you start every day. It answers three questions: what's c
 
 ## Tips
 - Work down **Needs attention** each morning; each row links to where you fix it.
-- **Record expense** remembers the last ledger you used, so on-site entries take seconds.
+- **Add expense** remembers the last ledger you used, so on-site entries take seconds.
 - Proposals shared with clients also show whether the family has viewed, approved or asked for changes.

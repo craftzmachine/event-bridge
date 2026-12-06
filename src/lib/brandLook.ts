@@ -113,6 +113,18 @@ const RADII: Record<BrandLook["radius"], [number, number, number]> = { sharp: [3
 const font = (id: string, kind: FontChoice["kind"]) => FONT_CHOICES.find((f) => f.id === id && f.kind === kind)?.stack ?? FONT_CHOICES.find((f) => f.kind === kind)!.stack;
 
 /** every CSS custom property the brand theme sets */
+/** A status colour (ok, warn) as base, soft fill, line and ink, the ink readable on both the soft fill and cards. */
+function statusTokens(name: string, base: string, paper: string, card: string, dark: boolean): Record<string, string> {
+  const soft = mix(base, paper, dark ? 0.84 : 0.88);
+  const ink = fixContrast(fixContrast(mix(base, dark ? "#ffffff" : "#000000", 0.35), soft, 4.5), card, 4.5);
+  return {
+    [`--${name}`]: base,
+    [`--${name}-soft`]: soft,
+    [`--${name}-line`]: mix(base, paper, dark ? 0.6 : 0.65),
+    [`--${name}-ink`]: ink,
+  };
+}
+
 export function deriveTokens(look: BrandLook): DerivedLook {
   const adjusted: string[] = [];
   const dark = look.base === "dark";
@@ -150,6 +162,8 @@ export function deriveTokens(look: BrandLook): DerivedLook {
     "--danger-soft": dark ? mix("#e5675a", paper, 0.82) : "#fbeeec",
     "--danger-line": dark ? mix("#e5675a", paper, 0.6) : "#ecc9c3",
     "--danger-ink": dark ? "#f6b0a8" : "#7d3127",
+    ...statusTokens("ok", dark ? "#8fbf87" : "#4f7a52", paper, card, dark),
+    ...statusTokens("warn", dark ? "#e0a54a" : "#b7791f", paper, card, dark),
     "--primary": dark ? look.accent : deep,
     "--on-primary": dark ? onAccent : onDeep,
     "--primary-accent": dark ? onAccent : mix(look.accent, "#ffffff", 0.35),

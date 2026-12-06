@@ -11,7 +11,7 @@ Record what's spent on each wedding and by the company, with proof, staff advanc
 - **Receive a handover** (for reviewers).
 
 ## Recording an expense
-1. Press **Record expense** on the Dashboard, or **Add expense** on the Expenses page or in a ledger.
+1. Press **Add expense** on the Dashboard, the Expenses page or in a ledger.
 2. Choose what it's **For**: Company, or an event. It starts on the ledger you used last.
 3. Attach proof: **Take photo**, **Choose screenshot**, or paste a GPay screenshot.
 4. Fill in the **amount**, **date**, **who was paid** (suggestions come from your vendor list), **category**, **who paid** (you, the company, or a staff advance) and the **UPI transaction ID**.

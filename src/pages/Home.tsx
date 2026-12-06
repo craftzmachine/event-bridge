@@ -1,5 +1,5 @@
 import { toast } from "../lib/toast";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import EmptyState from "../components/EmptyState";
 import { assetUrl } from "../lib/asset";
 import type { Proposal, ProposalPackage, ProposalStatus } from "../types";
@@ -78,11 +78,13 @@ export default function Home({
 
   const [filter, setFilter] = useState<ProposalStatus | "all">("all");
   const [query, setQuery] = useState("");
-  const sorted = [...store.list].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  const counts = Object.fromEntries(STATUSES.map((s) => [s.id, store.list.filter((p) => proposalStatus(p) === s.id).length]));
-  const shown = sorted.filter((p) => (filter === "all" || proposalStatus(p) === filter) && matchesSearch(p, query));
-  const now = new Date();
-  const summary = pipelineSummary(store.list, brand.gstPct, now);
+  // worked out once per change to the proposals, not on every keystroke in the search
+  const sorted = useMemo(() => [...store.list].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), [store.list]);
+  const counts = useMemo(() => Object.fromEntries(STATUSES.map((s) => [s.id, store.list.filter((p) => proposalStatus(p) === s.id).length])), [store.list]);
+  const shown = useMemo(() => sorted.filter((p) => (filter === "all" || proposalStatus(p) === filter) && matchesSearch(p, query)), [sorted, filter, query]);
+  const totals = useMemo(() => new Map(store.list.map((p) => [p.id, computeTotals(p, brand.gstPct)])), [store.list, brand.gstPct]);
+  const now = useMemo(() => new Date(), []);
+  const summary = useMemo(() => pipelineSummary(store.list, brand.gstPct, now), [store.list, brand.gstPct, now]);
   const month = now.toLocaleString("en-GB", { month: "long" });
 
   const [backup, setBackup] = useState<BackupState>(readBackupState);
@@ -110,8 +112,8 @@ export default function Home({
       .then((r) => setShares(r.shares))
       .catch(() => {});
   }, [linked]);
-  const answers = clientAnswers(store.list, shares);
-  const todo = followUps(store.list, shares, brand);
+  const answers = useMemo(() => clientAnswers(store.list, shares), [store.list, shares]);
+  const todo = useMemo(() => followUps(store.list, shares, brand), [store.list, shares, brand]);
   const expenseCounts = useExpenseCounts();
 
   return (
@@ -237,18 +239,17 @@ export default function Home({
           </>
         )}
         {sorted.length === 0 ? (
-          <EmptyState icon="file" title="No proposals yet">
-            Start one above, from a package, or from an Excel estimate. Drafts are saved on this device as you work.
+          <EmptyState icon="file" title="No proposals yet" actions={<><button className="btn-primary" onClick={onNew}>Start a proposal</button><button className="btn-ghost" onClick={() => setExcel({ file: null })}>From Excel</button></>}>
+            Start from scratch, from a package, or from an Excel estimate. Drafts are saved on this device as you work.
           </EmptyState>
         ) : shown.length === 0 ? (
-          <div className="empty-state">
-            <p>No {filter === "all" ? "" : `${statusLabel(filter).toLowerCase()} `}proposals{query.trim() ? ` match “${query.trim()}”` : " yet"}.</p>
-            <button className="btn-ghost" onClick={() => { setFilter("all"); setQuery(""); }}>Show all proposals</button>
-          </div>
+          <EmptyState icon="file" title={query.trim() || filter === "all" ? "No proposals match" : `No ${statusLabel(filter).toLowerCase()} proposals`} actions={<button className="btn-ghost" onClick={() => { setFilter("all"); setQuery(""); }}>Clear filters</button>}>
+            {query.trim() ? `Nothing ${filter === "all" ? "" : `${statusLabel(filter).toLowerCase()} `}matches “${query.trim()}”.` : "None of your proposals has this status yet."}
+          </EmptyState>
         ) : (
           <ul className="cards">
             {shown.map((p) => {
-              const t = computeTotals(p, brand.gstPct);
+              const t = totals.get(p.id) ?? computeTotals(p, brand.gstPct);
               const style = catalog.ceremonyStyles.find((s) => s.id === p.style);
               return (
                 <li key={p.id} className="pcard">

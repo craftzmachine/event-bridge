@@ -17,6 +17,7 @@ import { COMPANY_BOOK_ID, monthLabel } from "../lib/books";
 import { countdown, eventsFor } from "../lib/events";
 import { calendarMonth, gridRange, shiftMonth } from "../lib/calendar";
 import PageHeader from "../components/PageHeader";
+import Loading from "../components/Loading";
 import Icon from "../components/icons";
 import { APPS } from "../lib/nav";
 import { readLeads } from "../state/crm";
@@ -63,7 +64,8 @@ export default function Dashboard({ list, store, account, onOpen, onNew }: { lis
   const { catalog, brand, venues } = useConfig();
   const [shares, setShares] = useState<Share[] | null>(null);
   const [linkInfo, setLinkInfo] = useState<"loading" | "ok" | "off">("loading");
-  const [expenses, setExpenses] = useState<Expense[]>([]);
+  // null until read, so the spending panel doesn't flash ₹0
+  const [expenses, setExpenses] = useState<Expense[] | null>(null);
   const [view, setView] = useState<"list" | "calendar">("list");
   const [allAttention, setAllAttention] = useState(false);
   // "today" moves on when the page is looked at again after midnight (a Dashboard left open overnight)
@@ -98,30 +100,31 @@ export default function Dashboard({ list, store, account, onOpen, onNew }: { lis
     listExpenses().then(setExpenses).catch(() => setExpenses([]));
   }, []);
 
-  const m = monthCompare(list, brand.gstPct, now);
-  const pipe = pipeline(list, brand.gstPct);
-  const todo = followUps(list, shares ?? [], brand, now.getTime());
-  const events = upcoming(list, catalog, venues.venues, now);
-  const week = upcoming(list, catalog, venues.venues, now, 6);
-  const pay = paymentsOverview(list, brand, now);
-  const margin = marginThisMonth(list, brand.gstPct, now);
-  const sold = selling(list, catalog, brand.gstPct);
-  const upcomingEvents = eventsFor(list, "upcoming", today);
+  const m = useMemo(() => monthCompare(list, brand.gstPct, now), [list, brand.gstPct, now]);
+  const pipe = useMemo(() => pipeline(list, brand.gstPct), [list, brand.gstPct]);
+  const todo = useMemo(() => followUps(list, shares ?? [], brand, now.getTime()), [list, shares, brand, now]);
+  const events = useMemo(() => upcoming(list, catalog, venues.venues, now), [list, catalog, venues.venues, now]);
+  const week = useMemo(() => upcoming(list, catalog, venues.venues, now, 6), [list, catalog, venues.venues, now]);
+  const pay = useMemo(() => paymentsOverview(list, brand, now), [list, brand, now]);
+  const margin = useMemo(() => marginThisMonth(list, brand.gstPct, now), [list, brand.gstPct, now]);
+  const sold = useMemo(() => selling(list, catalog, brand.gstPct), [list, catalog, brand.gstPct]);
+  const upcomingEvents = useMemo(() => eventsFor(list, "upcoming", today), [list, today]);
   const leads = useMemo(() => readLeads(), []);
   const leadsDue = followUpsDue(leads, today);
   const teamTasks = useMemo(() => readTeamTasks(), []);
-  const lateRows = overdueRows(allTasks(teamTasks, list), today);
-  const waiting = awaitingAnswers(list);
-  const clientOf = (id?: string) => (id ? list.find((p) => p.id === id)?.client.name || "Untitled client" : "");
+  const lateRows = useMemo(() => overdueRows(allTasks(teamTasks, list), today), [teamTasks, list, today]);
+  const waiting = useMemo(() => awaitingAnswers(list), [list]);
+  const byId = useMemo(() => new Map(list.map((p) => [p.id, p])), [list]);
+  const clientOf = (id?: string) => (id ? byId.get(id)?.client.name || "Untitled client" : "");
 
   // the calendar shows every dated function in the grid's range, whether or not it's past
   const range = gridRange(calMonth);
   const rangeDays = Math.round((new Date(`${range.to}T00:00:00`).getTime() - new Date(`${range.from}T00:00:00`).getTime()) / 86_400_000);
-  const calEvents = upcoming(list, catalog, venues.venues, new Date(`${range.from}T12:00:00`), rangeDays);
+  const calEvents = useMemo(() => upcoming(list, catalog, venues.venues, new Date(`${range.from}T12:00:00`), rangeDays), [list, catalog, venues.venues, range.from, rangeDays]);
   const weeks = calendarMonth(calMonth, calEvents, today);
   const listed: UpcomingEvent[] = day ? calEvents.filter((e) => e.date === day) : events.slice(0, 8);
 
-  const monthExpenses = expenses.filter((e) => !e.removed && monthOf(e.paidOn) === monthOf(today));
+  const monthExpenses = (expenses ?? []).filter((e) => !e.removed && monthOf(e.paidOn) === monthOf(today));
   const company = summarise(monthExpenses.filter((e) => e.eventId === COMPANY_BOOK_ID));
   const eventSpend = summarise(monthExpenses.filter((e) => e.eventId !== COMPANY_BOOK_ID));
 
@@ -154,8 +157,7 @@ export default function Dashboard({ list, store, account, onOpen, onNew }: { lis
         subtitle={`${now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · ${list.length} proposal${list.length === 1 ? "" : "s"} on this device`}
         actions={
           <>
-            <a className="btn-ghost" href="#/help">Help &amp; how-to</a>
-            <button type="button" className="btn-ghost" onClick={() => setAdding(true)}>Record expense</button>
+            <button type="button" className="btn-ghost" onClick={() => setAdding(true)}>Add expense</button>
             <button type="button" className="btn-primary" onClick={onNew}>New proposal</button>
           </>
         }
@@ -183,7 +185,7 @@ export default function Dashboard({ list, store, account, onOpen, onNew }: { lis
             <a className={`dash-today-cell${urgent ? " is-alert" : ""}`} href="#dash-att-title">
               <span className="dash-today-label">Needs you</span>
               <strong>{attention.length}</strong>
-              <span>{urgent ? `${urgent} overdue` : "nothing overdue"}</span>
+              <span>{attention[0] ? attention[0].title : "All clear"}</span>
             </a>
             <div className="dash-today-cell">
               <span className="dash-today-label">Received this week</span>
@@ -193,7 +195,7 @@ export default function Dashboard({ list, store, account, onOpen, onNew }: { lis
             <div className="dash-today-cell">
               <span className="dash-today-label">This week</span>
               <strong>{week.length}</strong>
-              <span>function{week.length === 1 ? "" : "s"} in the next 7 days</span>
+              <span>{week.length ? week.slice(0, 2).map((e) => `${e.label}, ${e.proposal.client.name || "client"}`).join(" · ") + (week.length > 2 ? ` +${week.length - 2}` : "") : "Nothing in the next 7 days"}</span>
             </div>
           </section>
         )}
@@ -279,7 +281,10 @@ export default function Dashboard({ list, store, account, onOpen, onNew }: { lis
                 )}
                 {(view === "list" || day) &&
                   (listed.length === 0 ? (
-                    <p className="dash-empty">{day ? "Nothing booked that day." : "No dated events in the next 90 days."}</p>
+                    <p className="dash-empty">
+                      {day ? "Nothing booked that day." : "No dated events in the next 90 days."}{" "}
+                      {!day && <button type="button" className="link-btn" onClick={onNew}>New proposal</button>}
+                    </p>
                   ) : (
                     <ul className="dash-ev-list">
                       {listed.map((e) => {
@@ -391,6 +396,7 @@ export default function Dashboard({ list, store, account, onOpen, onNew }: { lis
                   <h2 id="dash-exp-title">Spending in {month(now)}</h2>
                   <button type="button" className="link-btn" onClick={() => setAdding(true)}>Add expense</button>
                 </header>
+                {expenses === null ? <Loading compact label="Loading spending…" /> : (
                 <ul className="dash-rows">
                   <li>
                     <a href="#/expenses">On events</a>
@@ -403,6 +409,7 @@ export default function Dashboard({ list, store, account, onOpen, onNew }: { lis
                     <strong>{formatINRShort(company.total)}</strong>
                   </li>
                 </ul>
+                )}
               </section>
             </div>
           </>

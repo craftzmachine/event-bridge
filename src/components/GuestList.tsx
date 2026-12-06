@@ -15,8 +15,8 @@ import RsvpDesigner, { coupleTitle } from "./rsvp/RsvpDesigner";
 
 type Update = (fn: (cur: Proposal) => Proposal) => void;
 const STATUS_TONE: Record<RsvpStatus | "pending", string> = {
-  yes: "border-gold bg-gold-soft text-ink",
-  maybe: "border-taupe bg-paper-2 text-ink-2",
+  yes: "border-ok-line bg-ok-soft text-ok-ink",
+  maybe: "border-warn-line bg-warn-soft text-warn-ink",
   no: "border-danger-line bg-danger-soft text-danger-ink",
   pending: "border-line text-stone",
 };
@@ -71,8 +71,8 @@ export default function GuestList({ p, onUpdate }: { p: Proposal; onUpdate: Upda
             </p>
             {s.invited > 0 && (
               <div className="mt-3 flex h-1.5 overflow-hidden rounded-full bg-paper-2" aria-hidden="true">
-                <div className="bg-gold" style={{ width: `${(s.yes / s.invited) * 100}%` }} />
-                <div className="bg-taupe" style={{ width: `${(s.maybe / s.invited) * 100}%` }} />
+                <div className="bg-ok" style={{ width: `${(s.yes / s.invited) * 100}%` }} />
+                <div className="bg-warn" style={{ width: `${(s.maybe / s.invited) * 100}%` }} />
                 <div className="bg-danger-line" style={{ width: `${(s.no / s.invited) * 100}%` }} />
               </div>
             )}
