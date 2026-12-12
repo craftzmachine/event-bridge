@@ -141,6 +141,8 @@ export function useProposals() {
         coordination: undefined,
         // so was the day's run of show
         dayOf: undefined,
+        // and the salesperson's Event Flow
+        flow: undefined,
         // the guests, their RSVP link and the seating were the original couple's; the floor plans are kept
         guestList: undefined,
         seating: undefined,

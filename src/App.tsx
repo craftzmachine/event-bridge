@@ -15,6 +15,7 @@ import Dashboard from "./pages/Dashboard";
 const Expenses = lazy(() => import("./pages/Expenses"));
 // the event workspace: one wedding's overview, checklist, payments and ledger
 const Events = lazy(() => import("./pages/Events"));
+const Flow = lazy(() => import("./pages/Flow"));
 const Vendors = lazy(() => import("./pages/Vendors"));
 const Crm = lazy(() => import("./pages/Crm"));
 const Tasks = lazy(() => import("./pages/Tasks"));
@@ -46,9 +47,9 @@ import { ApiError, api } from "./lib/api";
  * #/visualize (Visualize Proposal), the public #/view/<token> where a client opens a shared proposal, and the public
  * #/docs (the documentation site).
  */
-type Route = "landing" | "login" | "dashboard" | "events" | "guests" | "invites" | "plans" | "crm" | "tasks" | "vendors" | "questionnaires" | "portal" | "expenses" | "studio" | "venues" | "visualize" | "help" | "settings" | "view" | "rsvp" | "docs";
+type Route = "landing" | "login" | "dashboard" | "events" | "flow" | "guests" | "invites" | "plans" | "crm" | "tasks" | "vendors" | "questionnaires" | "portal" | "expenses" | "studio" | "venues" | "visualize" | "help" | "settings" | "view" | "rsvp" | "docs";
 type AppRoute = Exclude<Route, "landing" | "login" | "view" | "rsvp" | "docs">;
-const APP_ROUTES: Route[] = ["dashboard", "events", "guests", "invites", "plans", "crm", "tasks", "vendors", "questionnaires", "portal", "expenses", "studio", "venues", "visualize", "help", "settings"];
+const APP_ROUTES: Route[] = ["dashboard", "events", "flow", "guests", "invites", "plans", "crm", "tasks", "vendors", "questionnaires", "portal", "expenses", "studio", "venues", "visualize", "help", "settings"];
 const readRoute = (hash: string): Route => {
   const h = hash.replace(/^#\/?/, "").split(/[/?]/)[0].toLowerCase();
   return h === "login" || h === "view" || h === "rsvp" || h === "docs" || APP_ROUTES.includes(h as Route) ? (h as Route) : "landing";
@@ -213,6 +214,18 @@ export default function App() {
                   account={session.email}
                   onOpen={(id) => {
                     // the Builder opens over the Studio, so closing it lands there
+                    setOpenId(id);
+                    go("studio");
+                  }}
+                />
+              </Suspense>
+            ) : route === "flow" ? (
+              <Suspense fallback={<Loading label="Opening Event Flow…" />}>
+                <Flow
+                  path={hash.replace(/^#\/?/, "").split("/").slice(1)}
+                  store={store}
+                  account={session.email}
+                  onOpen={(id) => {
                     setOpenId(id);
                     go("studio");
                   }}

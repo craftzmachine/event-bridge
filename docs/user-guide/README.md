@@ -23,6 +23,7 @@ The sidebar groups the apps the same way.
 | [Venue layout & seating](15-layout-seating.md) | An interactive floor plan per function, seating, and a printable seating plan |
 | [Floor Plans](16-floor-plans.md) | Floor plans and seating not tied to a wedding, the vendor inventory, and the tutorial |
 | [The 3D view and its Style panel](19-3d-style.md) | Walk through the venue, and dress it: lights, colours, chairs, flowers |
+| [Event Flow](20-event-flow.md) | The salesperson's next step for every wedding, from booking to thank-you |
 
 ### Sales
 | Guide | What it's for |

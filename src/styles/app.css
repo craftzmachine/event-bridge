@@ -2670,7 +2670,7 @@ body::before {
 
 /* the Dashboard's Today strip */
 .dash-today {
-  display: grid; grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)); gap: 0; border: 1px solid var(--line); border-radius: var(--r-lg);
+  display: grid; grid-template-columns: minmax(0, 2fr) repeat(4, minmax(0, 1fr)); gap: 0; border: 1px solid var(--line); border-radius: var(--r-lg);
   background: var(--card); overflow: hidden;
 }
 .dash-today > * { display: flex; flex-direction: column; gap: 4px; padding: 14px 18px; min-width: 0; color: var(--ink); text-decoration: none; }
@@ -2686,12 +2686,16 @@ a.dash-today-cell:hover { background: var(--gold-wash); }
 .dash-today-cell.is-alert strong { color: var(--danger-ink); }
 .dash-today-none { color: var(--ink-2); font-size: var(--fs-sm); }
 @media (max-width: 900px) {
-  .dash-today { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dash-today { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .dash-today-main { grid-column: 1 / -1; border-bottom: 1px solid var(--line); }
   .dash-today > * + * { border-left: 0; }
   .dash-today-cell + .dash-today-cell { border-left: 1px solid var(--line); }
 }
 @media (max-width: 760px) {
+  .dash-today { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash-today-cell + .dash-today-cell { border-left: 0; }
+  .dash-today-cell:nth-child(odd) { border-left: 1px solid var(--line); }
+  .dash-today-cell:nth-child(n + 4) { border-top: 1px solid var(--line); }
   .dash-today > * { padding: 12px 14px; }
   .dash-today-cell strong { font-size: var(--fs-xl); }
 }
