@@ -150,5 +150,7 @@ export function validateBrand(b: unknown): string[] {
     errs.push(`brand.json "advanceManagers" must be a list of sign-in email addresses.`);
   if (brand.balanceDueDays !== undefined &&!(Number.isInteger(brand.balanceDueDays) && brand.balanceDueDays >= 0))
     errs.push(`brand.json "balanceDueDays" must be a whole number of days.`);
+  if (brand.reviewUrl !== undefined && !(typeof brand.reviewUrl === "string" && /^https:\/\//.test(brand.reviewUrl)))
+    errs.push(`brand.json "reviewUrl" must be an https:// link.`);
   return errs;
 }

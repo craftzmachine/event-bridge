@@ -162,6 +162,7 @@ function Workspace({ p, tab, store, account, onOpen }: { p: Proposal; tab: Tab; 
         actions={
           <>
             {wa && <a className="btn-ghost" href={waLink(wa, `Dear ${p.client.name || "there"}, this is ${brand.company}.`)} target="_blank" rel="noopener noreferrer">WhatsApp client</a>}
+            <a className="btn-ghost" href={`#/flow/${p.id}`}>Open Event Flow</a>
             <button type="button" className="btn-primary" onClick={() => onOpen(p.id)}>Open in Studio</button>
             <button type="button" className="btn-ghost" style={DANGER} onClick={() => setDel(true)}>Delete event…</button>
           </>

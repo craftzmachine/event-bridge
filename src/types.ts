@@ -67,6 +67,8 @@ export interface Brand {
   companyExpenseCategories?: { id: string; label: string }[];
   /** sign-in emails allowed to give, settle and close staff advances; when missing, anyone signed in can */
   advanceManagers?: string[];
+  /** where families leave a review (Google, Facebook…); Event Flow's thank-you message links it */
+  reviewUrl?: string;
 }
 
 export interface VenueSpace {
@@ -147,6 +149,10 @@ export interface Line {
   perGuest?: number;
   /** internal cost per unit (like rate); never shown to clients or exported */
   cost?: number | null;
+  /** set on an add-on agreed on the event day (Event Flow): the date (YYYY-MM-DD) */
+  addedOn?: string;
+  /** who on the family's side OK'd that add-on */
+  approvedBy?: string;
 }
 
 /**
@@ -281,6 +287,49 @@ export interface DayOf {
   items: DayItem[];
 }
 
+/** One Event Flow step's saved state. Steps that tick themselves from data (payments, answers) need none. */
+export interface FlowStepState {
+  done?: boolean;
+  by?: string;
+  at?: string;
+  /** "I can't do this yet": hidden from Now until this date (YYYY-MM-DD), with the reason */
+  snoozeUntil?: string;
+  reason?: string;
+  /** a written-off balance or a skipped optional step: done, with why */
+  note?: string;
+}
+export type FlowIssueKind = "late-vendor" | "missing" | "unhappy" | "other";
+export interface FlowIssue {
+  id: string;
+  kind: FlowIssueKind;
+  note: string;
+  fn: string;
+  at: string;
+  by: string;
+  /** "sorted" with a note, or "manager" when it needs one */
+  outcome?: "sorted" | "manager";
+  outcomeNote?: string;
+}
+export interface FlowSignoff {
+  happy: boolean;
+  note: string;
+  name: string;
+  by: string;
+  at: string;
+}
+export interface EventFlow {
+  /** the salesperson's sign-in email; unset = nobody yet (shows under Mine for everyone) */
+  owner?: string;
+  /** a colleague covering on the day */
+  cover?: string;
+  steps: Record<string, FlowStepState>;
+  /** the answer to "anything you promised that isn't written here?" */
+  promises?: string;
+  issues: FlowIssue[];
+  /** function id ("" without functions) → the family's sign-off */
+  signoffs: Record<string, FlowSignoff>;
+}
+
 /** The on-site coordination & responsibility sheet for one function. Every text field may be empty. */
 export interface CoordinationSheet {
   /** the function it's for (EventFunction id), or "" for a proposal without functions */
@@ -371,6 +420,8 @@ export interface Proposal {
   coordination?: CoordinationSheet[];
   /** the wedding day's run of show (the Day-of tab); internal until a role-filtered copy is published */
   dayOf?: DayOf;
+  /** the salesperson's guided path from deal won to closed (Event Flow); internal, never on client outputs */
+  flow?: EventFlow;
   coordinationPct: number;
   /** null = no round-off; otherwise the Grand Total quoted to the client */
   grandTotal: number | null;

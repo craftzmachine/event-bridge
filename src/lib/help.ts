@@ -14,7 +14,7 @@ export interface HelpShortcut {
 }
 
 /** the drawn illustrations (src/components/help/figures.tsx); their numbered callouts match the topic's steps */
-export const FIGURES = ["dashboard", "studio", "share", "events", "guests", "layout", "seating", "expenses", "portal", "crm", "invite"] as const;
+export const FIGURES = ["dashboard", "studio", "share", "events", "guests", "layout", "seating", "expenses", "portal", "crm", "invite", "flow"] as const;
 export type FigureId = (typeof FIGURES)[number];
 
 export type HelpGroup = "start" | "apps" | "more";
@@ -126,6 +126,30 @@ export const HELP: HelpTopic[] = [
     ],
     figure: "events",
     related: ["guests", "layout", "expenses", "portal"],
+  }),
+  app("flow", {
+    summary: "One guided path for each wedding you sold: the app shows the single next thing to do, from booking to the final thank-you.",
+    steps: [
+      "Open Event Flow from the menu. Mine lists the weddings you sold (and any nobody has picked up yet), with the one thing due on each; late ones say so in red. Today shows only weddings happening today.",
+      "Open a wedding. The Now card shows one step, why it matters and one big button. Coming up shows the next two, and Done shows who did what. The dots at the top show the stage: Hand over, Get ready, On the day, Wrap up, Closed.",
+      "Hand over (just after booking): check the deal, record the booking payment, tell the team what you promised, and say hello to the family. WhatsApp opens with each message ready; you press Send.",
+      "Get ready (before the event): send the questionnaire, confirm the guest count (you see the new Grand Total before changing it), collect the balance, and make a final call three days before.",
+      "On the day: see what's on now and next from the Day-of timeline. Use Client asked for something to add an extra to the bill with the client's OK, Something went wrong to tell ops and log it, Got paid to record a payment, and the sign-off at the end of each function.",
+      "Wrap up: send the final bill, collect the rest, follow up every problem, say thank you and ask for a review, and ask about referrals. When everything is done, the wedding closes.",
+    ],
+    tips: [
+      "Steps tick themselves when the app can see they're done: a payment recorded, a questionnaire sent, every function signed off.",
+      "Can't do a step yet? I can't do this yet asks why and when to remind you, so nothing is skipped silently.",
+      "An extra with no rate can't be added without a reason, and the final bill can't go out until it has one.",
+      "Covering for a colleague? More → Hand to a colleague for the day shows who's covering.",
+    ],
+    faqs: [
+      { q: "Who sees Event Flow?", a: "Only the team. The promises, problems and sign-offs never reach the family's page, portal or exports." },
+      { q: "Can I change the times on the day?", a: "Not here: ops runs the timeline in the wedding's Day-of tab. When they move something, you see a Times changed note with a Tell the client button." },
+      { q: "What does missed mean?", a: "A before-the-event step nobody finished by the first event date. It's listed under Done so you can see it, but it no longer holds anything up." },
+    ],
+    figure: "flow",
+    related: ["events", "studio", "crm"],
   }),
   app("studio", {
     summary: "Build a tailored proposal, review it as the client will see it, and send it as a web page, PDF or Excel file.",

@@ -421,6 +421,44 @@ const FIG: Record<FigureId, { title: string; draw: () => ReactNode }> = {
       </>
     ),
   },
+  flow: {
+    title: "Event Flow: your weddings with the one thing due, and one wedding's Now card",
+    draw: () => (
+      <>
+        <Box x={16} y={16} w={150} h={248} />
+        {["Mine", "All", "Today"].map((l, i) => <T key={l} x={28 + i * 40} y={34} fill={i ? "var(--ink-2)" : "var(--ink)"} bold={!i}>{l}</T>)}
+        {[0, 1, 2, 3].map((i) => (
+          <g key={i}>
+            <rect x={26} y={46 + i * 52} width={130} height={44} rx={5} fill={i === 0 ? "var(--gold-soft)" : "var(--paper)"} stroke={i === 1 ? "var(--danger)" : "var(--line)"} />
+            <Bar x={34} y={54 + i * 52} w={80} fill="var(--ink-2)" />
+            <T x={34} y={72 + i * 52} size={8} fill="var(--ink)">{["Collect the balance", "Tell the team", "Final check", "Send the final bill"][i]}</T>
+            <T x={34} y={83 + i * 52} size={7.5} fill={i === 1 ? "var(--danger)" : "var(--ink-2)"}>{["Due Fri", "2 days late", "Due in 9 days", "Due tomorrow"][i]}</T>
+          </g>
+        ))}
+        <C n={1} x={16} y={16} />
+        <Box x={190} y={16} w={274} h={248} />
+        <T x={202} y={36} fill="var(--ink)" size={12} bold>Asha & Rohan</T>
+        {[0, 1, 2, 3, 4].map((i) => <circle key={i} cx={208 + i * 22} cy={52} r={4} fill={i < 2 ? "var(--gold)" : "var(--paper)"} stroke="var(--gold)" />)}
+        <C n={2} x={190} y={44} />
+        <rect x={202} y={66} width={250} height={112} rx={6} fill="var(--card)" stroke="var(--gold)" />
+        <T x={212} y={82} size={7.5} fill="var(--gold-text)" bold>NOW</T>
+        <T x={212} y={100} fill="var(--ink)" size={11} bold>Collect the balance</T>
+        <T x={212} y={116} size={8}>Still to collect: ₹1,80,000 · due 8 Feb</T>
+        <rect x={212} y={130} width={92} height={22} rx={5} fill="var(--primary)" />
+        <T x={258} y={145} size={8.5} anchor="middle" fill="var(--on-primary)" bold>Mark as paid</T>
+        <T x={314} y={145} size={8}>Send a reminder</T>
+        <T x={212} y={170} size={7.5}>I can't do this yet</T>
+        <C n={4} x={202} y={66} />
+        <T x={202} y={198} size={8.5} bold>Coming up</T>
+        {[0, 1].map((i) => (
+          <g key={i}>
+            <rect x={202} y={206 + i * 26} width={250} height={20} rx={4} fill="var(--paper)" stroke="var(--line)" />
+            <T x={210} y={219 + i * 26} size={8}>{["Final check with the client", "Be there for the family"][i]}</T>
+          </g>
+        ))}
+      </>
+    ),
+  },
   invite: {
     title: "RSVP Maker: the design, the words, each function's details, the replies, and sending; with the guest's phone preview",
     draw: () => (

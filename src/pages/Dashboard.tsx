@@ -15,6 +15,7 @@ import { listExpenses } from "../state/expenses";
 import { monthOf, summarise, type Expense } from "../lib/expenses";
 import { COMPANY_BOOK_ID, monthLabel } from "../lib/books";
 import { countdown, eventsFor } from "../lib/events";
+import { flowSummary } from "../lib/flow";
 import { calendarMonth, gridRange, shiftMonth } from "../lib/calendar";
 import PageHeader from "../components/PageHeader";
 import Loading from "../components/Loading";
@@ -114,6 +115,7 @@ export default function Dashboard({ list, store, account, onOpen, onNew }: { lis
   const teamTasks = useMemo(() => readTeamTasks(), []);
   const lateRows = useMemo(() => overdueRows(allTasks(teamTasks, list), today), [teamTasks, list, today]);
   const waiting = useMemo(() => awaitingAnswers(list), [list]);
+  const flow = useMemo(() => flowSummary(list, brand, account, today), [list, brand, account, today]);
   const byId = useMemo(() => new Map(list.map((p) => [p.id, p])), [list]);
   const clientOf = (id?: string) => (id ? byId.get(id)?.client.name || "Untitled client" : "");
 
@@ -186,6 +188,11 @@ export default function Dashboard({ list, store, account, onOpen, onNew }: { lis
               <span className="dash-today-label">Needs you</span>
               <strong>{attention.length}</strong>
               <span>{attention[0] ? attention[0].title : "All clear"}</span>
+            </a>
+            <a className={`dash-today-cell${flow.late ? " is-alert" : ""}`} href={flow.today[0] ? `#/flow/${flow.today[0].p.id}` : "#/flow"}>
+              <span className="dash-today-label">Event Flow</span>
+              <strong>{flow.today.length ? `${flow.today.length} today` : flow.due}</strong>
+              <span>{flow.today[0] ? `Open today's event: ${flow.today[0].p.client.name || "client"}` : flow.first?.now ? `${flow.first.now.title}, ${flow.first.p.client.name || "client"}` : "Nothing due from you"}</span>
             </a>
             <div className="dash-today-cell">
               <span className="dash-today-label">Received this week</span>
