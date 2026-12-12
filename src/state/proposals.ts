@@ -139,6 +139,8 @@ export function useProposals() {
         questionnaires: undefined,
         // the on-site coordination sheets were for the original's day
         coordination: undefined,
+        // so was the day's run of show
+        dayOf: undefined,
         // the guests, their RSVP link and the seating were the original couple's; the floor plans are kept
         guestList: undefined,
         seating: undefined,
