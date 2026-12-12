@@ -35,6 +35,23 @@ The **On-Site Event Coordination & Responsibility Sheet**, one per function:
 
 Press **Export PDF** to print it for the on-site team. Blank fields print as empty ruled boxes to fill in by hand.
 
+### Day-of
+The run of show for each function.
+
+**Plan** (before the day):
+1. Press **Add item**, or **Build from coordination sheet** to start from the sheet's timeline cues.
+2. Give each item a time, how long it takes and what happens. Open the line below it for where, the team owner, the vendors involved (type a name or pick one from your vendors) and team notes.
+3. Under **Also share with**, tick the couple, all vendors or guests. Tagged vendors always count as involved. With nothing ticked, the item stays with the team.
+
+Items keep themselves in time order.
+
+**Live** (on the day) shows **On now**, **Next** and **Later** for the chosen function, and how many are done:
+- **Start** puts the next item on (finishing whatever was on); **Done** finishes it.
+- When the next item is past its time, a banner says how far behind you are.
+- **Delay…** moves an item by +5, +10, +15, +30 or any number of minutes (negative brings it forward), either **only this item** or **this and everything after** in that function. You see the new times and who is affected before you press Move; afterwards each affected vendor gets a **WhatsApp** button with the change written out. The original time stays visible, struck through. Undo is offered.
+
+The timeline is saved on this device. Sending it to vendors and guests through their own links is planned for a later release.
+
 ### Questionnaires
 The questionnaires sent to this wedding and the family's answers. You can also type answers in from a phone call. See [Questionnaires](09-questionnaires.md).
 
@@ -53,5 +70,5 @@ The proposal as the client sees it, with a link to edit it in Proposal Studio.
 Both ask for the **master password** (ask the owner for it) and can't be undone, so back up first (**Back up** in the top bar) if you might want anything back.
 
 ## Tips
-- The checklist and coordination sheet are internal: they never appear on anything the client sees.
-- Duplicating a proposal does **not** copy its checklist, coordination sheet or answers.
+- The checklist, coordination sheet and day-of timeline are internal: they never appear on anything the client sees.
+- Duplicating a proposal does **not** copy its checklist, coordination sheet, day-of timeline or answers.

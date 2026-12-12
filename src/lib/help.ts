@@ -107,14 +107,15 @@ export const HELP: HelpTopic[] = [
     steps: [
       "Open Events in the sidebar. Accepted proposals and anything with a date appear here.",
       "Switch between Upcoming, Past and All, or search by client. Each row shows a countdown and checklist progress.",
-      "Open a wedding to reach its workspace, with tabs: Overview, Guests, Layout, Seating, Checklist, Coordination, Questionnaires, Payments, Expenses and Proposal.",
+      "Open a wedding to reach its workspace, with tabs: Overview, Guests, Layout, Seating, Checklist, Coordination, Day-of, Questionnaires, Payments, Expenses and Proposal.",
       "Checklist: Start the checklist fills it from the team's list, each task due a set number of days before the first event date. Tick tasks off, or use the Board to move them between To do, Doing and Done.",
       "Coordination: fill in the On-Site Event Coordination sheet for each function (contacts, team, hostesses, timeline, readiness, issue log) and Export PDF to print it.",
+      "Day-of: the run of show for each function. In Plan, add items with a time, how long they take, where, the vendors involved, an owner and who else may see them (or Build from coordination sheet). On the day, Live shows what's on now, next and later: Start, Done, and Delay… moves one item or everything after it, then offers WhatsApp messages for the vendors affected.",
       "Payments: record what the family has paid and download receipts. Expenses: the event's spending ledger.",
       "Guests, Layout and Seating hold the guest list with RSVP, each function's floor plan and who sits where; Questionnaires holds what you've sent the family and their answers.",
     ],
     tips: [
-      "The checklist and the coordination sheet are internal: they never appear on anything the client sees.",
+      "The checklist, the coordination sheet and the day-of timeline are internal: they never appear on anything the client sees.",
       "Overview has WhatsApp for the client and checks the guest count against the venue's capacity.",
       "The ? button on a workspace tab opens the guide for that tab: Guests, Layout and Seating open the guest and floor plan guides.",
     ],

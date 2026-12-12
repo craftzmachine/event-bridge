@@ -249,6 +249,38 @@ export interface CoordIssue {
   action: string;
   closed: string;
 }
+/** Who else sees a day-of item besides the team and its tagged vendors. */
+export type DayAudience = "couple" | "guests" | "vendors";
+export type DayItemState = "todo" | "live" | "done";
+/** One moment of the wedding day: "Baraat arrives", "Muhurtham", "Shuttle leaves the hotel". */
+export interface DayItem {
+  id: string;
+  /** function id ("" when the proposal has no functions) */
+  fn: string;
+  /** current planned time, "HH:MM", or "" for not yet timed */
+  time: string;
+  /** the time before the first delay; set by a delay, so the original stays visible */
+  planned?: string;
+  /** duration in minutes; 0 = a moment */
+  mins: number;
+  title: string;
+  place: string;
+  /** internal: never shown to vendors, guests or the couple */
+  notes: string;
+  /** vendor names (matched to the rolodex by name) */
+  vendors: string[];
+  /** the team member accountable */
+  owner: string;
+  /** "vendors" means every vendor, not only the tagged ones */
+  audience: DayAudience[];
+  state: DayItemState;
+  startedAt?: string;
+  doneAt?: string;
+}
+export interface DayOf {
+  items: DayItem[];
+}
+
 /** The on-site coordination & responsibility sheet for one function. Every text field may be empty. */
 export interface CoordinationSheet {
   /** the function it's for (EventFunction id), or "" for a proposal without functions */
@@ -337,6 +369,8 @@ export interface Proposal {
   portalShareId?: string;
   /** on-site coordination sheets, one per function; internal, never on client outputs */
   coordination?: CoordinationSheet[];
+  /** the wedding day's run of show (the Day-of tab); internal until a role-filtered copy is published */
+  dayOf?: DayOf;
   coordinationPct: number;
   /** null = no round-off; otherwise the Grand Total quoted to the client */
   grandTotal: number | null;

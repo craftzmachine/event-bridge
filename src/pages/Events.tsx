@@ -22,6 +22,7 @@ import { mergePortalAnswers } from "../lib/portal";
 import PageHeader from "../components/PageHeader";
 import Checklist from "../components/Checklist";
 import CoordinationSheet from "../components/CoordinationSheet";
+import DayOf from "../components/DayOf";
 import PaymentsCard from "../components/PaymentsCard";
 import ClientAnswer from "../components/ClientAnswer";
 import SentQuestionnaires from "../components/SentQuestionnaires";
@@ -36,7 +37,7 @@ const MasterDelete = lazy(() => import("../components/MasterDelete"));
 const EventLedger = lazy(() => import("./Expenses").then((m) => ({ default: m.EventLedger })));
 
 type Store = ReturnType<typeof useProposals>;
-type Tab = "overview" | "guests" | "layout" | "seating" | "checklist" | "coordination" | "questionnaires" | "payments" | "expenses" | "proposal";
+type Tab = "overview" | "guests" | "layout" | "seating" | "checklist" | "coordination" | "dayof" | "questionnaires" | "payments" | "expenses" | "proposal";
 const TABS: { id: Tab; label: string }[] = [
   { id: "overview", label: "Overview" },
   { id: "guests", label: "Guests" },
@@ -44,6 +45,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "seating", label: "Seating" },
   { id: "checklist", label: "Checklist" },
   { id: "coordination", label: "Coordination" },
+  { id: "dayof", label: "Day-of" },
   { id: "questionnaires", label: "Questionnaires" },
   { id: "payments", label: "Payments" },
   { id: "expenses", label: "Expenses" },
@@ -177,6 +179,7 @@ function Workspace({ p, tab, store, account, onOpen }: { p: Proposal; tab: Tab; 
         {(tab === "layout" || tab === "seating") && <VenuePlan key={tab} p={p} mode={tab} onUpdate={update} />}
         {tab === "checklist" && <Checklist p={p} account={account} onUpdate={update} />}
         {tab === "coordination" && <CoordinationSheet key={p.id} p={p} onUpdate={update} />}
+        {tab === "dayof" && <DayOf key={p.id} p={p} onUpdate={update} />}
         {tab === "questionnaires" && <SentQuestionnaires p={p} onUpdate={update} />}
         {tab === "payments" && <PaymentsCard p={p} set={setPatch} />}
         {tab === "expenses" && (
