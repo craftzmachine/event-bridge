@@ -294,11 +294,11 @@ export const HELP: HelpTopic[] = [
   app("experience", {
     summary: "Send a client the Experience Collection — 55 live counters, ateliers and keepsake stations, laid out like the brochure — and see which ones they tick and what they say.",
     steps: [
-      "Open Experience Collection in the sidebar. Preview the collection shows it exactly as the client will see it, page by page.",
+      "Open Experience Collection in the sidebar. Preview the collection shows it exactly as the client will see it: chapters of experience cards, with a chapter bar to jump between them.",
       "Under Send & responses, enter the client's name (and their mobile, for WhatsApp), choose a password (or Generate) and how long the link lasts.",
       "Create private link gives you the link and the password. Send them separately.",
-      "The client opens the link, enters the password, turns the pages (arrows, ← → keys, a swipe or the chapter bar), ticks Add to my selection on the experiences they'd like and writes a comment on any of them. Their choices save as they go.",
-      "Back here, See choices lists what they picked with their comments; Copy as text puts it on the clipboard for a proposal or a message, and Show in the book marks them on the pages.",
+      "The client opens the link, enters the password, scrolls through the chapters (the chapter bar jumps between them), taps Add to my selection on the experiences they'd like and adds a note to any of them. Their choices save as they go, and My selection lists them.",
+      "Back here, See choices lists what they picked with their comments; Copy as text puts it on the clipboard for a proposal or a message, and Show in the book shows the collection with their choices marked.",
     ],
     tips: [
       "The client can come back and change their choices any time while the link is active; you always see the latest.",

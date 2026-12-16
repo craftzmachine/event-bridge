@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api } from "../../lib/api";
 import { chosen, cleanPicks, commentsOnly, itemNo, loadExperiences, type ExperienceCollection, type Pick, type Picks } from "../../lib/experience";
-import ExperienceBook from "./ExperienceBook";
+import ExperienceBook, { showCard } from "./ExperienceBook";
+import { assetUrl } from "../../lib/asset";
 import Loading from "../Loading";
 
 type SaveState = "idle" | "waiting" | "saving" | "saved" | "error";
@@ -17,7 +18,8 @@ export default function ExperienceClient({ id, client, initial, onFail }: { id: 
   const [loadError, setLoadError] = useState("");
   const [picks, setPicks] = useState<Picks>(initial);
   const [state, setState] = useState<SaveState>("idle");
-  const [page, setPage] = useState(0);
+  const [drawer, setDrawer] = useState(false);
+  const closeBtn = useRef<HTMLButtonElement>(null);
   const latest = useRef(picks);
   const dirty = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>();
@@ -91,6 +93,21 @@ export default function ExperienceClient({ id, client, initial, onFail }: { id: 
     };
   }, [id]);
 
+  // the selection drawer: focus its close button, Esc closes it, and focus goes back where it was
+  useEffect(() => {
+    if (!drawer) return;
+    const back = document.activeElement as HTMLElement | null;
+    closeBtn.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDrawer(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      back?.focus?.({ preventScroll: true });
+    };
+  }, [drawer]);
+
   if (loadError) return <p className="xc-loading" role="alert">{loadError}</p>;
   if (!c) return <Loading label="Opening the Experience Collection…" />;
 
@@ -99,52 +116,88 @@ export default function ExperienceClient({ id, client, initial, onFail }: { id: 
   const stateText =
     state === "saving" || state === "waiting" ? "Saving…" : state === "saved" ? "Saved ✓" : state === "error" ? "Not saved yet" : "Your choices save as you go";
 
-  const summary = (
-      <div className="xc-summary" id="xc-summary" aria-labelledby="xc-summary-h">
-        <p className="xc-eyebrow">Your selection</p>
-        <h2 id="xc-summary-h">{list.length ? `${list.length} experience${list.length === 1 ? "" : "s"} chosen` : "Nothing chosen yet"}</h2>
-        {list.length ? (
-          <ol>
-            {list.map(({ item, comment }) => (
-              <li key={item.id}>
-                <span>{itemNo(item.no)}</span>
-                <strong>{item.title}</strong>
-                {comment && <em>{comment}</em>}
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <p>Tick “Add to my selection” on any experience you'd like at your celebration, and add a comment if you wish.</p>
-        )}
-        {others.length > 0 && (
-          <>
-            <p className="xc-eyebrow" style={{ marginTop: 20 }}>Your comments on others</p>
-            <ol>
-              {others.map(({ item, comment }) => (
-                <li key={item.id}>
-                  <span>{itemNo(item.no)}</span>
-                  <strong>{item.title}</strong>
-                  <em>{comment}</em>
-                </li>
-              ))}
-            </ol>
-          </>
-        )}
-        <p style={{ marginTop: 16 }}>Your planner sees your choices as you make them. You can come back and change them while this link is active.</p>
-      </div>
-  );
+  const view = (itemId: string) => {
+    setDrawer(false);
+    window.setTimeout(() => showCard(itemId), 60);
+  };
 
   return (
     <div className="xc-client">
-      <ExperienceBook c={c} mode="client" picks={picks} onPick={onPick} client={client} tail={summary} page={page} onPage={setPage} />
-      <div className="xc-bar" role="status" aria-live="polite">
-        <strong>{list.length} selected</strong>
-        <span className={`xc-bar-state ${state === "error" ? "is-error" : ""}`}>{stateText}</span>
+      <ExperienceBook c={c} mode="client" picks={picks} onPick={onPick} client={client} />
+      <div className="xc-bar">
+        <strong className="xc-bar-count">
+          <span>{list.length}</span> selected
+        </strong>
+        <span className={`xc-bar-state ${state === "error" ? "is-error" : ""}`} role="status" aria-live="polite">
+          {stateText}
+        </span>
         {state === "error" && (
           <button type="button" onClick={() => { dirty.current = true; flush(); }}>Try again</button>
         )}
-        <button type="button" onClick={() => setPage(Number.MAX_SAFE_INTEGER)}>See my selection</button>
+        <button type="button" className="is-main" onClick={() => setDrawer(true)} aria-haspopup="dialog" aria-expanded={drawer}>
+          My selection
+        </button>
       </div>
+
+      {drawer && (
+        <div className="xc-drawer-scrim" onClick={(e) => e.target === e.currentTarget && setDrawer(false)}>
+          <aside className="xc-drawer" role="dialog" aria-modal="true" aria-labelledby="xc-drawer-h">
+            <header className="xc-drawer-head">
+              <div>
+                <p className="xc-eyebrow">Your selection</p>
+                <h2 id="xc-drawer-h">{list.length ? `${list.length} experience${list.length === 1 ? "" : "s"} chosen` : "Nothing chosen yet"}</h2>
+              </div>
+              <button type="button" className="xc-drawer-close" ref={closeBtn} onClick={() => setDrawer(false)} aria-label="Close your selection">
+                ×
+              </button>
+            </header>
+            <div className="xc-drawer-body">
+              {list.length ? (
+                <ol className="xc-picklist">
+                  {list.map(({ item, comment }) => (
+                    <li key={item.id}>
+                      <img src={assetUrl(item.photos[0])} alt="" draggable={false} onContextMenu={(e) => e.preventDefault()} />
+                      <div>
+                        <span className="xc-no">{itemNo(item.no)}</span>
+                        <strong>{item.title}</strong>
+                        {comment && <em>“{comment}”</em>}
+                        <span className="xc-picklist-actions">
+                          <button type="button" onClick={() => view(item.id)}>View</button>
+                          <button type="button" onClick={() => onPick(item.id, { on: false })}>Remove</button>
+                        </span>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="xc-drawer-empty">Tick “Add to my selection” on any experience you'd love at your celebration, and add a note if you wish.</p>
+              )}
+              {others.length > 0 && (
+                <>
+                  <p className="xc-eyebrow xc-drawer-sub">Your notes on others</p>
+                  <ol className="xc-picklist is-notes">
+                    {others.map(({ item, comment }) => (
+                      <li key={item.id}>
+                        <img src={assetUrl(item.photos[0])} alt="" draggable={false} onContextMenu={(e) => e.preventDefault()} />
+                        <div>
+                          <span className="xc-no">{itemNo(item.no)}</span>
+                          <strong>{item.title}</strong>
+                          <em>“{comment}”</em>
+                          <span className="xc-picklist-actions">
+                            <button type="button" onClick={() => view(item.id)}>View</button>
+                            <button type="button" onClick={() => onPick(item.id, { on: true })}>Add it</button>
+                          </span>
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                </>
+              )}
+            </div>
+            <p className="xc-drawer-foot">Your planner sees your choices as you make them. You can come back and change them while this link is active.</p>
+          </aside>
+        </div>
+      )}
     </div>
   );
 }
