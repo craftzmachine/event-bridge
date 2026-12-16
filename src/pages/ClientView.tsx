@@ -11,6 +11,8 @@ import type { PageSnapshot } from "../lib/proposalPage";
 import ProposalPage from "../components/ProposalPage";
 import ClientPortal from "../components/ClientPortal";
 import type { PortalAnswers, PortalData } from "../lib/portal";
+import type { Picks } from "../lib/experience";
+import ExperienceClient from "../components/experience/ExperienceClient";
 
 const COMMENT_MAX = 1000; // the server keeps the first 1,000 characters
 
@@ -19,7 +21,7 @@ interface GridSheet { name: string; cols: number[]; rows: { h?: number; cells: (
 interface Doc {
   client: string;
   title: string;
-  kind: "pdf" | "xlsx" | "page" | "portal";
+  kind: "pdf" | "xlsx" | "page" | "portal" | "experience";
   expiresAt: number;
   sessionEndsAt: number;
   pages?: { w: number; h: number }[];
@@ -30,6 +32,8 @@ interface Doc {
   decision?: ShareDecision | null;
   /** a client portal's saved questionnaire answers */
   answers?: PortalAnswers;
+  /** an Experience Collection link: what the client has ticked and said so far */
+  picks?: Picks;
 }
 
 type Phase = "link" | "gate" | "loading" | "view" | "gone" | "offline";
@@ -326,9 +330,10 @@ function Viewer({ doc, id, logo, company, onSignOut, onFail }: { doc: Doc; id: s
   const endsAt = new Date(doc.sessionEndsAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
   // a client portal carries the proposal page inside it, with the family's to-dos, payments and questionnaires
   const portal = doc.kind === "portal" ? (doc.page as unknown as PortalData) : null;
-  const page = portal ? portal.page : doc.page;
+  const experience = doc.kind === "experience";
+  const page = portal ? portal.page : experience ? undefined : doc.page;
   return (
-    <div className={`cv-viewer ${captured || away ? "is-shielded" : ""} ${page ? "is-page" : ""}`} ref={root} data-page-theme={page?.theme}>
+    <div className={`cv-viewer ${captured || away ? "is-shielded" : ""} ${page || experience ? "is-page" : ""} ${experience ? "is-experience" : ""}`} ref={root} data-page-theme={page?.theme}>
       <header className="cv-bar">
         <img className="cv-bar-logo" src={logo} alt={company} />
         <div className="cv-bar-title">
@@ -344,7 +349,7 @@ function Viewer({ doc, id, logo, company, onSignOut, onFail }: { doc: Doc; id: s
             </div>
           )}
           <span className="cv-session hide-phone">View-only · session ends {endsAt}</span>
-          {!portal && (
+          {!portal && !experience && (
             <button className="btn-ghost btn-sm" onClick={() => document.getElementById("cv-respond")?.scrollIntoView({ behavior: "smooth", block: "end" })}>
               {decision?.kind === "approved" ? "Approved ✓" : "Respond"}
             </button>
@@ -360,6 +365,8 @@ function Viewer({ doc, id, logo, company, onSignOut, onFail }: { doc: Doc; id: s
               <PageCanvas key={n} id={id} n={n} w={p.w} h={p.h} total={doc.pages!.length} onFail={onFail} />
             ))}
           </div>
+        ) : experience ? (
+          <ExperienceClient id={id} client={doc.client} initial={doc.picks ?? {}} onFail={onFail} />
         ) : portal ? (
           <ClientPortal
             id={id}
@@ -392,7 +399,7 @@ function Viewer({ doc, id, logo, company, onSignOut, onFail }: { doc: Doc; id: s
           </>
         ) : null}
         <Watermark text={`${doc.client} · Confidential`} />
-        {!portal && <Respond id={id} decision={decision} onAnswered={setDecision} onFail={onFail} />}
+        {!portal && !experience && <Respond id={id} decision={decision} onAnswered={setDecision} onFail={onFail} />}
       </main>
       {toast && <p className="cv-toast" role="status">{toast}</p>}
       {captured && (

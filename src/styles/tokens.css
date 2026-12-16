@@ -40,6 +40,16 @@
   --doc-paper: #ffffff;
   --doc-ink: #1f1b17;
   --doc-line: #dcd6cc;
+  /* the Experience Collection brochure (ExperienceBook): its own paper tones, the same in every theme */
+  --xc-paper: #faf7f1;
+  --xc-panel: #f2ece1;
+  --xc-ink: #2b2622;
+  --xc-ink-2: #5f5850;
+  --xc-gold: #b79a68;
+  --xc-gold-text: #8f7244;
+  --xc-line: #e2dacb;
+  --xc-backdrop: #e9e4da;
+  --xc-danger: #a33a2c;
 
   --serif: "Cormorant Garamond", Georgia, "Times New Roman", serif;
   --caps: Cinzel, "Trajan Pro", Georgia, serif;

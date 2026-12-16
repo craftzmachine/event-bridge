@@ -7,9 +7,10 @@ import { validateUpload, type FileKind } from "./files.js";
 import { packPage, packPdf, packXlsx, unpack } from "./bundle.js";
 import { validatePage } from "./page.js";
 import { ANSWERS_MAX_BYTES, cleanAnswers, portalQuestions, validatePortal, type Answers } from "./portal.js";
+import { PICKS_MAX_BYTES, cleanPicks, experienceBundle, type Picks } from "./experience.js";
 
-/** an uploaded PDF or Excel file, a proposal shared as a web page, or a family's client portal */
-export type ShareKind = FileKind | "page" | "portal";
+/** an uploaded PDF or Excel file, a proposal shared as a web page, a family's client portal, or the Experience Collection */
+export type ShareKind = FileKind | "page" | "portal" | "experience";
 import { renderPdf } from "./render/pdf.js";
 import { renderXlsx } from "./render/xlsx.js";
 
@@ -48,6 +49,9 @@ export interface ShareRecord {
   answersEnc?: string;
   /** when staff last refreshed a portal's contents (same link, same password) */
   updatedAt?: number;
+  /** an Experience Collection share's picks and comments, encrypted JSON of Picks; replaced whole on each save */
+  picksEnc?: string;
+  picksAt?: number;
 }
 
 export type PortalAnswers = Record<string, { answers: Answers; at: number }>;
@@ -70,10 +74,10 @@ const isToken = (s: unknown): s is string => typeof s === "string" && /^[A-Za-z0
 const minutes = (s: number) => `${Math.max(1, Math.ceil(s / 60))} minute${s > 60 ? "s" : ""}`;
 
 /** Counts every attempt from one network address, whatever account or link it targets. */
-async function ipLimit(d: Deps, req: Request, scope: string) {
+async function ipLimit(d: Deps, req: Request, scope: string, max = IP_ATTEMPTS) {
   const key = `rl:${scope}:${keyedHash(d.env.sessionSecret, clientIp(req))}`;
   const n = await d.kv.incr(key, IP_WINDOW);
-  if (n > IP_ATTEMPTS) {
+  if (n > max) {
     const t = await d.kv.ttl(key);
     throw new HttpError(429, `Too many attempts from this network. Try again in ${minutes(t)}.`, { retryAfter: t });
   }
@@ -142,13 +146,23 @@ function readAnswers(d: Deps, r: ShareRecord): PortalAnswers {
   }
 }
 
+function readPicks(d: Deps, r: ShareRecord): Picks {
+  if (!r.picksEnc) return {};
+  try {
+    return JSON.parse(decrypt(d.env.fileKey, Buffer.from(r.picksEnc, "base64")).toString()) as Picks;
+  } catch {
+    return {};
+  }
+}
+
 function forStaff(d: Deps, r: ShareRecord) {
-  const { tokenHash: _hash, tokenEnc, passwordHash: _pw, answersEnc: _answers, ...rest } = r;
+  const { tokenHash: _hash, tokenEnc, passwordHash: _pw, answersEnc: _answers, picksEnc: _picks, ...rest } = r;
   return {
     ...rest,
     token: decrypt(d.env.fileKey, Buffer.from(tokenEnc, "base64")).toString(),
     expired: r.expiresAt <= d.now(),
     ...(r.kind === "portal" ? { answers: readAnswers(d, r) } : {}),
+    ...(r.kind === "experience" ? { picks: readPicks(d, r) } : {}),
   };
 }
 
@@ -210,12 +224,14 @@ export async function shares(req: Request, d: Deps) {
   // a web page share sends the proposal snapshot as a "page" field instead of a file; a portal, a "portal" field
   const pageText = form.get("page");
   const portalText = form.get("portal");
-  const isPortal = !(file instanceof File) && typeof portalText === "string";
-  const isPage = !(file instanceof File) && !isPortal && typeof pageText === "string";
+  // the Experience Collection is static on the site, so its share carries only a marker
+  const isExperience = !(file instanceof File) && form.get("experience") !== null;
+  const isPortal = !(file instanceof File) && !isExperience && typeof portalText === "string";
+  const isPage = !(file instanceof File) && !isExperience && !isPortal && typeof pageText === "string";
   const client = String(form.get("client") ?? "").trim().slice(0, 120);
   const password = String(form.get("password") ?? "");
   const days = Number(form.get("expiryDays"));
-  if (!(file instanceof File) && !isPage && !isPortal) throw new HttpError(400, "Choose a PDF or Excel file to share.");
+  if (!(file instanceof File) && !isPage && !isPortal && !isExperience) throw new HttpError(400, "Choose a PDF or Excel file to share.");
   if (!client) throw new HttpError(400, "Enter the client's name.");
   if (password.length < 8 || password.length > 128) throw new HttpError(400, "The password must be 8–128 characters.");
   if (!EXPIRY_DAYS.includes(days as (typeof EXPIRY_DAYS)[number])) throw new HttpError(400, "Choose how long the link stays active.");
@@ -228,7 +244,12 @@ export async function shares(req: Request, d: Deps) {
   let kind: ShareKind;
   let fileName: string;
   let counts: Pick<ShareRecord, "pages" | "sheets"> = {};
-  if (isPortal) {
+  if (isExperience) {
+    data = Buffer.from(JSON.stringify(experienceBundle()));
+    bundle = packPage(experienceBundle());
+    kind = "experience";
+    fileName = "Experience Collection";
+  } else if (isPortal) {
     const check = validatePortal(portalText as string);
     if ("error" in check) throw new HttpError(415, check.error);
     data = Buffer.from(JSON.stringify(check.portal));
@@ -260,7 +281,7 @@ export async function shares(req: Request, d: Deps) {
       counts = { sheets: grid.sheets.length };
     }
   }
-  const title = (String(form.get("title") ?? "").trim() || (isPortal ? "Your wedding" : isPage ? "Proposal" : fileName.replace(/\.[^.]+$/, ""))).slice(0, 160);
+  const title = (String(form.get("title") ?? "").trim() || (isExperience ? "Experience Collection" : isPortal ? "Your wedding" : isPage ? "Proposal" : fileName.replace(/\.[^.]+$/, ""))).slice(0, 160);
 
   const id = randomId();
   const token = randomToken();
@@ -367,6 +388,7 @@ export async function viewDoc(req: Request, d: Deps) {
     sessionEndsAt: Math.min(session.endsAt, r.expiresAt),
     decision: r.decision ?? null,
     ...(r.kind === "portal" ? { answers: readAnswers(d, r) } : {}),
+    ...(r.kind === "experience" ? { picks: readPicks(d, r) } : {}),
     ...(h.kind === "pdf" ? { pages: h.pages.map(({ w, h: ht }) => ({ w, h: ht })) } : h.kind === "xlsx" ? { grid: h.grid } : { page: h.page }),
   });
 }
@@ -406,8 +428,9 @@ export async function viewRespond(req: Request, d: Deps) {
 export async function viewAnswers(req: Request, d: Deps) {
   assertMethod(req, "POST");
   assertSameOrigin(req);
-  await ipLimit(d, req, "answers");
   const { r, bundle } = await viewable(req, d);
+  if (r.kind === "experience") return savePicks(req, d, r);
+  await ipLimit(d, req, "answers");
   if (r.kind !== "portal" || bundle.header.kind !== "page") throw new HttpError(404, "This link doesn't take answers.");
   const body = await readJson<{ questionnaire?: unknown; answers?: unknown }>(req);
   const qid = typeof body.questionnaire === "string" ? body.questionnaire : "";
@@ -422,6 +445,26 @@ export async function viewAnswers(req: Request, d: Deps) {
   if (Buffer.byteLength(text) > ANSWERS_MAX_BYTES) throw new HttpError(413, "These answers are too long. Please shorten them.");
   await d.kv.set(shareKey(r.id), { ...latest, answersEnc: encrypt(d.env.fileKey, Buffer.from(text)).toString("base64") });
   return json(200, { answers, at });
+}
+
+/** experience picks save as the client goes (debounced in the browser), so they get a roomier hourly limit */
+const PICK_SAVES = 400;
+
+/**
+ * The client's current Experience Collection picks and comments, sent whole; they replace what was saved. Same
+ * checks as viewAnswers: a live session for this share, from this site, rate-limited.
+ */
+async function savePicks(req: Request, d: Deps, r: ShareRecord) {
+  await ipLimit(d, req, "picks", PICK_SAVES);
+  const body = await readJson<{ picks?: unknown }>(req);
+  const picks = cleanPicks(body.picks);
+  const text = JSON.stringify(picks);
+  if (Buffer.byteLength(text) > PICKS_MAX_BYTES) throw new HttpError(413, "These comments are too long. Please shorten them.");
+  const at = d.now();
+  // re-read just before writing, so a view in between isn't lost
+  const latest = (await d.kv.get<ShareRecord>(shareKey(r.id))) ?? r;
+  await d.kv.set(shareKey(r.id), { ...latest, picksEnc: encrypt(d.env.fileKey, Buffer.from(text)).toString("base64"), picksAt: at });
+  return json(200, { picks, at });
 }
 
 export async function viewLock(req: Request, d: Deps) {

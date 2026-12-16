@@ -21,6 +21,7 @@ const Crm = lazy(() => import("./pages/Crm"));
 const Tasks = lazy(() => import("./pages/Tasks"));
 const Questionnaires = lazy(() => import("./pages/Questionnaires"));
 const Portal = lazy(() => import("./pages/Portal"));
+const Experience = lazy(() => import("./pages/Experience"));
 // how to use each app
 const Help = lazy(() => import("./pages/Help"));
 // the company details and catalogue, edited in the app and saved on this device
@@ -47,9 +48,9 @@ import { ApiError, api } from "./lib/api";
  * #/visualize (Visualize Proposal), the public #/view/<token> where a client opens a shared proposal, and the public
  * #/docs (the documentation site).
  */
-type Route = "landing" | "login" | "dashboard" | "events" | "flow" | "guests" | "invites" | "plans" | "crm" | "tasks" | "vendors" | "questionnaires" | "portal" | "expenses" | "studio" | "venues" | "visualize" | "help" | "settings" | "view" | "rsvp" | "docs";
+type Route = "landing" | "login" | "dashboard" | "events" | "flow" | "guests" | "invites" | "plans" | "crm" | "tasks" | "vendors" | "questionnaires" | "portal" | "expenses" | "studio" | "venues" | "visualize" | "experience" | "help" | "settings" | "view" | "rsvp" | "docs";
 type AppRoute = Exclude<Route, "landing" | "login" | "view" | "rsvp" | "docs">;
-const APP_ROUTES: Route[] = ["dashboard", "events", "flow", "guests", "invites", "plans", "crm", "tasks", "vendors", "questionnaires", "portal", "expenses", "studio", "venues", "visualize", "help", "settings"];
+const APP_ROUTES: Route[] = ["dashboard", "events", "flow", "guests", "invites", "plans", "crm", "tasks", "vendors", "questionnaires", "portal", "expenses", "studio", "venues", "visualize", "experience", "help", "settings"];
 const readRoute = (hash: string): Route => {
   const h = hash.replace(/^#\/?/, "").split(/[/?]/)[0].toLowerCase();
   return h === "login" || h === "view" || h === "rsvp" || h === "docs" || APP_ROUTES.includes(h as Route) ? (h as Route) : "landing";
@@ -201,6 +202,10 @@ export default function App() {
           <AppShell account={session.email} onSignOut={signOut} onOpen={(id) => { setOpenId(id); go("studio"); }} proposals={store.list} hash={hash}>
             {route === "visualize" ? (
               <Visualize onReauth={() => reauth("visualize")} />
+            ) : route === "experience" ? (
+              <Suspense fallback={<Loading label="Opening the Experience Collection…" />}>
+                <Experience onReauth={() => reauth("experience")} />
+              </Suspense>
             ) : route === "expenses" ? (
               // over an open proposal too: "Expenses" in the Builder's top bar comes here
               <Suspense fallback={<Loading label="Opening expenses…" />}>
