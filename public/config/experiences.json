@@ -1,0 +1,784 @@
+{
+  "title": "The Experience Collection",
+  "tagline": "Live counters, ateliers & keepsake stations for your celebration",
+  "cover": "images/experience/cover.webp",
+  "crest": "images/experience/crest.webp",
+  "intro": {
+    "eyebrow": "An introduction",
+    "heading": "Beyond décor, the moments your guests",
+    "accent": "take home",
+    "paragraphs": [
+      "The most memorable celebrations are the ones guests take part in. Between the rituals and the revelry there are hours to be filled — and these are the moments that turn a beautiful wedding into a personal one.",
+      "Our Experience Collection brings live artisans, calligraphers, perfumers and makers into your celebration. Each station is an interaction, a conversation and a keepsake — designed by our team to belong to your story, your palette and your venue."
+    ],
+    "pillars": [
+      {
+        "title": "Personal to you",
+        "text": "Every station can carry your names, monogram or wedding emblem — on the keepsake, the packaging and the styling."
+      },
+      {
+        "title": "Designed, not assembled",
+        "text": "Counters are styled by the Parinay design team to sit seamlessly within the visual world of each function."
+      },
+      {
+        "title": "Live artistry",
+        "text": "Experienced artisans create in front of your guests — the making itself becomes part of the entertainment."
+      },
+      {
+        "title": "For every guest",
+        "text": "From grandparents to little ones, there is something to make, wear, taste or take home."
+      }
+    ],
+    "photos": [
+      "images/experience/intro-1.webp",
+      "images/experience/intro-2.webp",
+      "images/experience/intro-3.webp",
+      "images/experience/intro-4.webp"
+    ]
+  },
+  "closing": {
+    "eyebrow": "Curating your experiences",
+    "heading": "Let us design the moments that are",
+    "accent": "only yours",
+    "text": "Choose the experiences that speak to you, and our team will shape them into your celebration — placing each station within the guest journey, styling it to your palette and personalising every keepsake.",
+    "points": [
+      "Every station can be personalised with your names, monogram, wedding emblem or a line that means something to you.",
+      "Stations can stand alone or come together as a curated bazaar for mehendi, haldi, sundowners or welcome evenings.",
+      "Selections are confirmed against guest count, function timing and venue so that every counter runs smoothly.",
+      "Looking for something not listed here? Tell us — our team regularly develops new experiences around a couple's story."
+    ]
+  },
+  "chapters": [
+    {
+      "id": "adorn",
+      "numeral": "I",
+      "name": "Adorn",
+      "subtitle": "Jewellery & Accessory Bars",
+      "blurb": "Stations where guests choose, compose and wear something made just for them — keepsakes that leave the celebration on a wrist, an ear or a phone.",
+      "photo": "images/experience/chapter-adorn.webp"
+    },
+    {
+      "id": "grace",
+      "numeral": "II",
+      "name": "Grace",
+      "subtitle": "Beauty & Mehendi Experiences",
+      "blurb": "Rituals of adornment reimagined as moments of pampering — intimate, personal and beautiful on camera.",
+      "photo": "images/experience/chapter-grace.webp"
+    },
+    {
+      "id": "essence",
+      "numeral": "III",
+      "name": "Essence",
+      "subtitle": "Fragrance & Wellness",
+      "blurb": "Scent is the most memorable of the senses. These stations let guests take the fragrance of the celebration home with them.",
+      "photo": "images/experience/chapter-essence.webp"
+    },
+    {
+      "id": "inscribe",
+      "numeral": "IV",
+      "name": "Inscribe",
+      "subtitle": "Live Calligraphy & Engraving",
+      "blurb": "A name, written by hand, turns an object into an heirloom. Our calligraphers and engravers personalise in front of the guest — a quiet piece of theatre in itself.",
+      "photo": "images/experience/chapter-inscribe.webp"
+    },
+    {
+      "id": "craft",
+      "numeral": "V",
+      "name": "Craft",
+      "subtitle": "Hands-on Live Workshops",
+      "blurb": "Workshops that slow the celebration down — guests sit, make and talk, and leave with something they created themselves.",
+      "photo": "images/experience/chapter-craft.webp"
+    },
+    {
+      "id": "style",
+      "numeral": "VI",
+      "name": "Style",
+      "subtitle": "Fashion & Customisation Bars",
+      "blurb": "Customisation stations borrowed from the world of fashion retail — guests leave dressed in a piece of the celebration.",
+      "photo": "images/experience/chapter-style.webp"
+    },
+    {
+      "id": "remember",
+      "numeral": "VII",
+      "name": "Remember",
+      "subtitle": "Memories & Entertainment",
+      "blurb": "Experiences that capture the day as it happens — and a few delightful surprises along the way.",
+      "photo": "images/experience/chapter-remember.webp"
+    }
+  ],
+  "items": [
+    {
+      "id": "charm-bar",
+      "no": 1,
+      "chapter": "adorn",
+      "title": "The Charm Bar",
+      "text": "Guests build their own charm bracelet, bag chain or keyring from a curated tray of charms, initials, pearls and gold accents — finished on the spot by our artisans. Available in a premium anti-tarnish collection.",
+      "layout": "two",
+      "photos": [
+        "images/experience/charm-bar-1.webp",
+        "images/experience/charm-bar-2.webp"
+      ]
+    },
+    {
+      "id": "phone-charm-and-sling-studio",
+      "no": 2,
+      "chapter": "adorn",
+      "title": "The Phone Charm & Sling Studio",
+      "text": "Beaded phone charms and pearl crossbody slings, strung live to each guest's colours and initials. Playful, wearable and instantly photographed.",
+      "layout": "three",
+      "photos": [
+        "images/experience/phone-charm-and-sling-studio-1.webp",
+        "images/experience/phone-charm-and-sling-studio-2.webp",
+        "images/experience/phone-charm-and-sling-studio-3.webp"
+      ]
+    },
+    {
+      "id": "evil-eye-bar",
+      "no": 3,
+      "chapter": "adorn",
+      "title": "The Evil Eye Bar",
+      "text": "A little charm with a lot of meaning. Guests compose their own evil-eye talisman in beads, colours and initials — a protective token to carry home.",
+      "layout": "three",
+      "photos": [
+        "images/experience/evil-eye-bar-1.webp",
+        "images/experience/evil-eye-bar-2.webp",
+        "images/experience/evil-eye-bar-3.webp"
+      ]
+    },
+    {
+      "id": "pearl-collective",
+      "no": 4,
+      "chapter": "adorn",
+      "title": "The Pearl Collective",
+      "text": "A styled pearl counter of earrings, chains and hair accessories, curated to the wedding palette for guests to pick and wear through the evening.",
+      "layout": "one",
+      "photos": [
+        "images/experience/pearl-collective-1.webp"
+      ]
+    },
+    {
+      "id": "jhumka-counter",
+      "no": 5,
+      "chapter": "adorn",
+      "title": "The Jhumka Counter",
+      "text": "A jewelled wall of jhumkas — traditional, contemporary or oxidised — curated to match the mood and dress code of the event.",
+      "layout": "one",
+      "photos": [
+        "images/experience/jhumka-counter-1.webp"
+      ]
+    },
+    {
+      "id": "bangle-bar",
+      "no": 6,
+      "chapter": "adorn",
+      "title": "The Bangle Bar",
+      "text": "Stacks of glass, lac and embellished bangles sized and set for every guest, with live lac-bangle crafting for a traditional touch.",
+      "layout": "two",
+      "photos": [
+        "images/experience/bangle-bar-1.webp",
+        "images/experience/bangle-bar-2.webp"
+      ]
+    },
+    {
+      "id": "live-resin-jewellery",
+      "no": 7,
+      "chapter": "adorn",
+      "title": "Live Resin Jewellery",
+      "text": "Pendants, rings and charms set in resin with dried florals, gold leaf and initials — poured and finished in front of the guest.",
+      "layout": "one",
+      "photos": [
+        "images/experience/live-resin-jewellery-1.webp"
+      ]
+    },
+    {
+      "id": "paranda-counter",
+      "no": 8,
+      "chapter": "adorn",
+      "title": "The Paranda Counter",
+      "text": "Heavy, hand-tasselled parandas to braid into the hair — a festive accessory for mehendi and haldi celebrations.",
+      "layout": "one",
+      "photos": [
+        "images/experience/paranda-counter-1.webp"
+      ]
+    },
+    {
+      "id": "sunglass-styling-atelier",
+      "no": 9,
+      "chapter": "adorn",
+      "title": "The Sunglass Styling Atelier",
+      "text": "Statement sunglasses dressed with pearls, rhinestones, charms and initials. Made for pool parties, sundowners and destination brunches.",
+      "layout": "tall-three",
+      "photos": [
+        "images/experience/sunglass-styling-atelier-1.webp",
+        "images/experience/sunglass-styling-atelier-2.webp",
+        "images/experience/sunglass-styling-atelier-3.webp"
+      ]
+    },
+    {
+      "id": "kundan-mehendi",
+      "no": 10,
+      "chapter": "grace",
+      "title": "Kundan Mehendi",
+      "text": "Fine henna artistry embellished with Kundan stones — a regal, contemporary take on the mehendi tradition.",
+      "layout": "three",
+      "photos": [
+        "images/experience/kundan-mehendi-1.webp",
+        "images/experience/kundan-mehendi-2.webp",
+        "images/experience/kundan-mehendi-3.webp"
+      ]
+    },
+    {
+      "id": "mehndi-bazaar",
+      "no": 11,
+      "chapter": "grace",
+      "title": "The Mehndi Bazaar",
+      "text": "A vibrant bazaar-style mehendi corner with artists, colour and festive styling — designed for guest flow at mehendi and sangeet functions.",
+      "layout": "one",
+      "photos": [
+        "images/experience/mehndi-bazaar-1.webp"
+      ]
+    },
+    {
+      "id": "sparkle-bar",
+      "no": 12,
+      "chapter": "grace",
+      "title": "The Sparkle Bar",
+      "text": "Glitter, gemstones and shimmering accents applied by our artists — a glamorous beauty moment made for late-night celebrations.",
+      "layout": "three",
+      "photos": [
+        "images/experience/sparkle-bar-1.webp",
+        "images/experience/sparkle-bar-2.webp",
+        "images/experience/sparkle-bar-3.webp"
+      ]
+    },
+    {
+      "id": "nail-art-bar",
+      "no": 13,
+      "chapter": "grace",
+      "title": "The Nail Art Bar",
+      "text": "Press-on and painted nail art in curated designs, matched to the outfit of the evening.",
+      "layout": "one",
+      "photos": [
+        "images/experience/nail-art-bar-1.webp"
+      ]
+    },
+    {
+      "id": "tattoo-bar",
+      "no": 14,
+      "chapter": "grace",
+      "title": "The Tattoo Bar",
+      "text": "Temporary tattoos in fine-line, floral and monogram designs — a light, playful touch for pool parties and day functions.",
+      "layout": "one",
+      "photos": [
+        "images/experience/tattoo-bar-1.webp"
+      ]
+    },
+    {
+      "id": "ubtan-bar",
+      "no": 15,
+      "chapter": "grace",
+      "title": "The Ubtan Bar",
+      "text": "Guests blend their own ubtan from turmeric, sandalwood, rose and multani mitti — a self-care ritual drawn from the haldi tradition.",
+      "layout": "three",
+      "photos": [
+        "images/experience/ubtan-bar-1.webp",
+        "images/experience/ubtan-bar-2.webp",
+        "images/experience/ubtan-bar-3.webp"
+      ]
+    },
+    {
+      "id": "perfume-atelier",
+      "no": 16,
+      "chapter": "essence",
+      "title": "The Perfume Atelier",
+      "text": "Guests blend notes with a fragrance artist to create a signature perfume in a personalised bottle — a souvenir that holds the essence of the day.",
+      "layout": "three",
+      "photos": [
+        "images/experience/perfume-atelier-1.webp",
+        "images/experience/perfume-atelier-2.webp",
+        "images/experience/perfume-atelier-3.webp"
+      ]
+    },
+    {
+      "id": "attar-station",
+      "no": 17,
+      "chapter": "essence",
+      "title": "The Attar Station",
+      "text": "Traditional attars presented in jewel-like bottles, chosen and filled for each guest. Also offered as live solid perfume making.",
+      "layout": "two",
+      "photos": [
+        "images/experience/attar-station-1.webp",
+        "images/experience/attar-station-2.webp"
+      ]
+    },
+    {
+      "id": "sandalwood-station",
+      "no": 18,
+      "chapter": "essence",
+      "title": "The Sandalwood Station",
+      "text": "A hands-on ritual inspired by tradition and wellness: guests craft a fragrant sandalwood blend and take home a beautifully personalised keepsake.",
+      "layout": "one",
+      "photos": [
+        "images/experience/sandalwood-station-1.webp"
+      ]
+    },
+    {
+      "id": "candle-couture-studio",
+      "no": 19,
+      "chapter": "essence",
+      "title": "The Candle Couture Studio",
+      "text": "Guests select fragrance, vessel and decoration — coconut shell, tin, crystal glass or urli — and pour a bespoke candle of their own.",
+      "layout": "four",
+      "photos": [
+        "images/experience/candle-couture-studio-1.webp",
+        "images/experience/candle-couture-studio-2.webp",
+        "images/experience/candle-couture-studio-3.webp",
+        "images/experience/candle-couture-studio-4.webp"
+      ]
+    },
+    {
+      "id": "bath-salt-bar",
+      "no": 20,
+      "chapter": "essence",
+      "title": "The Bath Salt Bar",
+      "text": "Aromatic salts blended with dried florals and therapeutic oils, bottled and labelled for each guest.",
+      "layout": "three",
+      "photos": [
+        "images/experience/bath-salt-bar-1.webp",
+        "images/experience/bath-salt-bar-2.webp",
+        "images/experience/bath-salt-bar-3.webp"
+      ]
+    },
+    {
+      "id": "potpourri-and-aroma-bar",
+      "no": 21,
+      "chapter": "essence",
+      "title": "The Potpourri & Aroma Bar",
+      "text": "Dried petals, spices and botanicals blended into potpourri sachets, wax fresheners, incense bundles and room or car diffusers.",
+      "layout": "four",
+      "photos": [
+        "images/experience/potpourri-and-aroma-bar-1.webp",
+        "images/experience/potpourri-and-aroma-bar-2.webp",
+        "images/experience/potpourri-and-aroma-bar-3.webp",
+        "images/experience/potpourri-and-aroma-bar-4.webp"
+      ]
+    },
+    {
+      "id": "tea-blending-station",
+      "no": 22,
+      "chapter": "essence",
+      "title": "The Tea Blending Station",
+      "text": "An apothecary of exotic teas, florals and spices — guests compose a personal blend, packed in a monogrammed pouch.",
+      "layout": "one",
+      "photos": [
+        "images/experience/tea-blending-station-1.webp"
+      ]
+    },
+    {
+      "id": "lip-balm-studio",
+      "no": 23,
+      "chapter": "essence",
+      "title": "The Lip Balm Studio",
+      "text": "Organic lip balms, oils and glosses mixed live with natural tints and flavours.",
+      "layout": "two",
+      "photos": [
+        "images/experience/lip-balm-studio-1.webp",
+        "images/experience/lip-balm-studio-2.webp"
+      ]
+    },
+    {
+      "id": "engraved-glassware",
+      "no": 24,
+      "chapter": "inscribe",
+      "title": "Engraved Glassware",
+      "text": "Champagne flutes, wine glasses and whiskey tumblers engraved live with names, initials or a wedding monogram, presented in a ribboned box.",
+      "layout": "three",
+      "photos": [
+        "images/experience/engraved-glassware-1.webp",
+        "images/experience/engraved-glassware-2.webp",
+        "images/experience/engraved-glassware-3.webp"
+      ]
+    },
+    {
+      "id": "signature-sip-studio",
+      "no": 25,
+      "chapter": "inscribe",
+      "title": "The Signature Sip Studio",
+      "text": "Tumblers, coffee mugs, bottles and hip flasks personalised with names, illustrations and embellishments — useful keepsakes guests carry for years.",
+      "layout": "four",
+      "photos": [
+        "images/experience/signature-sip-studio-1.webp",
+        "images/experience/signature-sip-studio-2.webp",
+        "images/experience/signature-sip-studio-3.webp",
+        "images/experience/signature-sip-studio-4.webp"
+      ]
+    },
+    {
+      "id": "gentlemans-bar",
+      "no": 26,
+      "chapter": "inscribe",
+      "title": "The Gentleman's Bar",
+      "text": "Engraved hip flasks, whiskey stones and barware in matte black and gold — a refined counter for the cocktail evening.",
+      "layout": "two",
+      "photos": [
+        "images/experience/gentlemans-bar-1.webp",
+        "images/experience/gentlemans-bar-2.webp"
+      ]
+    },
+    {
+      "id": "brush-calligraphy",
+      "no": 27,
+      "chapter": "inscribe",
+      "title": "Brush Calligraphy",
+      "text": "Hairbrushes, hand mirrors and vanity pieces personalised in hand-painted lettering.",
+      "layout": "three",
+      "photos": [
+        "images/experience/brush-calligraphy-1.webp",
+        "images/experience/brush-calligraphy-2.webp",
+        "images/experience/brush-calligraphy-3.webp"
+      ]
+    },
+    {
+      "id": "personalised-hand-fans",
+      "no": 28,
+      "chapter": "inscribe",
+      "title": "Personalised Hand Fans",
+      "text": "Elegant folding fans lettered live with names and wishes — practical for daytime and beach functions, beautiful in photographs.",
+      "layout": "three",
+      "photos": [
+        "images/experience/personalised-hand-fans-1.webp",
+        "images/experience/personalised-hand-fans-2.webp",
+        "images/experience/personalised-hand-fans-3.webp"
+      ]
+    },
+    {
+      "id": "live-coaster-calligraphy",
+      "no": 29,
+      "chapter": "inscribe",
+      "title": "Live Coaster Calligraphy",
+      "text": "Wooden, resin and agate-style coasters inscribed in elegant calligraphy at the venue.",
+      "layout": "three",
+      "photos": [
+        "images/experience/live-coaster-calligraphy-1.webp",
+        "images/experience/live-coaster-calligraphy-2.webp",
+        "images/experience/live-coaster-calligraphy-3.webp"
+      ]
+    },
+    {
+      "id": "travel-edit-personalisation",
+      "no": 30,
+      "chapter": "inscribe",
+      "title": "Travel Edit Personalisation",
+      "text": "Passport covers, travel tags, card holders, diaries and sunglass cases monogrammed in gold — perfect for destination weddings.",
+      "layout": "four",
+      "photos": [
+        "images/experience/travel-edit-personalisation-1.webp",
+        "images/experience/travel-edit-personalisation-2.webp",
+        "images/experience/travel-edit-personalisation-3.webp",
+        "images/experience/travel-edit-personalisation-4.webp"
+      ]
+    },
+    {
+      "id": "passport-atelier",
+      "no": 31,
+      "chapter": "inscribe",
+      "title": "The Passport Atelier",
+      "text": "Guests design their own passport cover with chenille letters, patches and charms — a travel keepsake that tells their story.",
+      "layout": "three",
+      "photos": [
+        "images/experience/passport-atelier-1.webp",
+        "images/experience/passport-atelier-2.webp",
+        "images/experience/passport-atelier-3.webp"
+      ]
+    },
+    {
+      "id": "treasure-chest-atelier",
+      "no": 32,
+      "chapter": "inscribe",
+      "title": "The Treasure Chest Atelier",
+      "text": "Jewellery boxes personalised with pearls, florals, initials and lettering — made to hold precious things.",
+      "layout": "three",
+      "photos": [
+        "images/experience/treasure-chest-atelier-1.webp",
+        "images/experience/treasure-chest-atelier-2.webp",
+        "images/experience/treasure-chest-atelier-3.webp"
+      ]
+    },
+    {
+      "id": "engraved-glass-keepsakes",
+      "no": 33,
+      "chapter": "inscribe",
+      "title": "Engraved Glass Keepsakes",
+      "text": "Glass bells, crystal paperweights and vintage mirrors engraved with names and dates.",
+      "layout": "three",
+      "photos": [
+        "images/experience/engraved-glass-keepsakes-1.webp",
+        "images/experience/engraved-glass-keepsakes-2.webp",
+        "images/experience/engraved-glass-keepsakes-3.webp"
+      ]
+    },
+    {
+      "id": "artisan-block-printing",
+      "no": 34,
+      "chapter": "craft",
+      "title": "Artisan Block Printing",
+      "text": "Traditional hand-carved blocks and natural colours, used to print personalised totes, pouches and textiles.",
+      "layout": "three",
+      "photos": [
+        "images/experience/artisan-block-printing-1.webp",
+        "images/experience/artisan-block-printing-2.webp",
+        "images/experience/artisan-block-printing-3.webp"
+      ]
+    },
+    {
+      "id": "string-atelier",
+      "no": 35,
+      "chapter": "craft",
+      "title": "The String Atelier",
+      "text": "Couple initials, monograms and names brought to life in handcrafted string art, created live at the celebration.",
+      "layout": "two",
+      "photos": [
+        "images/experience/string-atelier-1.webp",
+        "images/experience/string-atelier-2.webp"
+      ]
+    },
+    {
+      "id": "live-flower-preservation",
+      "no": 36,
+      "chapter": "craft",
+      "title": "Live Flower Preservation",
+      "text": "Blooms from the wedding décor preserved in glass bottles and frames — the celebration's flowers, kept forever.",
+      "layout": "one",
+      "photos": [
+        "images/experience/live-flower-preservation-1.webp"
+      ]
+    },
+    {
+      "id": "terrarium-studio",
+      "no": 37,
+      "chapter": "craft",
+      "title": "The Terrarium Studio",
+      "text": "Guests build miniature living landscapes in geometric glass terrariums.",
+      "layout": "one",
+      "photos": [
+        "images/experience/terrarium-studio-1.webp"
+      ]
+    },
+    {
+      "id": "painting-studios",
+      "no": 38,
+      "chapter": "craft",
+      "title": "Painting Studios",
+      "text": "Terracotta painting, fluid-art figurines and tie-dye — colourful, relaxed workshops loved by every age group.",
+      "layout": "three",
+      "photos": [
+        "images/experience/painting-studios-1.webp",
+        "images/experience/painting-studios-2.webp",
+        "images/experience/painting-studios-3.webp"
+      ]
+    },
+    {
+      "id": "thread-and-knot-studio",
+      "no": 39,
+      "chapter": "craft",
+      "title": "The Thread & Knot Studio",
+      "text": "Crochet keyrings, name charms, macramé and forever-flower bouquets made by hand from coloured thread.",
+      "layout": "four",
+      "photos": [
+        "images/experience/thread-and-knot-studio-1.webp",
+        "images/experience/thread-and-knot-studio-2.webp",
+        "images/experience/thread-and-knot-studio-3.webp",
+        "images/experience/thread-and-knot-studio-4.webp"
+      ]
+    },
+    {
+      "id": "dreamcatcher-corner",
+      "no": 40,
+      "chapter": "craft",
+      "title": "Dreamcatcher Corner",
+      "text": "Feathered dreamcatchers styled in the wedding palette and finished with personal details.",
+      "layout": "tall-one",
+      "photos": [
+        "images/experience/dreamcatcher-corner-1.webp"
+      ]
+    },
+    {
+      "id": "denim-bar",
+      "no": 41,
+      "chapter": "style",
+      "title": "The Denim Bar",
+      "text": "Totes, pouches and caps customised with names, initials and patches — fun, functional and full of flair.",
+      "layout": "two",
+      "photos": [
+        "images/experience/denim-bar-1.webp",
+        "images/experience/denim-bar-2.webp"
+      ]
+    },
+    {
+      "id": "bespoke-hat-bar",
+      "no": 42,
+      "chapter": "style",
+      "title": "The Bespoke Hat Bar",
+      "text": "Straw hats, beach hats and caps personalised with lettering, patches, pearls and studs.",
+      "layout": "four",
+      "photos": [
+        "images/experience/bespoke-hat-bar-1.webp",
+        "images/experience/bespoke-hat-bar-2.webp",
+        "images/experience/bespoke-hat-bar-3.webp",
+        "images/experience/bespoke-hat-bar-4.webp"
+      ]
+    },
+    {
+      "id": "potli-couture-bar",
+      "no": 43,
+      "chapter": "style",
+      "title": "The Potli Couture Bar",
+      "text": "Guests design a potli with tassels, laces, mirrors and embellishments — inspired by Indian craftsmanship.",
+      "layout": "three",
+      "photos": [
+        "images/experience/potli-couture-bar-1.webp",
+        "images/experience/potli-couture-bar-2.webp",
+        "images/experience/potli-couture-bar-3.webp"
+      ]
+    },
+    {
+      "id": "bags-and-pouches",
+      "no": 44,
+      "chapter": "style",
+      "title": "Bags & Pouches",
+      "text": "Beach bags and pouches with charm details, monogrammed to each guest.",
+      "layout": "two",
+      "photos": [
+        "images/experience/bags-and-pouches-1.webp",
+        "images/experience/bags-and-pouches-2.webp"
+      ]
+    },
+    {
+      "id": "heritage-wardrobe-corners",
+      "no": 45,
+      "chapter": "style",
+      "title": "Heritage Wardrobe Corners",
+      "text": "Phulkari dupattas, embellished Patiala juttis and fine shawls curated to the guest's taste — a celebration of regional craft.",
+      "layout": "three",
+      "photos": [
+        "images/experience/heritage-wardrobe-corners-1.webp",
+        "images/experience/heritage-wardrobe-corners-2.webp",
+        "images/experience/heritage-wardrobe-corners-3.webp"
+      ]
+    },
+    {
+      "id": "sneaker-atelier",
+      "no": 46,
+      "chapter": "style",
+      "title": "The Sneaker Atelier",
+      "text": "Plain white sneakers transformed with paint, patches and lettering into one-of-a-kind pairs.",
+      "layout": "two",
+      "photos": [
+        "images/experience/sneaker-atelier-1.webp",
+        "images/experience/sneaker-atelier-2.webp"
+      ]
+    },
+    {
+      "id": "instant-photo-magnets",
+      "no": 47,
+      "chapter": "remember",
+      "title": "Instant Photo Magnets",
+      "text": "Live photographs turned instantly into personalised fridge magnets. Click, print, cherish.",
+      "layout": "three",
+      "photos": [
+        "images/experience/instant-photo-magnets-1.webp",
+        "images/experience/instant-photo-magnets-2.webp",
+        "images/experience/instant-photo-magnets-3.webp"
+      ]
+    },
+    {
+      "id": "memory-frame-atelier",
+      "no": 48,
+      "chapter": "remember",
+      "title": "The Memory Frame Atelier",
+      "text": "Instant Polaroids set in vintage brass and glass frames with pressed florals and personal details.",
+      "layout": "two",
+      "photos": [
+        "images/experience/memory-frame-atelier-1.webp",
+        "images/experience/memory-frame-atelier-2.webp"
+      ]
+    },
+    {
+      "id": "polaroid-postcards",
+      "no": 49,
+      "chapter": "remember",
+      "title": "Polaroid Postcards",
+      "text": "A live Polaroid on a curated postcard, sealed with a personalised wax seal — to keep, or to post home.",
+      "layout": "one",
+      "photos": [
+        "images/experience/polaroid-postcards-1.webp"
+      ]
+    },
+    {
+      "id": "audio-guest-book",
+      "no": 50,
+      "chapter": "remember",
+      "title": "The Audio Guest Book",
+      "text": "A vintage telephone on which guests record voice messages for the couple — a guest book they can listen to for years.",
+      "layout": "one",
+      "photos": [
+        "images/experience/audio-guest-book-1.webp"
+      ]
+    },
+    {
+      "id": "live-caricature",
+      "no": 51,
+      "chapter": "remember",
+      "title": "Live Caricature",
+      "text": "A caricature artist sketching guests in real time — witty, warm and instantly shareable.",
+      "layout": "one",
+      "photos": [
+        "images/experience/live-caricature-1.webp"
+      ]
+    },
+    {
+      "id": "tarot-reader",
+      "no": 52,
+      "chapter": "remember",
+      "title": "The Tarot Reader",
+      "text": "A professional, certified tarot reader offering short, light-hearted readings in an intimate styled corner.",
+      "layout": "one",
+      "photos": [
+        "images/experience/tarot-reader-1.webp"
+      ]
+    },
+    {
+      "id": "tuck-shop",
+      "no": 53,
+      "chapter": "remember",
+      "title": "The Tuck Shop",
+      "text": "A whimsical counter of candies, treats and savoury bites where guests curate their own little hamper.",
+      "layout": "one",
+      "photos": [
+        "images/experience/tuck-shop-1.webp"
+      ]
+    },
+    {
+      "id": "curated-bazaar",
+      "no": 54,
+      "chapter": "remember",
+      "title": "The Curated Bazaar",
+      "text": "A designed marketplace that brings several stations together into one immersive, festival-style experience.",
+      "layout": "one",
+      "photos": [
+        "images/experience/curated-bazaar-1.webp"
+      ]
+    },
+    {
+      "id": "personalised-hampers",
+      "no": 55,
+      "chapter": "remember",
+      "title": "Personalised Hampers",
+      "text": "Gift hampers assembled around a single theme — mirror, brush, fragrance and keepsakes — packed and personalised for each guest.",
+      "layout": "tall-one",
+      "photos": [
+        "images/experience/personalised-hampers-1.webp"
+      ]
+    }
+  ]
+}

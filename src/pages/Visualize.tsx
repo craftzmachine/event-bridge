@@ -3,7 +3,7 @@ import { ApiError, api, upload } from "../lib/api";
 import PageHeader from "../components/PageHeader";
 import PasswordField from "../components/PasswordField";
 import ShareResult, { useCopy } from "../components/ShareResult";
-import { EXPIRY_DAYS as EXPIRY, fileSize as mb, generatePassword, MAX_SHARE_BYTES as MAX_BYTES, shareLink, shortDate as when, type Share } from "../lib/shares";
+import { EXPIRY_DAYS as EXPIRY, fileSize as mb, generatePassword, kindLabel, MAX_SHARE_BYTES as MAX_BYTES, shareLink, shortDate as when, type Share } from "../lib/shares";
 import ClientAnswer from "../components/ClientAnswer";
 
 function checkFile(f: File): string {
@@ -266,13 +266,13 @@ function ShareRow({ s, onDeleted, onError }: { s: Share; onDeleted: () => void; 
   }
   return (
     <li className={`viz-share ${s.expired ? "is-expired" : ""}`}>
-      <span className={`export-ic ${s.kind === "pdf" ? "export-ic-pdf" : s.kind === "page" ? "export-ic-web" : ""}`} aria-hidden>{s.kind === "pdf" ? "PDF" : s.kind === "page" ? "WEB" : "XLS"}</span>
+      <span className={`export-ic ${s.kind === "pdf" ? "export-ic-pdf" : s.kind === "xlsx" ? "" : "export-ic-web"}`} aria-hidden>{kindLabel(s).badge}</span>
       <div className="viz-share-body">
         <strong>{s.client}</strong>
         <span className="viz-share-title">{s.title}</span>
         <span className="viz-share-meta">
           <span className={`viz-chip ${s.expired ? "is-off" : ""}`}>{s.expired ? "Expired" : `Active until ${when(s.expiresAt)}`}</span>
-          {s.kind === "pdf" ? `${s.pages} page${s.pages === 1 ? "" : "s"}` : s.kind === "page" ? "Web page" : `${s.sheets} sheet${s.sheets === 1 ? "" : "s"}`} · {s.views} view{s.views === 1 ? "" : "s"}
+          {kindLabel(s).line} · {s.views} view{s.views === 1 ? "" : "s"}
           {s.lastViewedAt ? ` · last opened ${when(s.lastViewedAt)}` : " · not opened yet"}
         </span>
         {s.decision && <ClientAnswer d={s.decision} />}

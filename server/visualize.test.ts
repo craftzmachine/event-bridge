@@ -474,6 +474,61 @@ describe("client portal", () => {
   }, 30_000);
 });
 
+describe("experience collection", () => {
+  async function shareExperience(password = "exp-pass-1") {
+    const form = new FormData();
+    form.set("experience", "1");
+    form.set("client", "Ms. Priya Nair");
+    form.set("password", password);
+    form.set("expiryDays", "30");
+    return call(shares, "/api/shares", { method: "POST", form, cookie: await signIn() });
+  }
+  const save = (id: string, picks: unknown, init: { cookie?: string; origin?: string | null } = {}) =>
+    call(viewAnswers, `/api/view/answers?id=${id}`, { method: "POST", json: { picks }, cookie: init.cookie ?? viewCookie(), origin: init.origin });
+  const open = (token: string, password = "exp-pass-1") => call(unlock, "/x", { method: "POST", json: { token, password } });
+
+  it("saves the client's picks and comments, cleaned and encrypted, and shows them to staff", async () => {
+    const up = await shareExperience();
+    expect(up.status).toBe(201);
+    const s = up.body.share;
+    expect(s).toMatchObject({ kind: "experience", fileName: "Experience Collection", title: "Experience Collection", picks: {} });
+    expect((await save(s.id, { "charm-bar": { on: true } })).status).toBe(401);
+
+    await open(s.token);
+    expect((await call(viewDoc, `/api/view/doc?id=${s.id}`, { cookie: viewCookie() })).body).toMatchObject({ kind: "experience", picks: {} });
+    const ok = await save(s.id, {
+      "charm-bar": { on: true, comment: "Gold only\u0007 please" },
+      "tarot-reader": { on: false, comment: "Maybe for the sangeet?" },
+      "bangle-bar": { on: false },
+      "Bad Id!": { on: true },
+      "tuck-shop": { on: true, comment: "x".repeat(900) },
+    });
+    expect(ok.status).toBe(200);
+    expect(ok.body.picks).toEqual({ "charm-bar": { on: true, comment: "Gold only please" }, "tarot-reader": { on: false, comment: "Maybe for the sangeet?" }, "tuck-shop": { on: true, comment: "x".repeat(500) } });
+    expect(JSON.stringify(await d.kv.get(`share:${s.id}`))).not.toContain("Gold only");
+
+    const listed = (await call(shares, "/api/shares", { cookie: await signIn() })).body.shares.find((x: { id: string }) => x.id === s.id);
+    expect(listed.picks["charm-bar"]).toEqual({ on: true, comment: "Gold only please" });
+    expect(listed.picksAt).toBe(clock);
+    expect(listed.picksEnc).toBeUndefined();
+
+    // the whole selection is sent each time and replaces the last
+    await save(s.id, { "bangle-bar": { on: true } });
+    expect((await call(viewDoc, `/api/view/doc?id=${s.id}`, { cookie: viewCookie() })).body.picks).toEqual({ "bangle-bar": { on: true } });
+  }, 30_000);
+
+  it("refuses picks from another share's session, from elsewhere, or after revocation", async () => {
+    const a = (await shareExperience("exp-pass-a")).body.share;
+    const b = (await shareExperience("exp-pass-b")).body.share;
+    await open(a.token, "exp-pass-a");
+    expect((await save(b.id, { "charm-bar": { on: true } })).status).toBe(401);
+    expect((await save(a.id, { "charm-bar": { on: true } }, { origin: "https://evil.test" })).status).toBe(403);
+    const cookie = viewCookie();
+    await call(shares, `/api/shares?id=${a.id}`, { method: "DELETE", cookie: await signIn() });
+    expect((await save(a.id, { "charm-bar": { on: true } }, { cookie })).status).toBe(410);
+  }, 30_000);
+});
+
 describe("excel grid", () => {
   it("keeps values, merges and formatting but no formulas", async () => {
     const grid = await renderXlsx(xlsx);

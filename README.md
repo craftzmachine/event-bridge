@@ -474,6 +474,13 @@ Until step 3 is done, Visualize Proposal and RSVP links say they aren't set up, 
 
 **Trying it locally:** run `node scripts/visualize-setup.mjs --dev`. It writes a gitignored `.env.local` that keeps files and sessions in memory. Then `npm run dev` serves the API too.
 
+## Experience Collection
+
+`#/experience` (Sales group, and a Dashboard tile) rebuilds the team's brochure *The Experience Collection* — 55 live counters, ateliers and keepsake stations in seven chapters — as pages laid out like the PDF. **Preview the collection** shows it; **Send & responses** creates a password-protected link exactly like Visualize Proposal (same sharing service, share kind `experience`). The client ticks **Add to my selection** and comments on any experience; their choices save to the server as they go (encrypted, like portal answers) and appear under **See choices**, with **Copy as text**. Right-click, dragging, copying, printing and screenshot keys are blocked as in the client viewer.
+
+- Wording and layout: `public/config/experiences.json` (no rebuild needed). Each experience has a `layout` (`one`, `two`, `three`, `four`, or `tall-one`/`tall-three` for a full page) and that many `photos`.
+- Photos: `public/images/experience/`, pulled out of the brochure PDF once with `node scripts/experience-images.mjs <brochure.pdf> <out dir>` (WebP, at most 1400 px). The PDF itself isn't kept in the repository. The photos are public site files, like the other site images; the client's choices are what the password protects.
+
 ## Project layout
 
 | Path | What's there |

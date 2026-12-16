@@ -291,6 +291,26 @@ export const HELP: HelpTopic[] = [
     figure: "share",
     related: ["studio", "portal"],
   }),
+  app("experience", {
+    summary: "Send a client the Experience Collection — 55 live counters, ateliers and keepsake stations, laid out like the brochure — and see which ones they tick and what they say.",
+    steps: [
+      "Open Experience Collection in the sidebar. Preview the collection shows it exactly as the client will see it, page by page.",
+      "Under Send & responses, enter the client's name (and their mobile, for WhatsApp), choose a password (or Generate) and how long the link lasts.",
+      "Create private link gives you the link and the password. Send them separately.",
+      "The client opens the link, enters the password, ticks Add to my selection on the experiences they'd like and writes a comment on any of them. Their choices save as they go.",
+      "Back here, See choices lists what they picked with their comments; Copy as text puts it on the clipboard for a proposal or a message, and Show in the book marks them on the pages.",
+    ],
+    tips: [
+      "The client can come back and change their choices any time while the link is active; you always see the latest.",
+      "Revoke ends access at once and deletes their choices with the link, so copy them first.",
+      "The link also appears in Visualize Proposal's list, marked EXP.",
+    ],
+    faqs: [
+      { q: "Can the client copy or save the photos?", a: "Right-click, dragging, copying, printing and the screenshot keys are blocked, and the page hides itself when they switch away. No website can stop every screenshot or a phone camera, though." },
+      { q: "How do I change the wording or photos?", a: "They live in public/config/experiences.json and public/images/experience/. Edits there show on the next reload, no rebuild needed." },
+    ],
+    related: ["visualize", "studio"],
+  }),
   app("guests", {
     summary: "Keep each wedding's guest list, let guests answer from their phone, then draw the floor plan and seat them.",
     steps: [

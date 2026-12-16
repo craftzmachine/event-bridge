@@ -6,7 +6,7 @@ export interface Share {
   token: string;
   client: string;
   title: string;
-  kind: "pdf" | "xlsx" | "page" | "portal";
+  kind: "pdf" | "xlsx" | "page" | "portal" | "experience";
   fileName: string;
   size: number;
   pages?: number;
@@ -25,6 +25,25 @@ export interface Share {
   answers?: Record<string, { answers: Record<string, string | string[]>; at: number }>;
   /** when a portal's contents were last refreshed */
   updatedAt?: number;
+  /** an Experience Collection link: what the client has ticked and commented, and when they last saved */
+  picks?: Record<string, { on: boolean; comment?: string }>;
+  picksAt?: number;
+}
+
+/** the short badge and the one-line description of a share's kind, for share lists */
+export function kindLabel(s: Pick<Share, "kind" | "pages" | "sheets">): { badge: string; line: string } {
+  switch (s.kind) {
+    case "pdf":
+      return { badge: "PDF", line: `${s.pages} page${s.pages === 1 ? "" : "s"}` };
+    case "xlsx":
+      return { badge: "XLS", line: `${s.sheets} sheet${s.sheets === 1 ? "" : "s"}` };
+    case "page":
+      return { badge: "WEB", line: "Web page" };
+    case "portal":
+      return { badge: "WEB", line: "Client portal" };
+    case "experience":
+      return { badge: "EXP", line: "Experience Collection" };
+  }
 }
 
 export interface ShareDecision {

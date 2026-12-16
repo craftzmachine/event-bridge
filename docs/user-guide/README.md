@@ -24,6 +24,7 @@ The sidebar groups the apps the same way.
 | [Floor Plans](16-floor-plans.md) | Floor plans and seating not tied to a wedding, the vendor inventory, and the tutorial |
 | [The 3D view and its Style panel](19-3d-style.md) | Walk through the venue, and dress it: lights, colours, chairs, flowers |
 | [Event Flow](20-event-flow.md) | The salesperson's next step for every wedding, from booking to thank-you |
+| [Experience Collection](21-experience-collection.md) | Send clients the brochure of live counters and see what they choose |
 
 ### Sales
 | Guide | What it's for |
