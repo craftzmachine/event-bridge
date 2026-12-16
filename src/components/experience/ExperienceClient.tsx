@@ -17,6 +17,7 @@ export default function ExperienceClient({ id, client, initial, onFail }: { id: 
   const [loadError, setLoadError] = useState("");
   const [picks, setPicks] = useState<Picks>(initial);
   const [state, setState] = useState<SaveState>("idle");
+  const [page, setPage] = useState(0);
   const latest = useRef(picks);
   const dirty = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>();
@@ -98,10 +99,8 @@ export default function ExperienceClient({ id, client, initial, onFail }: { id: 
   const stateText =
     state === "saving" || state === "waiting" ? "Saving…" : state === "saved" ? "Saved ✓" : state === "error" ? "Not saved yet" : "Your choices save as you go";
 
-  return (
-    <div className="xc-client">
-      <ExperienceBook c={c} mode="client" picks={picks} onPick={onPick} client={client} />
-      <section className="xc-summary" id="xc-summary" aria-labelledby="xc-summary-h">
+  const summary = (
+      <div className="xc-summary" id="xc-summary" aria-labelledby="xc-summary-h">
         <p className="xc-eyebrow">Your selection</p>
         <h2 id="xc-summary-h">{list.length ? `${list.length} experience${list.length === 1 ? "" : "s"} chosen` : "Nothing chosen yet"}</h2>
         {list.length ? (
@@ -132,14 +131,19 @@ export default function ExperienceClient({ id, client, initial, onFail }: { id: 
           </>
         )}
         <p style={{ marginTop: 16 }}>Your planner sees your choices as you make them. You can come back and change them while this link is active.</p>
-      </section>
+      </div>
+  );
+
+  return (
+    <div className="xc-client">
+      <ExperienceBook c={c} mode="client" picks={picks} onPick={onPick} client={client} tail={summary} page={page} onPage={setPage} />
       <div className="xc-bar" role="status" aria-live="polite">
         <strong>{list.length} selected</strong>
         <span className={`xc-bar-state ${state === "error" ? "is-error" : ""}`}>{stateText}</span>
         {state === "error" && (
           <button type="button" onClick={() => { dirty.current = true; flush(); }}>Try again</button>
         )}
-        <button type="button" onClick={() => document.getElementById("xc-summary")?.scrollIntoView({ behavior: "smooth", block: "start" })}>See my selection</button>
+        <button type="button" onClick={() => setPage(Number.MAX_SAFE_INTEGER)}>See my selection</button>
       </div>
     </div>
   );

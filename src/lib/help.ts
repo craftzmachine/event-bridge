@@ -297,7 +297,7 @@ export const HELP: HelpTopic[] = [
       "Open Experience Collection in the sidebar. Preview the collection shows it exactly as the client will see it, page by page.",
       "Under Send & responses, enter the client's name (and their mobile, for WhatsApp), choose a password (or Generate) and how long the link lasts.",
       "Create private link gives you the link and the password. Send them separately.",
-      "The client opens the link, enters the password, ticks Add to my selection on the experiences they'd like and writes a comment on any of them. Their choices save as they go.",
+      "The client opens the link, enters the password, turns the pages (arrows, ← → keys, a swipe or the chapter bar), ticks Add to my selection on the experiences they'd like and writes a comment on any of them. Their choices save as they go.",
       "Back here, See choices lists what they picked with their comments; Copy as text puts it on the clipboard for a proposal or a message, and Show in the book marks them on the pages.",
     ],
     tips: [
