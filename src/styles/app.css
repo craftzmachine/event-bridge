@@ -3468,3 +3468,50 @@ a.dash-today-cell:hover { background: var(--gold-wash); }
 .xc-results-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .xc-results-ch { font: 400 13px / 1 Inter, system-ui, sans-serif; color: var(--xc-ink-2); }
 .xc-results .btn-ghost { color: var(--xc-ink); border-color: var(--xc-line); }
+
+/* the Experience Collection, one page at a time: chapter bar, the page between two arrows, page count */
+/* the page fills the screen's height, but stays wide enough (over 560) for the brochure's side-by-side layout */
+.xc.xc-book { --xc-w: min(100%, 880px, max(600px, calc((100dvh - 190px) * 595 / 842))); display: block; padding: 0 0 18px; }
+.xc-chapters { position: relative; display: flex; gap: 4px; justify-content: safe center; overflow-x: auto; scrollbar-width: none; padding: 0 12px; background: var(--xc-paper); border-bottom: 1px solid var(--xc-line); }
+.xc-chapters::-webkit-scrollbar { display: none; }
+.xc-chapters button { flex: none; position: relative; padding: 14px 12px 12px; border: 0; background: transparent; color: var(--xc-ink-2); font: 400 10.5px / 1 var(--xc-caps); letter-spacing: 0.2em; text-transform: uppercase; cursor: pointer; white-space: nowrap; }
+.xc-chapters button::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 1px; background: var(--xc-gold); transform: scaleX(0); transition: transform 0.25s ease; }
+.xc-chapters button:hover { color: var(--xc-ink); }
+.xc-chapters button.is-on { color: var(--xc-gold-text); }
+.xc-chapters button.is-on::after { transform: scaleX(1); }
+.xc-chapters button:focus-visible { outline: 2px solid var(--xc-gold); outline-offset: -4px; }
+.xc-chapters b { display: inline-grid; place-items: center; min-width: 16px; height: 16px; margin-left: 6px; padding: 0 4px; border-radius: 8px; background: var(--xc-gold); color: var(--xc-paper); font: 600 9.5px / 1 var(--xc-caps); letter-spacing: 0; vertical-align: 1px; }
+.xc-stage { display: grid; grid-template-columns: 56px minmax(0, 1fr) 56px; align-items: center; gap: 12px; padding: 22px 12px 0; touch-action: pan-y; }
+.xc-book .xc-sheet { width: var(--xc-w); scroll-margin-top: 0; }
+.xc-leaf { min-width: 0; }
+.xc-leaf.is-fwd { animation: xc-in-fwd 0.24s ease-out backwards; }
+.xc-leaf.is-back { animation: xc-in-back 0.24s ease-out backwards; }
+@keyframes xc-in-fwd { from { opacity: 0; transform: translateX(14px); } }
+@keyframes xc-in-back { from { opacity: 0; transform: translateX(-14px); } }
+.xc-turn { position: sticky; top: calc(50vh - 24px); align-self: start; margin-top: min(40vh, 360px); display: grid; place-items: center; width: 48px; height: 48px; margin-left: auto; margin-right: auto; padding: 0; border: 1px solid var(--xc-gold); border-radius: 50%; background: color-mix(in srgb, var(--xc-paper) 80%, transparent); color: var(--xc-gold-text); font: 300 30px / 1 var(--xc-serif); cursor: pointer; transition: background 0.2s, color 0.2s, opacity 0.2s; }
+.xc-turn span { margin-top: -4px; }
+.xc-turn:hover:not(:disabled) { background: var(--xc-gold); color: var(--xc-paper); }
+.xc-turn:disabled { opacity: 0; pointer-events: none; }
+.xc-turn:focus-visible, .xc-pager button:focus-visible { outline: 2px solid var(--xc-gold); outline-offset: 3px; }
+.xc-pager { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 22px; width: min(100% - 24px, var(--xc-w)); margin: 16px auto 0; padding-bottom: 12px; }
+.xc-pager button { border: 0; background: transparent; color: var(--xc-gold-text); font: 400 10.5px / 1 var(--xc-caps); letter-spacing: 0.22em; text-transform: uppercase; cursor: pointer; padding: 8px 4px; }
+.xc-pager button:disabled { opacity: 0.3; cursor: default; }
+.xc-pageno { font: 400 10.5px / 1 var(--xc-caps); letter-spacing: 0.22em; text-transform: uppercase; color: var(--xc-ink-2); font-variant-numeric: tabular-nums; }
+.xc-pageno i { font: italic 400 14px / 1 var(--xc-serif); letter-spacing: 0; text-transform: none; color: var(--xc-gold-text); }
+.xc-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--xc-line); }
+.xc-progress span { display: block; height: 100%; background: var(--xc-gold); transition: width 0.3s ease; }
+.xc-tail { padding: 0; }
+.xc-tail .xc-summary { width: auto; margin: 0; border: 0; min-height: min(70vh, 640px); padding: 40px 44px; }
+@media (prefers-reduced-motion: reduce) {
+  .xc-leaf.is-fwd, .xc-leaf.is-back { animation: none; }
+  .xc-chapters button::after, .xc-progress span { transition: none; }
+}
+@media (max-width: 760px) {
+  .xc-stage { display: block; padding: 12px 0 0; }
+  .xc-turn { display: none; }
+  .xc-book .xc-sheet { width: 100%; }
+  .xc-chapters { justify-content: flex-start; }
+  .xc-chapters button { padding: 13px 10px 11px; font-size: 10px; }
+  .xc-pager { gap: 12px; }
+  .xc-tail .xc-summary { padding: 26px 20px; min-height: 0; }
+}

@@ -3,7 +3,7 @@
 The team's brochure of live counters, ateliers and keepsake stations, as a page your client can choose from. It has 55 experiences in seven chapters (Adorn, Grace, Essence, Inscribe, Craft, Style, Remember), laid out like the printed brochure.
 
 ## Preview it
-Open **Experience Collection** from the menu (Sales group) or its Dashboard tile. **Preview the collection** shows every page as the client will see it. The contents page jumps to each chapter.
+Open **Experience Collection** from the menu (Sales group) or its Dashboard tile. **Preview the collection** shows the pages as the client will see them, one at a time like the printed brochure: turn them with the ‹ › arrows, the ← → keys or a swipe on a phone, and jump to a chapter from the bar along the top or the contents page.
 
 ## Send it to a client
 1. Under **Send & responses**, enter the client's name and, if you like, their mobile for WhatsApp.
@@ -15,7 +15,8 @@ The client opens the link, enters the password and sees the collection with thei
 ## What the client does
 - Each experience has **Add to my selection** and a box for comments.
 - Their choices save as they go; the bar at the bottom says **Saved ✓** and counts what they've picked.
-- **See my selection** lists everything they've chosen, with their comments.
+- The chapter bar shows how many they've chosen in each chapter.
+- **See my selection** turns to a last page listing everything they've chosen, with their comments.
 - They can come back and change their choices while the link is active.
 
 Right-click, dragging, copying, printing and the screenshot keys are blocked, and the page hides itself when they switch to another app. No website can stop every screenshot, though.

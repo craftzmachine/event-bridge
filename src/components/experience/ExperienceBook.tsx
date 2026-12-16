@@ -1,4 +1,4 @@
-import { Fragment, useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { assetUrl } from "../../lib/asset";
 import { COMMENT_MAX, itemNo, itemsOf, type ExperienceChapter, type ExperienceCollection, type ExperienceItem, type Pick, type Picks } from "../../lib/experience";
 
@@ -8,10 +8,16 @@ import { COMMENT_MAX, itemNo, itemsOf, type ExperienceChapter, type ExperienceCo
  * the proportions match the PDF; narrow screens stack each experience instead. Colours are fixed paper tones
  * (`--xc-*` in tokens.css), so it looks like the brochure in every theme.
  *
+ * One page shows at a time, like turning the PDF's pages: a chapter bar on top, ‹ › arrows, ← → keys and a swipe
+ * on phones. `page`/`onPage` let the parent turn it (else it keeps its own page); `tail` is an extra last page.
+ *
  * mode "client": every experience has a tick box and a comment, changed through onPick.
  * mode "results": the client's picks, read-only. mode "preview": neither.
  */
 export type BookMode = "preview" | "client" | "results";
+
+/** the chapter-bar tab of the `tail` page */
+export const SELECTION_TAB = "selection";
 
 interface Props {
   c: ExperienceCollection;
@@ -20,6 +26,10 @@ interface Props {
   onPick?: (id: string, patch: Partial<Pick>) => void;
   /** shown on the cover ("Prepared for …") */
   client?: string;
+  /** an extra last page, under the "Your selection" tab */
+  tail?: ReactNode;
+  page?: number;
+  onPage?: (page: number) => void;
 }
 
 const noSave = (e: { preventDefault: () => void }) => e.preventDefault();
@@ -130,9 +140,23 @@ function ChapterOpener({ ch, index }: { ch: ExperienceChapter; index: number }) 
   );
 }
 
-const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
-export default function ExperienceBook({ c, mode, picks, onPick, client }: Props) {
+/** One page of the book as the pager sees it: which chapter-bar tab it belongs to and the photos to preload. */
+interface Leaf {
+  key: string;
+  tab: string;
+  photos: string[];
+  node: ReactNode;
+}
+
+const typing = (el: EventTarget | null) => {
+  const t = el as HTMLElement | null;
+  return !!t && typeof t.tagName === "string" && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable);
+};
+
+const reduceMotion = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+export default function ExperienceBook({ c, mode, picks, onPick, client, tail, page: pageProp, onPage }: Props) {
   // brochure page numbers: cover 1, introduction 2, contents 3, then each chapter's opener and its pages
   const plan = useMemo(() => {
     let n = 3;
@@ -143,8 +167,32 @@ export default function ExperienceBook({ c, mode, picks, onPick, client }: Props
     });
   }, [c]);
 
-  return (
-    <div className="xc" onContextMenu={noSave}>
+  const [own, setOwn] = useState(0);
+  const [dir, setDir] = useState<1 | -1>(1);
+  const root = useRef<HTMLDivElement>(null);
+  const moved = useRef(false); // false until the first page has shown
+  const touch = useRef<{ x: number; y: number } | null>(null);
+
+  const leaves: Leaf[] = [];
+  const firstOf = new Map<string, number>();
+  const add = (leaf: Leaf) => {
+    if (!firstOf.has(leaf.tab)) firstOf.set(leaf.tab, leaves.length);
+    leaves.push(leaf);
+  };
+  const go = (to: number) => {
+    const next = Math.max(0, Math.min(leaves.length - 1, to));
+    if (next === page) return;
+    setDir(next > page ? 1 : -1);
+    if (pageProp === undefined) setOwn(next);
+    onPage?.(next);
+  };
+  const goTab = (tab: string) => go(firstOf.get(tab) ?? 0);
+
+  add({
+    key: "cover",
+    tab: "welcome",
+    photos: [c.cover, c.crest],
+    node: (
       <Sheet kind="cover">
         <Photo className="xc-cover-photo" src={c.cover} alt="Engraved champagne flutes tied with pink satin ribbons" />
         <div className="xc-cover-panel">
@@ -157,7 +205,14 @@ export default function ExperienceBook({ c, mode, picks, onPick, client }: Props
           {client && <p className="xc-cover-for">Prepared for {client}</p>}
         </div>
       </Sheet>
+    ),
+  });
 
+  add({
+    key: "intro",
+    tab: "welcome",
+    photos: c.intro.photos,
+    node: (
       <Sheet kind="intro">
         <RunningHead crest={c.crest} text="The Experience Collection" />
         <div className="xc-intro-body">
@@ -185,7 +240,14 @@ export default function ExperienceBook({ c, mode, picks, onPick, client }: Props
         </div>
         <Foot left="Parinay Weddings" page={2} />
       </Sheet>
+    ),
+  });
 
+  add({
+    key: "contents",
+    tab: "welcome",
+    photos: [],
+    node: (
       <Sheet kind="contents">
         <RunningHead crest={c.crest} text="The Experience Collection" />
         <div className="xc-intro-body">
@@ -199,7 +261,7 @@ export default function ExperienceBook({ c, mode, picks, onPick, client }: Props
               const picked = picks ? itemsOf(c, ch.id).filter((i) => picks[i.id]?.on).length : 0;
               return (
                 <li key={ch.id}>
-                  <button type="button" onClick={() => jump(`xc-ch-${ch.id}`)}>
+                  <button type="button" onClick={() => goTab(ch.id)}>
                     <span className="xc-toc-num">{ch.numeral}</span>
                     <span className="xc-toc-name">{ch.name}</span>
                     <span className="xc-toc-sub">{ch.subtitle}</span>
@@ -214,24 +276,35 @@ export default function ExperienceBook({ c, mode, picks, onPick, client }: Props
         </div>
         <Foot left="Parinay Weddings" page={3} />
       </Sheet>
+    ),
+  });
 
-      {plan.map(({ ch, pages }, ci) => (
-        <Fragment key={ch.id}>
-          <ChapterOpener ch={ch} index={ci} />
-          {pages.map(({ items, n }) => (
-            <Sheet key={n} kind={items[0].layout.startsWith("tall") ? "spread is-single" : "spread"}>
-              <RunningHead crest={c.crest} text={`${ch.numeral} · ${ch.name} — ${ch.subtitle}`} />
-              <div className="xc-spread-body">
-                {items.map((it, i) => (
-                  <Item key={it.id} item={it} mode={mode} pick={picks?.[it.id]} onPick={onPick} flip={i === 1} />
-                ))}
-              </div>
-              <Foot left="The Experience Collection" page={n} />
-            </Sheet>
-          ))}
-        </Fragment>
-      ))}
+  plan.forEach(({ ch, pages }, ci) => {
+    add({ key: `ch-${ch.id}`, tab: ch.id, photos: [ch.photo], node: <ChapterOpener ch={ch} index={ci} /> });
+    for (const { items, n } of pages)
+      add({
+        key: `p-${n}`,
+        tab: ch.id,
+        photos: items.flatMap((it) => it.photos),
+        node: (
+          <Sheet kind={items[0].layout.startsWith("tall") ? "spread is-single" : "spread"}>
+            <RunningHead crest={c.crest} text={`${ch.numeral} · ${ch.name} — ${ch.subtitle}`} />
+            <div className="xc-spread-body">
+              {items.map((it, i) => (
+                <Item key={it.id} item={it} mode={mode} pick={picks?.[it.id]} onPick={onPick} flip={i === 1} />
+              ))}
+            </div>
+            <Foot left="The Experience Collection" page={n} />
+          </Sheet>
+        ),
+      });
+  });
 
+  add({
+    key: "closing",
+    tab: "closing",
+    photos: [],
+    node: (
       <Sheet kind="closing">
         <div className="xc-closing-body">
           <p className="xc-eyebrow">{c.closing.eyebrow}</p>
@@ -250,6 +323,114 @@ export default function ExperienceBook({ c, mode, picks, onPick, client }: Props
           <img className="xc-closing-crest" src={assetUrl(c.crest)} alt="Parinay Weddings — Happily ever after" draggable={false} onContextMenu={noSave} />
         </div>
       </Sheet>
+    ),
+  });
+
+  if (tail) add({ key: "tail", tab: SELECTION_TAB, photos: [], node: <section className="xc-sheet xc-tail">{tail}</section> });
+
+  const page = Math.max(0, Math.min(leaves.length - 1, pageProp ?? own));
+  const leaf = leaves[page];
+
+  const tabs = [
+    { id: "welcome", label: "Welcome", count: 0 },
+    ...c.chapters.map((ch) => ({ id: ch.id, label: `${ch.numeral} · ${ch.name}`, count: picks ? itemsOf(c, ch.id).filter((i) => picks[i.id]?.on).length : 0 })),
+    { id: "closing", label: "Closing", count: 0 },
+    ...(tail ? [{ id: SELECTION_TAB, label: "Your selection", count: 0 }] : []),
+  ];
+
+  // turning a page: back to the top of the book if it scrolled past it, and the next pages' photos fetched early
+  useEffect(() => {
+    if (moved.current && root.current && root.current.getBoundingClientRect().top < 0)
+      root.current.scrollIntoView({ block: "start", behavior: reduceMotion() ? "auto" : "smooth" });
+    moved.current = true;
+    for (const near of [leaves[page + 1], leaves[page + 2], leaves[page - 1]])
+      for (const p of near?.photos ?? []) new Image().src = assetUrl(p);
+    // keep the current chapter's tab in view in the bar (sideways only, never the page)
+    const bar = root.current?.querySelector<HTMLElement>(".xc-chapters");
+    const tab = bar?.querySelector<HTMLElement>(".is-on");
+    if (bar && tab && (tab.offsetLeft < bar.scrollLeft || tab.offsetLeft + tab.offsetWidth > bar.scrollLeft + bar.clientWidth))
+      bar.scrollTo({ left: tab.offsetLeft - 16, behavior: "smooth" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page]);
+
+  // ← → turn the page, except while writing a comment
+  const goRef = useRef(go);
+  goRef.current = go;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || typing(e.target) || e.defaultPrevented) return;
+      if (e.key === "ArrowRight") goRef.current(pageRef.current + 1);
+      else if (e.key === "ArrowLeft") goRef.current(pageRef.current - 1);
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  const pageRef = useRef(page);
+  pageRef.current = page;
+
+  const last = leaves.length - 1;
+  const shown = String(page + 1).padStart(2, "0");
+
+  return (
+    <div className="xc xc-book" ref={root} onContextMenu={noSave}>
+      <nav className="xc-chapters" aria-label="Chapters">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            className={t.id === leaf.tab ? "is-on" : ""}
+            aria-current={t.id === leaf.tab ? "true" : undefined}
+            onClick={() => goTab(t.id)}
+          >
+            {t.label}
+            {t.count > 0 && <b aria-label={`${t.count} chosen`}>{t.count}</b>}
+          </button>
+        ))}
+      </nav>
+
+      <div
+        className="xc-stage"
+        onTouchStart={(e) => {
+          const t = e.touches[0];
+          touch.current = e.touches.length === 1 && !typing(e.target) ? { x: t.clientX, y: t.clientY } : null;
+        }}
+        onTouchEnd={(e) => {
+          const s = touch.current;
+          touch.current = null;
+          if (!s) return;
+          const t = e.changedTouches[0];
+          const dx = t.clientX - s.x;
+          const dy = t.clientY - s.y;
+          if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) go(page + (dx < 0 ? 1 : -1));
+        }}
+      >
+        <button type="button" className="xc-turn is-prev" onClick={() => go(page - 1)} disabled={page === 0} aria-label="Previous page">
+          <span aria-hidden>‹</span>
+        </button>
+        <div key={leaf.key} className={`xc-leaf ${dir > 0 ? "is-fwd" : "is-back"}`}>
+          {leaf.node}
+        </div>
+        <button type="button" className="xc-turn is-next" onClick={() => go(page + 1)} disabled={page === last} aria-label="Next page">
+          <span aria-hidden>›</span>
+        </button>
+      </div>
+
+      <div className="xc-pager">
+        <button type="button" onClick={() => go(page - 1)} disabled={page === 0}>
+          ‹ Previous
+        </button>
+        <span className="xc-pageno" aria-live="polite">
+          Page {shown} <i>of</i> {String(leaves.length).padStart(2, "0")}
+        </span>
+        <button type="button" onClick={() => go(page + 1)} disabled={page === last}>
+          Next ›
+        </button>
+        <span className="xc-progress" aria-hidden>
+          <span style={{ width: `${((page + 1) / leaves.length) * 100}%` }} />
+        </span>
+      </div>
     </div>
   );
 }
