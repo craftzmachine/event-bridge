@@ -1,436 +1,332 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode, type UIEvent } from "react";
 import { assetUrl } from "../../lib/asset";
 import { COMMENT_MAX, itemNo, itemsOf, type ExperienceChapter, type ExperienceCollection, type ExperienceItem, type Pick, type Picks } from "../../lib/experience";
 
 /**
- * The Experience Collection, drawn page by page like the brochure (cover, introduction, contents, a chapter opener
- * and spreads of two experiences a page, closing page). Sizes are in brochure points (`--pt`, a 595-wide page) so
- * the proportions match the PDF; narrow screens stack each experience instead. Colours are fixed paper tones
- * (`--xc-*` in tokens.css), so it looks like the brochure in every theme.
+ * The Experience Collection as one compact, scrolling page in the brochure's paper colours and type: an opening
+ * band (cover photo, title, introduction), a sticky chapter bar that follows the scroll, and each chapter as a slim
+ * photo band over a grid of cards (one card per experience, its photos in a small swipeable carousel). On phones a
+ * chapter's cards are a sideways row, so the page scrolls chapter by chapter.
  *
- * One page shows at a time, like turning the PDF's pages: a chapter bar on top, ‹ › arrows, ← → keys and a swipe
- * on phones. `page`/`onPage` let the parent turn it (else it keeps its own page); `tail` is an extra last page.
- *
- * mode "client": every experience has a tick box and a comment, changed through onPick.
+ * mode "client": every card has an "Add to my selection" toggle and a note, changed through onPick.
  * mode "results": the client's picks, read-only. mode "preview": neither.
  */
 export type BookMode = "preview" | "client" | "results";
-
-/** the chapter-bar tab of the `tail` page */
-export const SELECTION_TAB = "selection";
 
 interface Props {
   c: ExperienceCollection;
   mode: BookMode;
   picks?: Picks;
   onPick?: (id: string, patch: Partial<Pick>) => void;
-  /** shown on the cover ("Prepared for …") */
+  /** shown in the opening band ("Prepared for …") */
   client?: string;
-  /** an extra last page, under the "Your selection" tab */
-  tail?: ReactNode;
-  page?: number;
-  onPage?: (page: number) => void;
 }
 
 const noSave = (e: { preventDefault: () => void }) => e.preventDefault();
+const smooth = (): ScrollBehavior =>
+  typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+
+/** Scrolls to a card and makes it glow for a moment (the client's "View" in their selection). */
+export function showCard(id: string) {
+  const el = document.getElementById(`xc-item-${id}`);
+  if (!el) return;
+  el.scrollIntoView({ behavior: smooth(), block: "center", inline: "center" });
+  el.classList.remove("is-flash");
+  void el.offsetWidth;
+  el.classList.add("is-flash");
+  window.setTimeout(() => el.classList.remove("is-flash"), 1800);
+}
 
 function Photo({ src, alt, className = "" }: { src: string; alt: string; className?: string }) {
   return <img className={`xc-photo ${className}`} src={assetUrl(src)} alt={alt} loading="lazy" decoding="async" draggable={false} onContextMenu={noSave} onDragStart={noSave} />;
 }
 
-/** One page of the book: a sheet that keeps the brochure's proportions and can grow for the controls. */
-function Sheet({ kind, id, children }: { kind: string; id?: string; children: ReactNode }) {
+/** An item's photos, one at a time: swipe or scroll sideways, or the ‹ › buttons and dots. */
+function Carousel({ photos, title, picked }: { photos: string[]; title: string; picked: boolean }) {
+  const track = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState(0);
+  const go = (i: number) => {
+    const t = track.current;
+    if (t) t.scrollTo({ left: i * t.clientWidth, behavior: smooth() });
+  };
+  const onScroll = (e: UIEvent<HTMLDivElement>) => {
+    const t = e.currentTarget;
+    setAt(Math.round(t.scrollLeft / Math.max(1, t.clientWidth)));
+  };
+  const many = photos.length > 1;
   return (
-    <section className={`xc-sheet xc-${kind}`} id={id}>
-      <div className="xc-page">{children}</div>
-    </section>
+    <div className={`xc-pics ${picked ? "is-picked" : ""}`}>
+      <div className="xc-pics-track" ref={track} onScroll={many ? onScroll : undefined}>
+        {photos.map((p, i) => (
+          <Photo key={p} src={p} alt={`${title}, photo ${i + 1} of ${photos.length}`} />
+        ))}
+      </div>
+      {picked && <span className="xc-pics-tick" aria-hidden>✓</span>}
+      {many && (
+        <>
+          <button type="button" className="xc-pics-btn is-prev" onClick={() => go(at - 1)} disabled={at === 0} aria-label={`Previous photo of ${title}`}>
+            ‹
+          </button>
+          <button type="button" className="xc-pics-btn is-next" onClick={() => go(at + 1)} disabled={at >= photos.length - 1} aria-label={`Next photo of ${title}`}>
+            ›
+          </button>
+          <span className="xc-dots" aria-hidden>
+            {photos.map((p, i) => (
+              <i key={p} className={i === at ? "is-on" : ""} />
+            ))}
+          </span>
+        </>
+      )}
+    </div>
   );
-}
-
-function RunningHead({ crest, text }: { crest: string; text: string }) {
-  return (
-    <header className="xc-head">
-      <img className="xc-head-crest" src={assetUrl(crest)} alt="" draggable={false} onContextMenu={noSave} />
-      <span>{text}</span>
-    </header>
-  );
-}
-
-const Foot = ({ left, page }: { left: string; page: number }) => (
-  <footer className="xc-foot">
-    <span>{left}</span>
-    <span>{String(page).padStart(2, "0")}</span>
-  </footer>
-);
-
-/** A chapter's experiences as brochure pages: two a page, except a full-page ("tall") one, which stands alone. */
-function pagesOf(items: ExperienceItem[]) {
-  const pages: ExperienceItem[][] = [];
-  for (const it of items) {
-    const last = pages[pages.length - 1];
-    if (it.layout.startsWith("tall") || !last || last.length === 2 || last[0].layout.startsWith("tall")) pages.push([it]);
-    else last.push(it);
-  }
-  return pages;
 }
 
 function Choice({ item, mode, pick, onPick }: { item: ExperienceItem; mode: BookMode; pick?: Pick; onPick?: Props["onPick"] }) {
+  const [noteOpen, setNoteOpen] = useState(!!pick?.comment);
   if (mode === "preview") return null;
   const on = !!pick?.on;
   if (mode === "results")
     return (
       <div className={`xc-choice is-read ${on ? "is-on" : ""}`}>
-        <p className="xc-choice-state">{on ? "✓ Chosen by the client" : "Not chosen"}</p>
+        <p className="xc-choice-state">{on ? "✓ Chosen" : "Not chosen"}</p>
         {pick?.comment && <p className="xc-choice-note">“{pick.comment}”</p>}
       </div>
     );
   return (
     <div className={`xc-choice ${on ? "is-on" : ""}`}>
-      <label className="xc-tick">
-        <input type="checkbox" checked={on} onChange={(e) => onPick?.(item.id, { on: e.target.checked })} />
-        <span className="xc-box" aria-hidden />
-        <span>{on ? "Added to my selection" : "Add to my selection"}</span>
-      </label>
-      <textarea
-        className="xc-note"
-        rows={2}
-        maxLength={COMMENT_MAX}
-        placeholder="Your comments (optional)"
-        aria-label={`Your comments on ${item.title}`}
-        value={pick?.comment ?? ""}
-        onChange={(e) => onPick?.(item.id, { comment: e.target.value })}
-      />
+      <div className="xc-choice-row">
+        <label className="xc-toggle">
+          <input type="checkbox" checked={on} onChange={(e) => onPick?.(item.id, { on: e.target.checked })} />
+          <span className="xc-toggle-mark" aria-hidden />
+          <span>{on ? "Added" : "Add to my selection"}</span>
+        </label>
+        {!noteOpen && (
+          <button type="button" className="xc-note-link" onClick={() => setNoteOpen(true)} aria-label={`Add a note on ${item.title}`}>
+            + Add a note
+          </button>
+        )}
+      </div>
+      {noteOpen && (
+        <textarea
+          className="xc-note"
+          rows={2}
+          maxLength={COMMENT_MAX}
+          autoFocus={!pick?.comment}
+          placeholder="Your note for the planner"
+          aria-label={`Your note on ${item.title}`}
+          value={pick?.comment ?? ""}
+          onChange={(e) => onPick?.(item.id, { comment: e.target.value })}
+        />
+      )}
     </div>
   );
 }
 
-function Item({ item, mode, pick, onPick, flip }: { item: ExperienceItem; mode: BookMode; pick?: Pick; onPick?: Props["onPick"]; flip: boolean }) {
+function Card({ item, mode, pick, onPick }: { item: ExperienceItem; mode: BookMode; pick?: Pick; onPick?: Props["onPick"] }) {
   return (
-    <article className={`xc-item ${flip ? "is-flip" : ""} ${item.layout.startsWith("tall") ? "is-tall" : ""} ${pick?.on ? "is-picked" : ""}`} id={`xc-item-${item.id}`}>
-      <div className="xc-item-text">
+    <article className={`xc-card ${pick?.on ? "is-picked" : ""}`} id={`xc-item-${item.id}`}>
+      <Carousel photos={item.photos} title={item.title} picked={!!pick?.on} />
+      <div className="xc-card-text">
         <p className="xc-no">{itemNo(item.no)}</p>
         <h3 className="xc-title">{item.title}</h3>
         <p className="xc-body">{item.text}</p>
         <Choice item={item} mode={mode} pick={pick} onPick={onPick} />
       </div>
-      <div className={`xc-photos xc-l-${item.layout}`}>
-        {item.photos.map((p, i) => (
-          <Photo key={p} src={p} alt={`${item.title}, photo ${i + 1}`} />
-        ))}
-      </div>
     </article>
   );
 }
 
-function ChapterOpener({ ch, index }: { ch: ExperienceChapter; index: number }) {
+/** A chapter's cards: a grid, or on phones a sideways row with a "3 / 9" count. */
+function Row({ count, children }: { count: number; children: ReactNode }) {
+  const [at, setAt] = useState(0);
+  const onScroll = (e: UIEvent<HTMLDivElement>) => {
+    const t = e.currentTarget;
+    const card = t.firstElementChild as HTMLElement | null;
+    if (!card || t.scrollWidth <= t.clientWidth + 4) return;
+    setAt(Math.min(count - 1, Math.round(t.scrollLeft / (card.offsetWidth + 12))));
+  };
   return (
-    <Sheet kind="chapter" id={`xc-ch-${ch.id}`}>
-      <div className="xc-chapter-side">
-        <p className="xc-eyebrow">Chapter {ch.numeral}</p>
-        <div className="xc-chapter-lower">
-          <p className="xc-numeral" aria-hidden>{ch.numeral}</p>
-          <h2 className="xc-chapter-name">{ch.name}</h2>
-          <p className="xc-chapter-sub">{ch.subtitle}</p>
-          <p className="xc-chapter-blurb">{ch.blurb}</p>
-        </div>
+    <>
+      <div className="xc-grid" onScroll={onScroll}>
+        {children}
       </div>
-      <Photo className="xc-chapter-photo" src={ch.photo} alt={`${ch.name}: ${ch.subtitle}`} />
-      <span className="sr-only">Chapter {index + 1}</span>
-    </Sheet>
+      {count > 1 && (
+        <p className="xc-swipe" aria-hidden>
+          <span>Swipe</span> {at + 1} / {count}
+        </p>
+      )}
+    </>
   );
 }
 
-
-/** One page of the book as the pager sees it: which chapter-bar tab it belongs to and the photos to preload. */
-interface Leaf {
-  key: string;
-  tab: string;
-  photos: string[];
-  node: ReactNode;
+function ChapterBand({ ch }: { ch: ExperienceChapter }) {
+  return (
+    <header className="xc-band">
+      <div className="xc-band-text">
+        <p className="xc-band-num" aria-hidden>{ch.numeral}</p>
+        <div>
+          <h2 className="xc-band-name">
+            <span className="sr-only">Chapter {ch.numeral}: </span>
+            {ch.name}
+          </h2>
+          <p className="xc-band-sub">{ch.subtitle}</p>
+          <p className="xc-band-blurb">{ch.blurb}</p>
+        </div>
+      </div>
+      <Photo className="xc-band-photo" src={ch.photo} alt="" />
+    </header>
+  );
 }
 
-const typing = (el: EventTarget | null) => {
-  const t = el as HTMLElement | null;
-  return !!t && typeof t.tagName === "string" && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable);
-};
+export default function ExperienceBook({ c, mode, picks, onPick, client }: Props) {
+  const [active, setActive] = useState("welcome");
+  const [only, setOnly] = useState(false);
+  const bar = useRef<HTMLDivElement>(null);
+  const isPicked = (id: string) => !!picks?.[id]?.on;
+  const filtering = only && mode !== "preview";
 
-const reduceMotion = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const chapters = useMemo(() => c.chapters.map((ch) => ({ ch, items: itemsOf(c, ch.id) })), [c]);
 
-export default function ExperienceBook({ c, mode, picks, onPick, client, tail, page: pageProp, onPage }: Props) {
-  // brochure page numbers: cover 1, introduction 2, contents 3, then each chapter's opener and its pages
-  const plan = useMemo(() => {
-    let n = 3;
-    return c.chapters.map((ch) => {
-      const opener = ++n;
-      const pages = pagesOf(itemsOf(c, ch.id)).map((items) => ({ items, n: ++n }));
-      return { ch, opener, pages };
-    });
-  }, [c]);
+  // the chapter in view lights up its tab
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return;
+    const els = [...document.querySelectorAll<HTMLElement>(".xc [data-xc-section]")];
+    const io = new IntersectionObserver(
+      (entries) => {
+        const seen = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+        if (seen) setActive((seen.target as HTMLElement).dataset.xcSection ?? "welcome");
+      },
+      { rootMargin: "-35% 0px -60% 0px" },
+    );
+    els.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [chapters, filtering]);
 
-  const [own, setOwn] = useState(0);
-  const [dir, setDir] = useState<1 | -1>(1);
+  // the chapter bar sticks just under the page's own sticky top bar (the viewer's or the shell's), whatever its height
   const root = useRef<HTMLDivElement>(null);
-  const moved = useRef(false); // false until the first page has shown
-  const touch = useRef<{ x: number; y: number } | null>(null);
-
-  const leaves: Leaf[] = [];
-  const firstOf = new Map<string, number>();
-  const add = (leaf: Leaf) => {
-    if (!firstOf.has(leaf.tab)) firstOf.set(leaf.tab, leaves.length);
-    leaves.push(leaf);
-  };
-  const go = (to: number) => {
-    const next = Math.max(0, Math.min(leaves.length - 1, to));
-    if (next === page) return;
-    setDir(next > page ? 1 : -1);
-    if (pageProp === undefined) setOwn(next);
-    onPage?.(next);
-  };
-  const goTab = (tab: string) => go(firstOf.get(tab) ?? 0);
-
-  add({
-    key: "cover",
-    tab: "welcome",
-    photos: [c.cover, c.crest],
-    node: (
-      <Sheet kind="cover">
-        <Photo className="xc-cover-photo" src={c.cover} alt="Engraved champagne flutes tied with pink satin ribbons" />
-        <div className="xc-cover-panel">
-          <img className="xc-cover-crest" src={assetUrl(c.crest)} alt="Parinay Weddings" draggable={false} onContextMenu={noSave} />
-          <h1 className="xc-cover-title">
-            The Experience <em>Collection</em>
-          </h1>
-          <span className="xc-rule" aria-hidden />
-          <p className="xc-cover-tag">{c.tagline}</p>
-          {client && <p className="xc-cover-for">Prepared for {client}</p>}
-        </div>
-      </Sheet>
-    ),
-  });
-
-  add({
-    key: "intro",
-    tab: "welcome",
-    photos: c.intro.photos,
-    node: (
-      <Sheet kind="intro">
-        <RunningHead crest={c.crest} text="The Experience Collection" />
-        <div className="xc-intro-body">
-          <p className="xc-eyebrow">{c.intro.eyebrow}</p>
-          <h2 className="xc-display">
-            {c.intro.heading} <em>{c.intro.accent}</em>
-          </h2>
-          {c.intro.paragraphs.map((t) => (
-            <p key={t} className="xc-lead">{t}</p>
-          ))}
-          <ol className="xc-pillars">
-            {c.intro.pillars.map((p, i) => (
-              <li key={p.title}>
-                <span className="xc-roman">{["i.", "ii.", "iii.", "iv."][i]}</span>
-                <strong>{p.title}</strong>
-                <span>{p.text}</span>
-              </li>
-            ))}
-          </ol>
-          <div className="xc-strip">
-            {c.intro.photos.map((p, i) => (
-              <Photo key={p} src={p} alt={`Experiences at a Parinay wedding, photo ${i + 1}`} />
-            ))}
-          </div>
-        </div>
-        <Foot left="Parinay Weddings" page={2} />
-      </Sheet>
-    ),
-  });
-
-  add({
-    key: "contents",
-    tab: "welcome",
-    photos: [],
-    node: (
-      <Sheet kind="contents">
-        <RunningHead crest={c.crest} text="The Experience Collection" />
-        <div className="xc-intro-body">
-          <p className="xc-eyebrow">Contents</p>
-          <h2 className="xc-display xc-display-two">
-            Seven worlds of <em>experience</em>
-          </h2>
-          <ul className="xc-toc">
-            {c.chapters.map((ch) => {
-              const n = itemsOf(c, ch.id).length;
-              const picked = picks ? itemsOf(c, ch.id).filter((i) => picks[i.id]?.on).length : 0;
-              return (
-                <li key={ch.id}>
-                  <button type="button" onClick={() => goTab(ch.id)}>
-                    <span className="xc-toc-num">{ch.numeral}</span>
-                    <span className="xc-toc-name">{ch.name}</span>
-                    <span className="xc-toc-sub">{ch.subtitle}</span>
-                    <span className="xc-toc-count">
-                      {n} experiences{picked ? <b> · {picked} chosen</b> : null}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-        <Foot left="Parinay Weddings" page={3} />
-      </Sheet>
-    ),
-  });
-
-  plan.forEach(({ ch, pages }, ci) => {
-    add({ key: `ch-${ch.id}`, tab: ch.id, photos: [ch.photo], node: <ChapterOpener ch={ch} index={ci} /> });
-    for (const { items, n } of pages)
-      add({
-        key: `p-${n}`,
-        tab: ch.id,
-        photos: items.flatMap((it) => it.photos),
-        node: (
-          <Sheet kind={items[0].layout.startsWith("tall") ? "spread is-single" : "spread"}>
-            <RunningHead crest={c.crest} text={`${ch.numeral} · ${ch.name} — ${ch.subtitle}`} />
-            <div className="xc-spread-body">
-              {items.map((it, i) => (
-                <Item key={it.id} item={it} mode={mode} pick={picks?.[it.id]} onPick={onPick} flip={i === 1} />
-              ))}
-            </div>
-            <Foot left="The Experience Collection" page={n} />
-          </Sheet>
-        ),
-      });
-  });
-
-  add({
-    key: "closing",
-    tab: "closing",
-    photos: [],
-    node: (
-      <Sheet kind="closing">
-        <div className="xc-closing-body">
-          <p className="xc-eyebrow">{c.closing.eyebrow}</p>
-          <h2 className="xc-display">
-            {c.closing.heading} <em>{c.closing.accent}</em>
-          </h2>
-          <p className="xc-lead">{c.closing.text}</p>
-          <ol className="xc-points">
-            {c.closing.points.map((t, i) => (
-              <li key={t}>
-                <span className="xc-roman">{["i", "ii", "iii", "iv"][i]}</span>
-                <span>{t}</span>
-              </li>
-            ))}
-          </ol>
-          <img className="xc-closing-crest" src={assetUrl(c.crest)} alt="Parinay Weddings — Happily ever after" draggable={false} onContextMenu={noSave} />
-        </div>
-      </Sheet>
-    ),
-  });
-
-  if (tail) add({ key: "tail", tab: SELECTION_TAB, photos: [], node: <section className="xc-sheet xc-tail">{tail}</section> });
-
-  const page = Math.max(0, Math.min(leaves.length - 1, pageProp ?? own));
-  const leaf = leaves[page];
-
-  const tabs = [
-    { id: "welcome", label: "Welcome", count: 0 },
-    ...c.chapters.map((ch) => ({ id: ch.id, label: `${ch.numeral} · ${ch.name}`, count: picks ? itemsOf(c, ch.id).filter((i) => picks[i.id]?.on).length : 0 })),
-    { id: "closing", label: "Closing", count: 0 },
-    ...(tail ? [{ id: SELECTION_TAB, label: "Your selection", count: 0 }] : []),
-  ];
-
-  // turning a page: back to the top of the book if it scrolled past it, and the next pages' photos fetched early
   useEffect(() => {
-    if (moved.current && root.current && root.current.getBoundingClientRect().top < 0)
-      root.current.scrollIntoView({ block: "start", behavior: reduceMotion() ? "auto" : "smooth" });
-    moved.current = true;
-    for (const near of [leaves[page + 1], leaves[page + 2], leaves[page - 1]])
-      for (const p of near?.photos ?? []) new Image().src = assetUrl(p);
-    // keep the current chapter's tab in view in the bar (sideways only, never the page)
-    const bar = root.current?.querySelector<HTMLElement>(".xc-chapters");
-    const tab = bar?.querySelector<HTMLElement>(".is-on");
-    if (bar && tab && (tab.offsetLeft < bar.scrollLeft || tab.offsetLeft + tab.offsetWidth > bar.scrollLeft + bar.clientWidth))
-      bar.scrollTo({ left: tab.offsetLeft - 16, behavior: "smooth" });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page]);
-
-  // ← → turn the page, except while writing a comment
-  const goRef = useRef(go);
-  goRef.current = go;
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || typing(e.target) || e.defaultPrevented) return;
-      if (e.key === "ArrowRight") goRef.current(pageRef.current + 1);
-      else if (e.key === "ArrowLeft") goRef.current(pageRef.current - 1);
-      else return;
-      e.preventDefault();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    const top = document.querySelector<HTMLElement>(".cv-bar, .shell-bar");
+    const el = root.current;
+    if (!top || !el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => el.style.setProperty("--xc-top", `${Math.round(top.getBoundingClientRect().height)}px`));
+    ro.observe(top);
+    return () => ro.disconnect();
   }, []);
-  const pageRef = useRef(page);
-  pageRef.current = page;
 
-  const last = leaves.length - 1;
-  const shown = String(page + 1).padStart(2, "0");
+  // keep the active tab in view in the bar (sideways only, never the page)
+  useEffect(() => {
+    const b = bar.current;
+    const tab = b?.querySelector<HTMLElement>(".is-on");
+    if (b && tab && (tab.offsetLeft < b.scrollLeft || tab.offsetLeft + tab.offsetWidth > b.scrollLeft + b.clientWidth))
+      b.scrollTo({ left: tab.offsetLeft - 24, behavior: smooth() });
+  }, [active]);
+
+  const goTo = (id: string) => {
+    setActive(id);
+    document.getElementById(`xc-sec-${id}`)?.scrollIntoView({ behavior: smooth(), block: "start" });
+  };
+
+  const shown = chapters
+    .map(({ ch, items }) => ({ ch, items: filtering ? items.filter((i) => isPicked(i.id)) : items }))
+    .filter(({ items }) => items.length > 0);
 
   return (
-    <div className="xc xc-book" ref={root} onContextMenu={noSave}>
-      <nav className="xc-chapters" aria-label="Chapters">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            className={t.id === leaf.tab ? "is-on" : ""}
-            aria-current={t.id === leaf.tab ? "true" : undefined}
-            onClick={() => goTab(t.id)}
-          >
-            {t.label}
-            {t.count > 0 && <b aria-label={`${t.count} chosen`}>{t.count}</b>}
+    <div className="xc" ref={root} onContextMenu={noSave}>
+      <section className="xc-hero" id="xc-sec-welcome" data-xc-section="welcome">
+        <Photo className="xc-hero-photo" src={c.cover} alt="Engraved champagne flutes tied with pink satin ribbons" />
+        <div className="xc-hero-panel">
+          <img className="xc-hero-crest" src={assetUrl(c.crest)} alt="Parinay Weddings" draggable={false} onContextMenu={noSave} />
+          <h1 className="xc-hero-title">
+            The Experience <em>Collection</em>
+          </h1>
+          <p className="xc-hero-tag">{c.tagline}</p>
+          {client && <p className="xc-hero-for">Prepared for {client}</p>}
+          {mode === "client" && <p className="xc-hero-how">Tick what you'd love at your celebration and add a note to anything. Your choices save as you go.</p>}
+        </div>
+      </section>
+
+      <section className="xc-intro">
+        <p className="xc-eyebrow">{c.intro.eyebrow}</p>
+        <h2 className="xc-display">
+          {c.intro.heading} <em>{c.intro.accent}</em>
+        </h2>
+        <p className="xc-lead">{c.intro.paragraphs[0]}</p>
+        {c.intro.paragraphs.length > 1 && (
+          <details className="xc-more">
+            <summary>Read more</summary>
+            {c.intro.paragraphs.slice(1).map((t) => (
+              <p key={t} className="xc-lead">{t}</p>
+            ))}
+          </details>
+        )}
+        <ol className="xc-pillars">
+          {c.intro.pillars.map((p, i) => (
+            <li key={p.title}>
+              <span className="xc-roman">{["i", "ii", "iii", "iv"][i]}</span>
+              <strong>{p.title}</strong>
+              <span>{p.text}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <nav className="xc-bar-ch" aria-label="Chapters">
+        <div className="xc-tabs-row" ref={bar}>
+          <button type="button" className={active === "welcome" ? "is-on" : ""} onClick={() => goTo("welcome")}>
+            Welcome
           </button>
-        ))}
+          {chapters.map(({ ch, items }) => {
+            const n = picks ? items.filter((i) => isPicked(i.id)).length : 0;
+            return (
+              <button key={ch.id} type="button" className={active === ch.id ? "is-on" : ""} onClick={() => goTo(ch.id)} disabled={filtering && n === 0}>
+                <i>{ch.numeral}</i> {ch.name}
+                {n > 0 && <b aria-label={`, ${n} chosen`}>{n}</b>}
+              </button>
+            );
+          })}
+        </div>
+        {mode !== "preview" && (
+          <label className={`xc-only ${only ? "is-on" : ""}`}>
+            <input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} />
+            <span className="xc-only-switch" aria-hidden />
+            <span>{mode === "client" ? "Only my selection" : "Only their choices"}</span>
+          </label>
+        )}
       </nav>
 
-      <div
-        className="xc-stage"
-        onTouchStart={(e) => {
-          const t = e.touches[0];
-          touch.current = e.touches.length === 1 && !typing(e.target) ? { x: t.clientX, y: t.clientY } : null;
-        }}
-        onTouchEnd={(e) => {
-          const s = touch.current;
-          touch.current = null;
-          if (!s) return;
-          const t = e.changedTouches[0];
-          const dx = t.clientX - s.x;
-          const dy = t.clientY - s.y;
-          if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) go(page + (dx < 0 ? 1 : -1));
-        }}
-      >
-        <button type="button" className="xc-turn is-prev" onClick={() => go(page - 1)} disabled={page === 0} aria-label="Previous page">
-          <span aria-hidden>‹</span>
-        </button>
-        <div key={leaf.key} className={`xc-leaf ${dir > 0 ? "is-fwd" : "is-back"}`}>
-          {leaf.node}
-        </div>
-        <button type="button" className="xc-turn is-next" onClick={() => go(page + 1)} disabled={page === last} aria-label="Next page">
-          <span aria-hidden>›</span>
-        </button>
-      </div>
+      {shown.length === 0 && (
+        <p className="xc-empty">
+          {mode === "client" ? "Nothing chosen yet. Turn off “Only my selection” and tick the experiences you'd love." : "The client hasn't chosen anything yet."}
+        </p>
+      )}
 
-      <div className="xc-pager">
-        <button type="button" onClick={() => go(page - 1)} disabled={page === 0}>
-          ‹ Previous
-        </button>
-        <span className="xc-pageno" aria-live="polite">
-          Page {shown} <i>of</i> {String(leaves.length).padStart(2, "0")}
-        </span>
-        <button type="button" onClick={() => go(page + 1)} disabled={page === last}>
-          Next ›
-        </button>
-        <span className="xc-progress" aria-hidden>
-          <span style={{ width: `${((page + 1) / leaves.length) * 100}%` }} />
-        </span>
-      </div>
+      {shown.map(({ ch, items }) => (
+        <section key={ch.id} className="xc-chapter" id={`xc-sec-${ch.id}`} data-xc-section={ch.id} aria-label={`${ch.name}: ${ch.subtitle}`}>
+          <ChapterBand ch={ch} />
+          <Row count={items.length}>
+            {items.map((it) => (
+              <Card key={it.id} item={it} mode={mode} pick={picks?.[it.id]} onPick={onPick} />
+            ))}
+          </Row>
+        </section>
+      ))}
+
+      <section className="xc-closing" id="xc-sec-closing" data-xc-section="closing">
+        <p className="xc-eyebrow">{c.closing.eyebrow}</p>
+        <h2 className="xc-display">
+          {c.closing.heading} <em>{c.closing.accent}</em>
+        </h2>
+        <p className="xc-lead">{c.closing.text}</p>
+        <ol className="xc-points">
+          {c.closing.points.map((t, i) => (
+            <li key={t}>
+              <span className="xc-roman">{["i", "ii", "iii", "iv"][i]}</span>
+              <span>{t}</span>
+            </li>
+          ))}
+        </ol>
+        <img className="xc-closing-crest" src={assetUrl(c.crest)} alt="Parinay Weddings — Happily ever after" draggable={false} onContextMenu={noSave} />
+      </section>
     </div>
   );
 }
