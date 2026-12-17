@@ -4,7 +4,7 @@ The team's brochure *Let the Games Begin*, as a page your client picks from. It 
 
 ## Preview it
 Open **Shower Games** from the menu (Sales group) or its Dashboard tile. **Preview the games** shows them as the client will see them:
-- **Start here** explains the six easy picks, with a strip of the five chapters showing how many to pick from each, and **Our favourites**, which jumps to the five games the team recommends most.
+- **Start here** explains the six easy picks, with a strip of the five chapters showing how many to pick from each. The team's five favourite games carry a ★ ribbon on their cards.
 - The chapter bar stays at the top as you scroll. Its chips jump to a chapter, and **Any energy** narrows the games to calm, lively or loud ones.
 - Each game is a card with its emoji, number, title, a line about it, and its time, players, energy and prep. **How to play** opens the steps, the personal touch and what you'll need.
 - After the games come four sample printed cards, a two-hour run of show and how the team runs the games.

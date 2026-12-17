@@ -3728,10 +3728,6 @@ a.dash-today-cell:hover { background: var(--gold-wash); }
 .gm-strip strong { font: 400 10px / 1.3 var(--xc-caps); letter-spacing: 0.14em; text-transform: uppercase; }
 .gm-strip-total { margin: 10px 0 0; font: 400 var(--fs-sm) / 1.4 var(--xc-sans); color: var(--gm-ink-2); }
 .gm-strip-total strong { font: 500 var(--fs-lg) / 1 var(--xc-serif); font-variant-numeric: lining-nums; color: var(--gm-rose-text); }
-.gm-favs-label { margin: 18px 0 8px; font: 400 var(--fs-2xs) / 1.4 var(--xc-caps); letter-spacing: 0.22em; text-transform: uppercase; color: var(--gm-ink-2); }
-.gm-favs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.gm-favs button { min-height: 34px; padding: 0 12px; border: 1px solid var(--gm-line); border-radius: 17px; background: var(--gm-panel); color: var(--gm-ink); font: 400 var(--fs-sm) / 1 var(--xc-serif); cursor: pointer; }
-.gm-favs button:hover { border-color: var(--gm-rose); }
 
 /* the chapter bar: emoji chips, the energy filter and "Only my selection" */
 .gm-bar { position: sticky; top: var(--xc-top, 0px); z-index: 6; display: flex; align-items: center; gap: 10px; padding: 8px var(--gm-pad); background: color-mix(in srgb, var(--gm-paper) 94%, transparent); border-top: 1px solid var(--gm-line); border-bottom: 1px solid var(--gm-line); backdrop-filter: blur(8px); }
@@ -3877,7 +3873,6 @@ a.dash-today-cell:hover { background: var(--gold-wash); }
   .gm-strip-emoji { width: 28px; height: 28px; font-size: 18px; }
   .gm-strip-pick { font-size: var(--fs-sm); }
   .gm-strip strong { font-size: 8.5px; letter-spacing: 0.06em; }
-  .gm-favs button { min-height: 38px; }
 
   .gm-bar { padding: 8px 10px 8px 14px; gap: 8px; }
   .gm-bar .gm-only { display: none; }

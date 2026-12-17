@@ -321,7 +321,7 @@ export const HELP: HelpTopic[] = [
       "Back here, See choices lists what they picked with their notes; Copy as text puts it on the clipboard, and Show in the book shows the games with their choices marked.",
     ],
     tips: [
-      "Our favourites, under Start here, jumps straight to the five games the team recommends most.",
+      "The team's five favourite games carry a ★ ribbon on their cards.",
       "The energy filter (calm, lively, loud) helps a client balance the shower.",
       "The link also appears in Visualize Proposal's list, marked GAME. Revoke ends it and deletes the choices, so copy them first.",
     ],

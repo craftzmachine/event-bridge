@@ -245,11 +245,6 @@ export default function GamesBook({ c, mode, picks, onPick, client, only: onlyPr
     setActive(id);
     document.getElementById(`gm-sec-${id}`)?.scrollIntoView({ behavior: smooth(), block: "start" });
   };
-  const jumpToGame = (id: string) => {
-    setEnergy(0);
-    setOnly(false);
-    window.setTimeout(() => showGame(id), 30);
-  };
 
   return (
     <div className="gm" ref={root} onContextMenu={noSave}>
@@ -312,18 +307,6 @@ export default function GamesBook({ c, mode, picks, onPick, client, only: onlyPr
               <strong>{picked}</strong> of about {goal} picked{picked >= goal ? " — lovely, that's a full shower" : ""}
             </p>
           )}
-          <p className="gm-favs-label">Our favourites</p>
-          <ul className="gm-favs">
-            {c.items
-              .filter((g) => g.fav)
-              .map((g) => (
-                <li key={g.id}>
-                  <button type="button" onClick={() => jumpToGame(g.id)}>
-                    <span aria-hidden>{g.emoji}</span> {g.title}
-                  </button>
-                </li>
-              ))}
-          </ul>
         </div>
       </section>
 
