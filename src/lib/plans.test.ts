@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PLAN_FEATURES, PLANS } from "./plans";
+import { ADDONS, PLAN_FEATURES, PLANS, yearly } from "./plans";
 
 describe("plans", () => {
   it("gives every compare row a value for each plan, and never takes a feature away in a bigger plan", () => {
@@ -16,5 +16,10 @@ describe("plans", () => {
   it("lists only what's built", () => {
     const text = [...PLANS.flatMap((p) => p.features), ...PLAN_FEATURES.flatMap((g) => g.rows.map((r) => r.label))].join(" ");
     expect(text).not.toMatch(/roadmap|coming soon/i);
+  });
+
+  it("prices every add-on and gives two months free a year", () => {
+    expect(ADDONS.every((a) => a.price > 0 && a.name && a.per)).toBe(true);
+    expect(yearly(4999)).toBe(49990);
   });
 });

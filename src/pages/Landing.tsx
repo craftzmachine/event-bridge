@@ -1,164 +1,198 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { assetUrl } from "../lib/asset";
 import { useConfig } from "../config/context";
 import { SITE } from "../site";
-import Ornament from "../components/Ornament";
 import SiteNav from "../components/SiteNav";
 import Icon from "../components/icons";
-import { APPS } from "../lib/nav";
-import { computeTotals } from "../lib/totals";
+import { APP_GROUPS, APPS } from "../lib/nav";
 import { formatINRShort } from "../lib/format";
-import { PLAN_FEATURES, PLANS } from "../lib/plans";
-import bridePhoto from "../assets/JK_05098.webp";
-import canopyPhoto from "../assets/AMU02965.webp";
+import { ADDONS, PLAN_FEATURES, PLANS, yearly } from "../lib/plans";
 import mandapPhoto from "../assets/AMU02986.webp";
-import couplePhoto from "../assets/_JKN4027.webp";
 
-/** The five apps the landing page shows in more detail, each with a small picture of what it looks like. */
-const FEATURES: { id: string; title: string; text: string; points: string[]; mock: ReactNode }[] = [
+/** The three jobs the sidebar groups the apps into (APP_GROUPS), as the landing page describes them. */
+const JOBS: Record<string, { title: string; text: string }> = {
+  Weddings: { title: "Plan every wedding", text: "Each booked wedding gets a workspace: guests and RSVPs, floor plans and seating, the checklist, payments and the day itself." },
+  Sales: { title: "Win the booking", text: "From the first enquiry to a signed proposal, with a private page for the family to approve, pick experiences and games." },
+  Operations: { title: "Run the business", text: "Team tasks, your vendor rolodex, questionnaires, and every rupee spent, with proof and a handover anyone can review." },
+};
+
+/** Three things the page shows in more detail, each with a small drawing of the screen. */
+const SPOTLIGHTS: { id: string; title: string; text: string; points: string[]; mock: ReactNode }[] = [
   {
-    id: "crm",
-    title: "Every enquiry, from first message to booking",
-    text: "Instagram, WhatsApp, a referral or a walk-in: each enquiry keeps its date, guests, budget and venue, moves along as you talk, and becomes a proposal in one click.",
-    points: ["A board from New to Won", "Follow-up dates that come back to you", "Every call and meeting in one log"],
+    id: "proposals",
+    title: "Proposals the family can say yes to",
+    text: "Build a quotation from your own catalogue in minutes, export it as a branded PDF or Excel, or share it as a private web page the family approves from their phone.",
+    points: ["Your catalogue, rates, terms and logo", "Functions, guest counts and cheaper swaps", "Approve or ask for changes, in one tap"],
     mock: (
-      <div className="lp-mock lp-mock-board" aria-hidden="true">
-        {["New", "Meeting", "Won"].map((c, i) => (
-          <div key={c}>
-            <small>{c}</small>
-            {Array.from({ length: 3 - i }, (_, k) => <span key={k} className={k === 0 && i === 1 ? "is-due" : ""} />)}
-          </div>
+      <div className="lp-mock lp-mock-doc" aria-hidden="true">
+        <span className="lp-mock-doc-head"><b /><small>Quotation · 14th February</small></span>
+        {[["Mandap décor", "1,85,000"], ["Sadya for 400", "2,40,000"], ["Nadaswaram troupe", "45,000"], ["Bridal entry", "60,000"]].map(([l, v]) => (
+          <span key={l} className="lp-mock-line"><span>{l}</span><span>₹{v}</span></span>
         ))}
+        <span className="lp-mock-line is-total"><span>Grand total</span><span>₹5,62,500</span></span>
+        <span className="lp-mock-stamp">✓ Approved by the family</span>
       </div>
     ),
   },
   {
-    id: "tasks",
-    title: "Tasks timed back from the muhurtham",
-    text: "Each wedding starts with a checklist counted back from its date. Team tasks, the family's to-dos and every wedding's list come together as a list, a board or a calendar.",
-    points: ["Overdue, this week and later at a glance", "The family's tasks kept apart", "Tick it once, it's ticked everywhere"],
+    id: "guests",
+    title: "Guests, RSVPs and seating, without the spreadsheet",
+    text: "Design the invitation, send each household its own RSVP link on WhatsApp, then draw the hall to scale and seat everyone — in 2D or walking through it in 3D.",
+    points: ["Personal RSVP links per function", "Floor plans with safety checks and auto-layout", "Auto-seat families together, print the seating"],
     mock: (
-      <div className="lp-mock lp-mock-list" aria-hidden="true">
-        {["Venue booked", "Décor theme agreed", "Final guest count", "Vendors confirmed"].map((t, i) => (
-          <span key={t} className={i < 2 ? "is-done" : ""}><i />{t}</span>
+      <div className="lp-mock lp-mock-plan" aria-hidden="true">
+        <span className="lp-mock-stage">Stage</span>
+        <span className="lp-mock-tables">
+          {Array.from({ length: 6 }, (_, i) => (
+            <i key={i} className={i === 1 ? "is-on" : ""}>
+              <b>{i + 1}</b>
+            </i>
+          ))}
+        </span>
+        <span className="lp-mock-legend"><i className="is-on" /> Bride's family <i /> Groom's family</span>
+      </div>
+    ),
+  },
+  {
+    id: "picks",
+    title: "Let the family choose, beautifully",
+    text: "Send a private link to your Experience Collection or the bridal shower games. The family ticks what they love and leaves notes; you see their choices as they make them.",
+    points: ["No password: the link alone opens it", "Picks and notes save as they go", "Copy their choices into the proposal"],
+    mock: (
+      <div className="lp-mock lp-mock-picks" aria-hidden="true">
+        {[["💍", "Don't Say “Bride”", true], ["💞", "Who Knows the Bride Best?", true], ["🎉", "Toilet Paper Couture", false]].map(([e, t, on]) => (
+          <span key={t as string} className={on ? "is-on" : ""}>
+            <em>{e}</em>
+            <strong>{t}</strong>
+            <i>{on ? "✓ Added" : "Add"}</i>
+          </span>
         ))}
-      </div>
-    ),
-  },
-  {
-    id: "vendors",
-    title: "A rolodex of the people who make it happen",
-    text: "Florists at Chalai, the sadya caterers, the nadaswaram troupe: saved once with their numbers, rates and ratings, and what you've paid them across weddings.",
-    points: ["WhatsApp and call in one tap", "Rates, ratings and notes", "Spend per vendor, from your expenses"],
-    mock: (
-      <div className="lp-mock lp-mock-card" aria-hidden="true">
-        <small>Florist · ★★★★★</small>
-        <strong>Jasmine & marigold</strong>
-        <span>Chalai · rates on file</span>
-        <span className="lp-mock-chips"><i>WhatsApp</i><i>Call</i></span>
-      </div>
-    ),
-  },
-  {
-    id: "questionnaires",
-    title: "Questionnaires instead of a hundred messages",
-    text: "Ask the family about rituals, food, music and the muhurtham once, in a form they can fill in at their own pace. The answers land in the wedding's workspace.",
-    points: ["Seven kinds of question", "Build once, send to every family", "See what's still unanswered"],
-    mock: (
-      <div className="lp-mock lp-mock-form" aria-hidden="true">
-        <small>Food preference *</small>
-        <span className="lp-mock-chips"><i>Vegetarian</i><i className="is-on">Both</i><i>Non-veg</i></span>
-        <small>Traditional sadya?</small>
-        <span className="lp-mock-chips"><i className="is-on">Yes</i><i>No</i></span>
-      </div>
-    ),
-  },
-  {
-    id: "portal",
-    title: "A private portal for every family",
-    text: "Behind one password, the family sees their proposal to approve, the to-dos waiting on them, the payment schedule and their questionnaires, always up to date.",
-    points: ["View-only and watermarked", "Approve or ask for changes", "Answers come straight back to you"],
-    mock: (
-      <div className="lp-mock lp-mock-portal" aria-hidden="true">
-        <span className="lp-mock-tabs"><i className="is-on">Our proposal</i><i>To-dos</i><i>Payments</i></span>
-        <strong>Your wedding, 14th February</strong>
-        <span className="lp-mock-bar"><b style={{ width: "70%" }} /></span>
-        <small>70% received · balance due 7th February</small>
       </div>
     ),
   },
 ];
 
+const FAQ: { q: string; a: string }[] = [
+  { q: "Is there a free trial?", a: "Yes: 14 days of Professional with no card needed, with a sample wedding loaded and the Wedding Quest tour to show you around." },
+  { q: "Do the prices include GST?", a: "No. Prices are per company, in rupees, before GST. Yearly billing gives you two months free." },
+  { q: "Can we use our own brand and catalogue?", a: "Yes. Your logo, contact details, terms and catalogue go on every proposal and export. On Professional you can also set your colours and fonts across the app." },
+  { q: "Does it work on phones?", a: "Yes. Every app works on a phone or tablet, and what families see — proposals, RSVP pages, the portal, pick pages — is designed for their phones first." },
+  { q: "Where is our data kept?", a: "Your proposals, events and lists are saved in the browser on each device, with backup files to move them. What you share with families is stored encrypted on our server." },
+  { q: "Can we change plans later?", a: "Yes, move up or down at any time; nothing in your data changes. Add-ons can be added whenever you need them." },
+];
+
+/** A drawn picture of the Dashboard for the hero: theme tokens only, so it matches every theme. */
+function HeroPreview({ apps }: { apps: number }) {
+  return (
+    <div className="lp-preview" aria-hidden="true">
+      <div className="lp-preview-win">
+        <span className="lp-preview-side">
+          {Array.from({ length: 7 }, (_, i) => <i key={i} className={i === 0 ? "is-on" : ""} />)}
+        </span>
+        <span className="lp-preview-main">
+          <span className="lp-preview-top"><b>Good morning</b><small>{apps} apps · today</small></span>
+          <span className="lp-preview-figs">
+            <span><small>Upcoming</small><strong>12</strong></span>
+            <span><small>Received</small><strong>₹8.4L</strong></span>
+            <span><small>Needs you</small><strong>3</strong></span>
+          </span>
+          <span className="lp-preview-pipe"><i style={{ flex: 3 }} /><i style={{ flex: 5 }} /><i style={{ flex: 4 }} /></span>
+          <span className="lp-preview-rows">
+            {[["Anjali & Rahul", "In 6 days"], ["Meera & Arjun", "In 19 days"], ["Diya & Karthik", "In 34 days"]].map(([n, d]) => (
+              <span key={n}><b>{n}</b><small>{d}</small></span>
+            ))}
+          </span>
+        </span>
+      </div>
+      <div className="lp-preview-float is-proposal">
+        <small>Proposal sent</small>
+        <strong>₹5,62,500</strong>
+        <span className="lp-preview-chip">✓ Approved</span>
+      </div>
+      <div className="lp-preview-float is-rsvp">
+        <small>RSVPs</small>
+        <strong>286 attending</strong>
+        <span className="lp-preview-bar"><b style={{ width: "72%" }} /></span>
+      </div>
+    </div>
+  );
+}
+
 /**
- * The public front door of Event Bridge: what it is, the team's photos, every app it brings together, and the way
- * in. Inside, the Dashboard is the only way into each app, so every link here leads to sign-in or the Dashboard.
+ * The public front door: Event Bridge as a product for wedding companies. What it does, three spotlights, plans and
+ * pricing (monthly or yearly), add-ons, questions, and a way to book a demo. Team members sign in from the top bar.
  */
 export default function Landing({ account, onSignOut }: { account?: string; onSignOut: () => void }) {
-  const { catalog, brand, venues, packages } = useConfig();
-  const occasion = (eventType: string | null, style: string | null) =>
-    [catalog.ceremonyStyles.find((x) => x.id === style)?.label, catalog.eventTypes.find((x) => x.id === eventType)?.label].filter(Boolean).join(" ");
+  const { catalog, brand, venues } = useConfig();
+  const [billing, setBilling] = useState<"month" | "year">("month");
   const logo = assetUrl(brand.logo);
-  const way = account ? "#/dashboard" : "#/login";
-  const toApps = () => document.getElementById("lp-apps")?.scrollIntoView({ behavior: "smooth" });
+  const demo = `mailto:${brand.email}?subject=${encodeURIComponent(`${SITE.name} demo`)}`;
+  const planMail = (name: string) => `mailto:${brand.email}?subject=${encodeURIComponent(`${SITE.name} ${name} plan`)}`;
+  const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+  const byId = new Map(APPS.map((a) => [a.id, a]));
 
   return (
     <div className="lp">
-      <SiteNav account={account} onSignOut={onSignOut} />
+      <SiteNav account={account} onSignOut={onSignOut} demo={demo} />
 
       <section className="lp-hero">
         <div className="lp-hero-text">
-          <h1>Every wedding, <em>beautifully</em> run.</h1>
-          <Ornament />
+          <h1>
+            Run every wedding from one <em>calm</em> workspace.
+          </h1>
           <p className="lede">
-            {SITE.name} is the {brand.company} team's workspace: enquiries, proposals, checklists, vendors, payments and a private portal
-            for every family, together on any device.
+            {SITE.name} brings enquiries, proposals, guests and seating, vendors, payments and a private page for every family into one place your
+            whole team can use, on any device.
           </p>
           <div className="lp-hero-actions">
-            <a className="btn-gold btn-lg" href={way}>{account ? "Open your dashboard" : "Team sign in"}</a>
-            <button type="button" className="btn-outline-light btn-lg" onClick={toApps}>See what's inside</button>
+            <a className="btn-gold btn-lg" href={demo}>Book a demo</a>
+            <button type="button" className="btn-outline-light btn-lg" onClick={() => go("lp-pricing")}>See pricing</button>
           </div>
-          <p className="lp-hero-facts">
-            {APPS.length} apps · {venues.venues.length} venues around Thiruvananthapuram · {catalog.elements.length} curated elements
-          </p>
+          <ul className="lp-hero-facts">
+            <li>{APPS.length} apps in one</li>
+            <li>Works on any phone</li>
+            <li>Your brand, your catalogue</li>
+          </ul>
         </div>
-        <figure className="lp-hero-photo">
-          <img src={bridePhoto} alt="A bride in an ivory embroidered lehenga and a red dupatta, smiling at a stone doorway" fetchPriority="high" />
-        </figure>
+        <HeroPreview apps={APPS.length} />
       </section>
 
-      <section className="lp-gallery" aria-label="Weddings by the team">
-        <figure className="lp-g-tall">
-          <img src={canopyPhoto} alt="A bride and groom in garlands under a canopy of jasmine strings by the sea" loading="lazy" />
-        </figure>
-        <figure>
-          <img src={mandapPhoto} alt="The groom kisses the bride's cheek on a carved seat in a gold seaside mandap" loading="lazy" />
-        </figure>
-        <figure>
-          <img src={couplePhoto} alt="A couple by a still pool, she in a rust gown, he in a printed shirt and mundu" loading="lazy" />
-        </figure>
+      <section className="lp-proof" aria-label="At a glance">
+        <p><strong>{APPS.length}</strong> apps, one sign-in</p>
+        <p><strong>3</strong> outputs: PDF, Excel and web page</p>
+        <p><strong>{catalog.elements.length}</strong> catalogue elements to start from</p>
+        <p><strong>{venues.venues.length}</strong> sourced venues in the directory</p>
       </section>
 
       <main className="lp-main">
-        <section id="lp-apps" className="lp-apps" aria-labelledby="lp-apps-title">
+        <section id="lp-features" className="lp-jobs-wrap" aria-labelledby="lp-jobs-title">
           <header className="lp-head">
-            <h2 id="lp-apps-title">Everything for the wedding, in one place</h2>
-            <p className="lede">Sign in once and every app is a tile on your dashboard.</p>
+            <h2 id="lp-jobs-title">One workspace for the whole business</h2>
+            <p className="lede">Every app shares the same weddings, clients and team, so nothing is typed twice.</p>
           </header>
-          <ul className="lp-app-grid">
-            {APPS.map((a) => (
-              <li key={a.id}>
-                <a href={account ? a.href : "#/login"} className="lp-app">
-                  <span className="lp-app-icon"><Icon name={a.icon} size={22} /></span>
-                  <strong>{a.label}</strong>
-                  <span>{a.description}</span>
-                </a>
+          <ul className="lp-jobs">
+            {APP_GROUPS.map((g) => (
+              <li key={g.label}>
+                <h3>{JOBS[g.label]?.title ?? g.label}</h3>
+                <p>{JOBS[g.label]?.text}</p>
+                <ul>
+                  {g.apps.map((id) => {
+                    const a = byId.get(id);
+                    return a ? (
+                      <li key={id}>
+                        <span className="lp-jobs-icon"><Icon name={a.icon} size={16} /></span>
+                        <span title={a.description}>{a.label}</span>
+                      </li>
+                    ) : null;
+                  })}
+                </ul>
               </li>
             ))}
           </ul>
         </section>
 
         <div className="lp-features">
-          {FEATURES.map((f, i) => (
+          {SPOTLIGHTS.map((f, i) => (
             <section key={f.id} className={`lp-feature${i % 2 ? " is-flipped" : ""}`} aria-labelledby={`lp-f-${f.id}`}>
               <div className="lp-feature-text">
                 <h2 id={`lp-f-${f.id}`}>{f.title}</h2>
@@ -171,117 +205,145 @@ export default function Landing({ account, onSignOut }: { account?: string; onSi
             </section>
           ))}
         </div>
+      </main>
 
-        {packages.length > 0 && (
-          <section className="lp-pkgs" aria-labelledby="lp-pkgs-title">
-            <header className="lp-head">
-              <h2 id="lp-pkgs-title">Celebrations to start from</h2>
-              <p className="lede">Each is a starting point: your planner shapes it around your day, your guests and your budget.</p>
-            </header>
-            <ul className="lp-pkg-list">
-              {packages.map((pk) => (
-                <li key={pk.id}>
-                  <h3>{pk.name}</h3>
-                  {occasion(pk.eventType, pk.style) && <p className="lp-pkg-occ">{occasion(pk.eventType, pk.style)}</p>}
-                  {pk.description && <p>{pk.description}</p>}
-                  <p className="lp-pkg-price">
-                    from {formatINRShort(computeTotals({ lines: pk.lines, coordinationPct: pk.coordinationPct ?? brand.coordinationPct, grandTotal: null }, brand.gstPct).grandTotal)}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+      <section className="lp-photo">
+        <img src={mandapPhoto} alt="The groom kisses the bride's cheek on a carved seat in a gold seaside mandap" loading="lazy" />
+        <p>Built with a Kerala wedding team, and used on their weddings every season.</p>
+      </section>
 
-        <section id="lp-pricing" className="lp-pricing mx-auto mt-24 w-full max-w-6xl" aria-labelledby="lp-pricing-title">
+      <main className="lp-main">
+        <section id="lp-pricing" className="lp-pricing" aria-labelledby="lp-pricing-title">
           <header className="lp-head">
             <h2 id="lp-pricing-title">Plans and pricing</h2>
-            <p className="lede">Your brand, your catalogue, your team. Every plan includes the Dashboard, Wedding Quest onboarding and free updates.</p>
+            <p className="lede">Simple plans per company, not per wedding. Every plan has unlimited weddings and free updates.</p>
           </header>
-          <ul className="m-0 grid list-none gap-5 p-0 md:grid-cols-3">
+          <div className="lp-switch" role="radiogroup" aria-label="Billing">
+            <button type="button" role="radio" aria-checked={billing === "month"} className={billing === "month" ? "is-on" : ""} onClick={() => setBilling("month")}>
+              Monthly
+            </button>
+            <button type="button" role="radio" aria-checked={billing === "year"} className={billing === "year" ? "is-on" : ""} onClick={() => setBilling("year")}>
+              Yearly <span>2 months free</span>
+            </button>
+          </div>
+          <ul className="lp-plans">
             {PLANS.map((pl) => (
-              <li key={pl.id} className={`flex flex-col rounded-lg border bg-card p-6 ${pl.highlight ? "border-gold" : "border-line"}`}>
-                <h3 className="m-0 font-serif text-[28px] leading-tight text-ink">{pl.name}</h3>
-                <p className="m-0 mt-1 text-sm text-ink-2">{pl.forWho}</p>
-                <p className="m-0 mt-5 text-ink">
+              <li key={pl.id} className={pl.highlight ? "is-highlight" : ""}>
+                {pl.highlight && <span className="lp-plan-flag">Most popular</span>}
+                <h3>{pl.name}</h3>
+                <p className="lp-plan-for">{pl.forWho}</p>
+                <p className="lp-plan-price">
                   {pl.price === null ? (
-                    <span className="font-serif text-3xl">Let's talk</span>
+                    <>
+                      <strong>Custom</strong>
+                    </>
+                  ) : billing === "month" ? (
+                    <>
+                      <strong>{formatINRShort(pl.price)}</strong>
+                      <span> / month</span>
+                    </>
                   ) : (
                     <>
-                      <span className="font-serif text-4xl">{formatINRShort(pl.price)}</span>
-                      <span className="text-sm text-ink-2"> / month</span>
+                      <strong>{formatINRShort(yearly(pl.price))}</strong>
+                      <span> / year</span>
                     </>
                   )}
                 </p>
-                <p className="m-0 mt-1 text-xs text-stone">{pl.users} · {pl.price === null ? "quoted for your team" : "plus GST, 2 months free yearly"}</p>
-                <ul className="m-0 mt-5 grid flex-1 list-none gap-2.5 p-0 text-sm text-ink-2">
+                <p className="lp-plan-note">
+                  {pl.users} ·{" "}
+                  {pl.price === null
+                    ? pl.from ? `from ${formatINRShort(pl.from)} a month, quoted` : "quoted for your team"
+                    : billing === "month"
+                      ? "plus GST, billed monthly"
+                      : `${formatINRShort(Math.round(yearly(pl.price) / 12))} a month, plus GST`}
+                </p>
+                <ul className="lp-plan-list">
                   {pl.features.map((f) => (
-                    <li key={f} className="flex gap-2.5">
-                      <span aria-hidden="true" className="text-gold-text">✓</span>
-                      <span>{f}</span>
-                    </li>
+                    <li key={f} className={f.startsWith("Everything in") ? "is-lead" : ""}>{f}</li>
                   ))}
                 </ul>
-                {pl.highlight && <p className="m-0 mt-5 text-xs text-gold-text">Most teams start here</p>}
-                <a
-                  className={`${pl.highlight ? "btn-primary" : "btn-ghost"} mt-3 justify-center`}
-                  href={`mailto:${brand.email}?subject=${encodeURIComponent(`${SITE.name} ${pl.name} plan`)}`}
-                >
-                  {pl.price === null ? "Contact us" : "Book a demo"}
+                <a className={pl.highlight ? "btn-gold" : "btn-ghost"} href={planMail(pl.name)}>
+                  {pl.price === null ? "Talk to us" : "Start free trial"}
                 </a>
               </li>
             ))}
           </ul>
-          <details className="lp-compare mt-8 rounded-lg border border-line bg-card">
-            <summary className="cursor-pointer px-5 py-4 text-center font-serif text-xl text-ink">Compare all features</summary>
-            <div className="grid grid-cols-[minmax(0,1fr)] border-0 border-t border-solid border-line">
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[620px] border-collapse text-sm">
-                  <thead>
-                    <tr>
-                      <th scope="col" className="sticky left-0 bg-card px-4 py-3 text-left font-medium text-ink-2">Feature</th>
-                      {PLANS.map((pl) => (
-                        <th key={pl.id} scope="col" className={`px-4 py-3 text-center font-serif text-lg font-normal text-ink ${pl.highlight ? "bg-gold-wash" : ""}`}>{pl.name}</th>
-                      ))}
+          <p className="lp-trial">14-day free trial of Professional, no card needed. Prices are indicative and exclude GST.</p>
+
+          <details className="lp-compare">
+            <summary>Compare all features</summary>
+            <div className="lp-compare-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Feature</th>
+                    {PLANS.map((pl) => (
+                      <th key={pl.id} scope="col" className={pl.highlight ? "is-highlight" : ""}>{pl.name}</th>
+                    ))}
+                  </tr>
+                </thead>
+                {PLAN_FEATURES.map((g) => (
+                  <tbody key={g.group}>
+                    <tr className="lp-compare-group">
+                      <th scope="colgroup" colSpan={PLANS.length + 1}>{g.group}</th>
                     </tr>
-                  </thead>
-                  {PLAN_FEATURES.map((g) => (
-                    <tbody key={g.group}>
-                      <tr>
-                        <th scope="colgroup" colSpan={PLANS.length + 1} className="sticky left-0 bg-paper-2 px-4 py-2 text-left text-xs font-semibold text-gold-text">{g.group}</th>
+                    {g.rows.map((r) => (
+                      <tr key={r.label}>
+                        <th scope="row">{r.label}</th>
+                        {PLANS.map((pl) => {
+                          const v = r.values[pl.id];
+                          return (
+                            <td key={pl.id} className={pl.highlight ? "is-highlight" : ""}>
+                              {v === true ? <span className="lp-yes" aria-label="Included">✓</span> : v === false ? <span className="lp-no" aria-label="Not included">—</span> : v}
+                            </td>
+                          );
+                        })}
                       </tr>
-                      {g.rows.map((r) => (
-                        <tr key={r.label} className="border-0 border-t border-solid border-line">
-                          <th scope="row" className="sticky left-0 bg-card px-4 py-2.5 text-left font-normal text-ink">{r.label}</th>
-                          {PLANS.map((pl) => {
-                            const v = r.values[pl.id];
-                            return (
-                              <td key={pl.id} className={`px-4 py-2.5 text-center ${pl.highlight ? "bg-gold-wash" : ""}`}>
-                                {v === true ? <span className="text-gold-text" aria-label="Included">✓</span> : v === false ? <span className="text-stone" aria-label="Not included">—</span> : <span className="text-ink-2">{v}</span>}
-                              </td>
-                            );
-                          })}
-                        </tr>
-                      ))}
-                    </tbody>
-                  ))}
-                </table>
-              </div>
+                    ))}
+                  </tbody>
+                ))}
+              </table>
             </div>
           </details>
-          <p className="mx-auto mt-6 max-w-2xl text-center text-sm text-stone">14-day free trial of Professional, no card needed. Prices are indicative and exclude GST.</p>
+
+          <div className="lp-addons">
+            <h3>Add-ons</h3>
+            <ul>
+              {ADDONS.map((a) => (
+                <li key={a.name}>
+                  <span className="lp-addon-head">
+                    <strong>{a.name}</strong>
+                    <span>{formatINRShort(a.price)} <small>{a.per}</small></span>
+                  </span>
+                  <p>{a.note}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        <section id="lp-faq" className="lp-faq" aria-labelledby="lp-faq-title">
+          <header className="lp-head">
+            <h2 id="lp-faq-title">Questions</h2>
+          </header>
+          <div className="lp-faq-list">
+            {FAQ.map((f) => (
+              <details key={f.q}>
+                <summary>{f.q}</summary>
+                <p>{f.a}</p>
+              </details>
+            ))}
+          </div>
         </section>
       </main>
 
       <section className="lp-cta">
-        <img src={mandapPhoto} alt="" loading="lazy" />
         <div className="lp-cta-text">
-          <h2>Part of the {brand.company} team?</h2>
-          <Ornament />
-          <p className="lede">{account ? "Pick up where you left off." : `Sign in to ${SITE.name} and everything is on your dashboard.`}</p>
+          <h2>See it with your own weddings</h2>
+          <p className="lede">A 30-minute walk-through with one of your real enquiries. No slides.</p>
           <div className="lp-hero-actions">
-            <a className="btn-gold btn-lg" href={way}>{account ? "Open your dashboard" : "Team sign in"}</a>
-            <a className="btn-outline-light btn-lg" href="#/view">Open a shared proposal</a>
+            <a className="btn-gold btn-lg" href={demo}>Book a demo</a>
+            <a className="btn-outline-light btn-lg" href={account ? "#/dashboard" : "#/login"}>{account ? "Open your dashboard" : "Team sign in"}</a>
           </div>
         </div>
       </section>

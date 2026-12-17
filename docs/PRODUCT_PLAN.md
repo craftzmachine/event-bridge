@@ -66,6 +66,7 @@ Prices are **indicative**, per company, in INR, excluding GST. Validate them wit
 | **Guests & RSVP**: guest list, personal RSVP links per function, meal choices | 300 guests | Unlimited (2,000 per wedding) | Unlimited |
 | **RSVP Maker** invitation designs (Kasavu, Floral, Temple, Minimal), WhatsApp sending | 1 design | All 4 | All 4 |
 | Open RSVP link for family groups | — | ✓ | ✓ |
+| Invitation card editor (16 templates, photos, PNG/PDF export) | — | ✓ | ✓ |
 | **Venue layout**: interactive floor plan per function, starters, venue plans | ✓ | ✓ | ✓ |
 | Standalone **Floor Plans** (not tied to a wedding) | ✓ | ✓ | ✓ |
 | **Seating**: drag-and-drop, auto-seat, seating PDF with find-your-table list | — | ✓ | ✓ |
@@ -78,6 +79,8 @@ Prices are **indicative**, per company, in INR, excluding GST. Validate them wit
 | On-site coordination sheet (PDF) | — | ✓ | ✓ |
 | Payment schedule and receipts | ✓ | ✓ | ✓ |
 | **CRM**: enquiries, stages, follow-ups, activity log, clients | ✓ | ✓ | ✓ |
+| **Event Flow**: the next step for every wedding, booking to thank-you | ✓ | ✓ | ✓ |
+| **Experience Collection** and **Shower Games** pick pages for clients | — | ✓ | ✓ |
 | **Tasks**: team tasks + every checklist, list / board / calendar | ✓ | ✓ | ✓ |
 | **Vendors** rolodex with spend per vendor | 50 vendors | Unlimited | Unlimited |
 | **Questionnaires** | 1 template | Unlimited | Unlimited |
