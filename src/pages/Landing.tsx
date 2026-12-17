@@ -26,10 +26,10 @@ const SPOTLIGHTS: { id: string; title: string; text: string; points: string[]; m
     mock: (
       <div className="lp-mock lp-mock-doc" aria-hidden="true">
         <span className="lp-mock-doc-head"><b /><small>Quotation · 14th February</small></span>
-        {[["Mandap décor", "1,85,000"], ["Sadya for 400", "2,40,000"], ["Nadaswaram troupe", "45,000"], ["Bridal entry", "60,000"]].map(([l, v]) => (
+        {[["Mandap décor", "1,85,000"], ["Sadya for 400", "2,40,000"], ["Nadaswaram troupe", "9,000"], ["Bridal entry", "60,000"]].map(([l, v]) => (
           <span key={l} className="lp-mock-line"><span>{l}</span><span>₹{v}</span></span>
         ))}
-        <span className="lp-mock-line is-total"><span>Grand total</span><span>₹5,62,500</span></span>
+        <span className="lp-mock-line is-total"><span>Grand total</span><span>₹4,94,000</span></span>
         <span className="lp-mock-stamp">✓ Approved by the family</span>
       </div>
     ),
@@ -106,7 +106,7 @@ function HeroPreview({ apps }: { apps: number }) {
       </div>
       <div className="lp-preview-float is-proposal">
         <small>Proposal sent</small>
-        <strong>₹5,62,500</strong>
+        <strong>₹4,94,000</strong>
         <span className="lp-preview-chip">✓ Approved</span>
       </div>
       <div className="lp-preview-float is-rsvp">
