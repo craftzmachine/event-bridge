@@ -89,10 +89,30 @@ export default function ClientView({ token }: { token?: string }) {
   );
 
   useEffect(() => {
-    if (!valid) return;
+    if (!valid || !token) return;
     if (!id) {
-      setPhase("gate");
-      return;
+      // an Experience Collection link opens with the link alone; any other link answers 401 and shows the password form
+      let stale = false;
+      setPhase("loading");
+      api<{ id: string }>("view/unlock", { json: { token, open: true } }).then(
+        (r) => {
+          if (stale) return;
+          writeId(token, r.id);
+          setNotice("");
+          setId(r.id);
+        },
+        (e) => {
+          if (stale) return;
+          const err = e as ApiError;
+          if (err.status === 0) {
+            setNotice(err.message);
+            setPhase("offline");
+          } else setPhase("gate");
+        },
+      );
+      return () => {
+        stale = true;
+      };
     }
     setPhase("loading");
     api<Doc>(`view/doc?id=${id}`)
@@ -101,7 +121,7 @@ export default function ClientView({ token }: { token?: string }) {
         setPhase("view");
       })
       .catch(fail);
-  }, [valid, id, fail]);
+  }, [valid, token, id, fail]);
 
   // the server ends the session after 2 hours; reflect that without waiting for the next request
   useEffect(() => {
@@ -147,13 +167,13 @@ export default function ClientView({ token }: { token?: string }) {
         {phase === "loading" && (
           <div className="cv-card" role="status">
             <span className="cv-spinner" aria-hidden />
-            <p>Opening your proposal…</p>
+            <p>Opening your link…</p>
           </div>
         )}
         {phase === "gone" && (
           <div className="cv-card" role="alert">
             <p className="eyebrow">Access ended</p>
-            <h1>This proposal isn't available</h1>
+            <h1>This link isn't available</h1>
             <p className="login-sub">{notice}</p>
             <p className="hint">Contact {brand.contact.name} at <a href={`mailto:${brand.contact.email}`}>{brand.contact.email}</a> for a new link.</p>
           </div>
@@ -161,7 +181,7 @@ export default function ClientView({ token }: { token?: string }) {
         {phase === "offline" && (
           <div className="cv-card" role="alert">
             <p className="eyebrow">Connection problem</p>
-            <h1>We couldn't open the proposal</h1>
+            <h1>We couldn't open the link</h1>
             <p className="login-sub">{notice}</p>
             <button className="btn-primary" onClick={() => location.reload()}>Try again</button>
           </div>
@@ -183,12 +203,12 @@ function LinkForm({ notice }: { notice: string }) {
   }
   return (
     <form className="cv-card" onSubmit={submit} noValidate>
-      <p className="eyebrow">Visualize Proposal</p>
-      <h1>Open a shared proposal</h1>
-      <p className="login-sub">Your planner sent you a private link and, separately, a password. Paste the link here to continue.</p>
+      <p className="eyebrow">Shared link</p>
+      <h1>Open a shared link</h1>
+      <p className="login-sub">Paste the private link your planner sent you to continue.</p>
       {err && <div className="login-error" role="alert"><span aria-hidden>!</span><p>{err}</p></div>}
       <label className="field">
-        <span>Proposal link</span>
+        <span>Link</span>
         <input value={text} onChange={(e) => setText(e.target.value)} placeholder="https://…/#/view/…" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoFocus />
       </label>
       <button type="submit" className="btn-primary login-submit">Continue</button>
@@ -229,9 +249,9 @@ function Gate({ token, notice, onUnlocked }: { token: string; notice: string; on
   const message = lockedFor > 0 ? `Too many incorrect passwords. Try again in ${formatRetry(lockedFor)}.` : err;
   return (
     <form className="cv-card" onSubmit={submit} noValidate>
-      <p className="eyebrow">Private proposal</p>
+      <p className="eyebrow">Private link</p>
       <h1>Enter your password</h1>
-      <p className="login-sub">This proposal was shared with you privately. Enter the password your planner gave you to view it.</p>
+      <p className="login-sub">This link was shared with you privately. Enter the password your planner gave you to open it.</p>
       {notice && !message && <p className="toast" role="status">{notice}</p>}
       {message && (
         <div className="login-error" role="alert" id="cv-error">
@@ -241,9 +261,9 @@ function Gate({ token, notice, onUnlocked }: { token: string; notice: string; on
       )}
       <PasswordField id="cv-password" label="Password" value={password} onChange={setPassword} autoComplete="current-password" invalid={!!message} describedBy={message ? "cv-error" : undefined} autoFocus />
       <button type="submit" className="btn-primary login-submit" disabled={busy || lockedFor > 0}>
-        {busy ? "Checking…" : lockedFor > 0 ? `Try again in ${formatRetry(lockedFor)}` : "View proposal"}
+        {busy ? "Checking…" : lockedFor > 0 ? `Try again in ${formatRetry(lockedFor)}` : "Open"}
       </button>
-      <p className="login-help">Passwords are case-sensitive. The proposal can be viewed here but not downloaded or printed.</p>
+      <p className="login-help">Passwords are case-sensitive. It can be viewed here but not downloaded or printed.</p>
     </form>
   );
 }
@@ -255,7 +275,7 @@ function Gate({ token, notice, onUnlocked }: { token: string; notice: string; on
  * is what Snipping Tool and mobile app switching cause — the proposal is hidden until the client returns.
  * None of this can stop every screenshot or a phone camera (see src/lib/capture.ts).
  */
-function useViewOnly(root: React.RefObject<HTMLElement>, onBlocked: (msg: string) => void, onCapture: () => void, onAway: (away: boolean) => void) {
+function useViewOnly(root: React.RefObject<HTMLElement>, noun: string, onBlocked: (msg: string) => void, onCapture: () => void, onAway: (away: boolean) => void) {
   useEffect(() => {
     const html = document.documentElement;
     html.classList.add("pb-view-only");
@@ -271,7 +291,7 @@ function useViewOnly(root: React.RefObject<HTMLElement>, onBlocked: (msg: string
       if (e.type === "keydown" && (e.ctrlKey || e.metaKey) && (k === "p" || k === "s")) {
         e.preventDefault();
         e.stopPropagation();
-        onBlocked(k === "p" ? "Printing is turned off for this proposal." : "Saving is turned off for this proposal.");
+        onBlocked(k === "p" ? `Printing is turned off for this ${noun}.` : `Saving is turned off for this ${noun}.`);
       }
     };
     const beforePrint = () => html.classList.add("pb-printing");
@@ -303,7 +323,7 @@ function useViewOnly(root: React.RefObject<HTMLElement>, onBlocked: (msg: string
       window.removeEventListener("focus", back);
       document.removeEventListener("visibilitychange", visibility);
     };
-  }, [root, onBlocked, onCapture, onAway]);
+  }, [root, noun, onBlocked, onCapture, onAway]);
 }
 
 function Viewer({ doc, id, logo, company, onSignOut, onFail }: { doc: Doc; id: string; logo: string; company: string; onSignOut: () => void; onFail: (e: unknown) => void }) {
@@ -314,6 +334,9 @@ function Viewer({ doc, id, logo, company, onSignOut, onFail }: { doc: Doc; id: s
   const [captured, setCaptured] = useState(false);
   const [away, setAway] = useState(false);
   const mobile = useMemo(() => ["android", "ios"].includes(capturePlatform()), []);
+  // the Experience Collection opens with the link alone: no session to sign out of, and its own wording
+  const experience = doc.kind === "experience";
+  const noun = experience ? "collection" : "proposal";
   const blocked = useCallback((msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(""), 2600);
@@ -322,15 +345,14 @@ function Viewer({ doc, id, logo, company, onSignOut, onFail }: { doc: Doc; id: s
     // blank the page briefly and replace what Print Screen copied, then say so, WhatsApp-style
     setCaptured(true);
     setTimeout(() => setCaptured(false), 2200);
-    navigator.clipboard?.writeText("Screen capture is blocked for this proposal.").catch(() => {});
-  }, []);
-  useViewOnly(root, blocked, onCapture, setAway);
+    navigator.clipboard?.writeText(`Screen capture is blocked for this ${noun}.`).catch(() => {});
+  }, [noun]);
+  useViewOnly(root, noun, blocked, onCapture, setAway);
   const [decision, setDecision] = useState<ShareDecision | null>(doc.decision ?? null);
 
   const endsAt = new Date(doc.sessionEndsAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
   // a client portal carries the proposal page inside it, with the family's to-dos, payments and questionnaires
   const portal = doc.kind === "portal" ? (doc.page as unknown as PortalData) : null;
-  const experience = doc.kind === "experience";
   const page = portal ? portal.page : experience ? undefined : doc.page;
   return (
     <div className={`cv-viewer ${captured || away ? "is-shielded" : ""} ${page || experience ? "is-page" : ""} ${experience ? "is-experience" : ""}`} ref={root} data-page-theme={page?.theme}>
@@ -348,13 +370,13 @@ function Viewer({ doc, id, logo, company, onSignOut, onFail }: { doc: Doc; id: s
               <button className="btn-ghost btn-sm" onClick={() => setZoom((z) => Math.min(2, +(z + 0.2).toFixed(1)))} aria-label="Zoom in" disabled={zoom >= 2}>+</button>
             </div>
           )}
-          <span className="cv-session hide-phone">View-only · session ends {endsAt}</span>
+          {!experience && <span className="cv-session hide-phone">View-only · session ends {endsAt}</span>}
           {!portal && !experience && (
             <button className="btn-ghost btn-sm" onClick={() => document.getElementById("cv-respond")?.scrollIntoView({ behavior: "smooth", block: "end" })}>
               {decision?.kind === "approved" ? "Approved ✓" : "Respond"}
             </button>
           )}
-          <button className="btn-primary btn-sm" onClick={onSignOut}>Sign out</button>
+          {!experience && <button className="btn-primary btn-sm" onClick={onSignOut}>Sign out</button>}
         </div>
       </header>
 
@@ -398,7 +420,7 @@ function Viewer({ doc, id, logo, company, onSignOut, onFail }: { doc: Doc; id: s
             <SheetView s={doc.grid.sheets[sheet]} />
           </>
         ) : null}
-        <Watermark text={`${doc.client} · Confidential`} />
+        {!experience && <Watermark text={`${doc.client} · Confidential`} />}
         {!portal && !experience && <Respond id={id} decision={decision} onAnswered={setDecision} onFail={onFail} />}
       </main>
       {toast && <p className="cv-toast" role="status">{toast}</p>}
@@ -411,17 +433,17 @@ function Viewer({ doc, id, logo, company, onSignOut, onFail }: { doc: Doc; id: s
           </svg>
           <span>
             <strong>Screen capture blocked</strong>
-            <small>Screenshots aren't allowed for this proposal.</small>
+            <small>Screenshots aren't allowed for this {noun}.</small>
           </span>
         </div>
       )}
       {away && !captured && (
         <div className="cv-away" aria-live="polite">
-          <strong>Proposal hidden</strong>
+          <strong>{experience ? "Collection hidden" : "Proposal hidden"}</strong>
           <span>{mobile ? "It reappears when you return to this page." : "It reappears when this window is active again — click here to continue."}</span>
         </div>
       )}
-      <div className="cv-print-block" aria-hidden>Printing is turned off for this proposal.</div>
+      <div className="cv-print-block" aria-hidden>Printing is turned off for this {noun}.</div>
     </div>
   );
 }

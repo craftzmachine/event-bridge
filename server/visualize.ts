@@ -19,6 +19,8 @@ const UNLOCK_FAILS = 5;
 const UNLOCK_LOCK = 15 * 60;
 const IP_WINDOW = 3600;
 const IP_ATTEMPTS = 30;
+/** opening a password-free (Experience Collection) link: generous, since every visit opens a session */
+const OPEN_ATTEMPTS = 120;
 const STAFF_FAILS = 5;
 const STAFF_LOCK = 15 * 60;
 const UPLOADS_PER_HOUR = 30;
@@ -233,7 +235,8 @@ export async function shares(req: Request, d: Deps) {
   const days = Number(form.get("expiryDays"));
   if (!(file instanceof File) && !isPage && !isPortal && !isExperience) throw new HttpError(400, "Choose a PDF or Excel file to share.");
   if (!client) throw new HttpError(400, "Enter the client's name.");
-  if (password.length < 8 || password.length > 128) throw new HttpError(400, "The password must be 8–128 characters.");
+  // the Experience Collection opens with the link alone; every other kind needs a password
+  if (!isExperience && (password.length < 8 || password.length > 128)) throw new HttpError(400, "The password must be 8–128 characters.");
   if (!EXPIRY_DAYS.includes(days as (typeof EXPIRY_DAYS)[number])) throw new HttpError(400, "Choose how long the link stays active.");
   // an opaque id from the browser's proposal list; anything unexpected is simply not stored
   const proposalId = String(form.get("proposalId") ?? "");
@@ -299,7 +302,8 @@ export async function shares(req: Request, d: Deps) {
     fileName,
     size: data.length,
     ...counts,
-    passwordHash: await hashPassword(password),
+    // an open link still gets a hash, of a random secret nobody knows, so a password can never unlock it
+    passwordHash: await hashPassword(isExperience ? randomToken() : password),
     createdAt: now,
     expiresAt: now + ttl * 1000,
     createdBy: email,
@@ -316,11 +320,15 @@ export async function shares(req: Request, d: Deps) {
 
 const DENIED = "That password doesn't match this proposal link, or the link is no longer active.";
 
+/** Kinds anyone with the link may open, without a password. */
+const isOpenKind = (k: ShareKind) => k === "experience";
+
 export async function unlock(req: Request, d: Deps) {
   assertMethod(req, "POST");
   assertSameOrigin(req);
+  const body = await readJson<{ token: string; password?: string; open?: boolean }>(req);
+  if (body.open === true) return openLink(req, d, body.token);
   await ipLimit(d, req, "unlock");
-  const body = await readJson<{ token: string; password: string }>(req);
   const password = String(body.password ?? "");
   if (!password) throw new HttpError(400, "Enter the password you were given.");
 
@@ -339,6 +347,20 @@ export async function unlock(req: Request, d: Deps) {
     throw new HttpError(401, DENIED);
   }
   await d.kv.del(failKey);
+  await d.kv.set(shareKey(r.id), { ...r, views: r.views + 1, lastViewedAt: d.now() });
+  return json(200, { id: r.id }, { "Set-Cookie": await startViewSession(req, d, r.id) });
+}
+
+/**
+ * Opens a password-free link (the Experience Collection) with the link alone. Anything else (an unknown, revoked
+ * or expired link, or a kind that needs a password) gets the same 401, records no failed attempt and adds no delay,
+ * so trying it can't lock a password link; the viewer then shows the password form.
+ */
+async function openLink(req: Request, d: Deps, token: unknown) {
+  await ipLimit(d, req, "open", OPEN_ATTEMPTS);
+  const id = isToken(token) ? await d.kv.get<string>(tokenKey(d, token as string)) : null;
+  const r = id ? await d.kv.get<ShareRecord>(shareKey(id)) : null;
+  if (!r || !isOpenKind(r.kind) || r.expiresAt <= d.now()) throw new HttpError(401, "This link needs a password.", { reason: "password" });
   await d.kv.set(shareKey(r.id), { ...r, views: r.views + 1, lastViewedAt: d.now() });
   return json(200, { id: r.id }, { "Set-Cookie": await startViewSession(req, d, r.id) });
 }

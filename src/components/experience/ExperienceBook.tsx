@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode, type UIEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type UIEvent } from "react";
 import { assetUrl } from "../../lib/asset";
 import { COMMENT_MAX, itemNo, itemsOf, type ExperienceChapter, type ExperienceCollection, type ExperienceItem, type Pick, type Picks } from "../../lib/experience";
 
 /**
  * The Experience Collection as one compact, scrolling page in the brochure's paper colours and type: an opening
  * band (cover photo, title, introduction), a sticky chapter bar that follows the scroll, and each chapter as a slim
- * photo band over a grid of cards (one card per experience, its photos in a small swipeable carousel). On phones a
- * chapter's cards are a sideways row, so the page scrolls chapter by chapter.
+ * photo band over a grid of cards (one card per experience, its photos in a small swipeable carousel). On phones the
+ * cards stack full width, each text folded to a few lines with "more".
  *
  * mode "client": every card has an "Add to my selection" toggle and a note, changed through onPick.
  * mode "results": the client's picks, read-only. mode "preview": neither.
@@ -20,7 +20,13 @@ interface Props {
   onPick?: (id: string, patch: Partial<Pick>) => void;
   /** shown in the opening band ("Prepared for …") */
   client?: string;
+  /** "Only my selection", when the page around the book holds it (the client's save bar repeats it on phones) */
+  only?: boolean;
+  onOnly?: (only: boolean) => void;
 }
+
+/** texts longer than this fold to a few lines on phones, with "more" */
+const LONG_TEXT = 150;
 
 const noSave = (e: { preventDefault: () => void }) => e.preventDefault();
 const smooth = (): ScrollBehavior =>
@@ -123,39 +129,23 @@ function Choice({ item, mode, pick, onPick }: { item: ExperienceItem; mode: Book
 }
 
 function Card({ item, mode, pick, onPick }: { item: ExperienceItem; mode: BookMode; pick?: Pick; onPick?: Props["onPick"] }) {
+  const [full, setFull] = useState(false);
+  const long = item.text.length > LONG_TEXT;
   return (
     <article className={`xc-card ${pick?.on ? "is-picked" : ""}`} id={`xc-item-${item.id}`}>
       <Carousel photos={item.photos} title={item.title} picked={!!pick?.on} />
       <div className="xc-card-text">
         <p className="xc-no">{itemNo(item.no)}</p>
         <h3 className="xc-title">{item.title}</h3>
-        <p className="xc-body">{item.text}</p>
+        <p className={`xc-body ${long && !full ? "is-folded" : ""}`}>{item.text}</p>
+        {long && (
+          <button type="button" className="xc-body-more" onClick={() => setFull((f) => !f)} aria-expanded={full}>
+            {full ? "Less" : "More"}
+          </button>
+        )}
         <Choice item={item} mode={mode} pick={pick} onPick={onPick} />
       </div>
     </article>
-  );
-}
-
-/** A chapter's cards: a grid, or on phones a sideways row with a "3 / 9" count. */
-function Row({ count, children }: { count: number; children: ReactNode }) {
-  const [at, setAt] = useState(0);
-  const onScroll = (e: UIEvent<HTMLDivElement>) => {
-    const t = e.currentTarget;
-    const card = t.firstElementChild as HTMLElement | null;
-    if (!card || t.scrollWidth <= t.clientWidth + 4) return;
-    setAt(Math.min(count - 1, Math.round(t.scrollLeft / (card.offsetWidth + 12))));
-  };
-  return (
-    <>
-      <div className="xc-grid" onScroll={onScroll}>
-        {children}
-      </div>
-      {count > 1 && (
-        <p className="xc-swipe" aria-hidden>
-          <span>Swipe</span> {at + 1} / {count}
-        </p>
-      )}
-    </>
   );
 }
 
@@ -178,9 +168,11 @@ function ChapterBand({ ch }: { ch: ExperienceChapter }) {
   );
 }
 
-export default function ExperienceBook({ c, mode, picks, onPick, client }: Props) {
+export default function ExperienceBook({ c, mode, picks, onPick, client, only: onlyProp, onOnly }: Props) {
   const [active, setActive] = useState("welcome");
-  const [only, setOnly] = useState(false);
+  const [ownOnly, setOwnOnly] = useState(false);
+  const only = onlyProp ?? ownOnly;
+  const setOnly = onOnly ?? setOwnOnly;
   const bar = useRef<HTMLDivElement>(null);
   const isPicked = (id: string) => !!picks?.[id]?.on;
   const filtering = only && mode !== "preview";
@@ -303,11 +295,11 @@ export default function ExperienceBook({ c, mode, picks, onPick, client }: Props
       {shown.map(({ ch, items }) => (
         <section key={ch.id} className="xc-chapter" id={`xc-sec-${ch.id}`} data-xc-section={ch.id} aria-label={`${ch.name}: ${ch.subtitle}`}>
           <ChapterBand ch={ch} />
-          <Row count={items.length}>
+          <div className="xc-grid">
             {items.map((it) => (
               <Card key={it.id} item={it} mode={mode} pick={picks?.[it.id]} onPick={onPick} />
             ))}
-          </Row>
+          </div>
         </section>
       ))}
 

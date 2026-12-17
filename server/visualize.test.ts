@@ -475,17 +475,17 @@ describe("client portal", () => {
 });
 
 describe("experience collection", () => {
-  async function shareExperience(password = "exp-pass-1") {
+  // no password: anyone with the link opens it
+  async function shareExperience() {
     const form = new FormData();
     form.set("experience", "1");
     form.set("client", "Ms. Priya Nair");
-    form.set("password", password);
     form.set("expiryDays", "30");
     return call(shares, "/api/shares", { method: "POST", form, cookie: await signIn() });
   }
   const save = (id: string, picks: unknown, init: { cookie?: string; origin?: string | null } = {}) =>
     call(viewAnswers, `/api/view/answers?id=${id}`, { method: "POST", json: { picks }, cookie: init.cookie ?? viewCookie(), origin: init.origin });
-  const open = (token: string, password = "exp-pass-1") => call(unlock, "/x", { method: "POST", json: { token, password } });
+  const open = (token: string) => call(unlock, "/x", { method: "POST", json: { token, open: true } });
 
   it("saves the client's picks and comments, cleaned and encrypted, and shows them to staff", async () => {
     const up = await shareExperience();
@@ -494,7 +494,7 @@ describe("experience collection", () => {
     expect(s).toMatchObject({ kind: "experience", fileName: "Experience Collection", title: "Experience Collection", picks: {} });
     expect((await save(s.id, { "charm-bar": { on: true } })).status).toBe(401);
 
-    await open(s.token);
+    expect((await open(s.token)).status).toBe(200);
     expect((await call(viewDoc, `/api/view/doc?id=${s.id}`, { cookie: viewCookie() })).body).toMatchObject({ kind: "experience", picks: {} });
     const ok = await save(s.id, {
       "charm-bar": { on: true, comment: "Gold only\u0007 please" },
@@ -518,14 +518,31 @@ describe("experience collection", () => {
   }, 30_000);
 
   it("refuses picks from another share's session, from elsewhere, or after revocation", async () => {
-    const a = (await shareExperience("exp-pass-a")).body.share;
-    const b = (await shareExperience("exp-pass-b")).body.share;
-    await open(a.token, "exp-pass-a");
+    const a = (await shareExperience()).body.share;
+    const b = (await shareExperience()).body.share;
+    await open(a.token);
     expect((await save(b.id, { "charm-bar": { on: true } })).status).toBe(401);
     expect((await save(a.id, { "charm-bar": { on: true } }, { origin: "https://evil.test" })).status).toBe(403);
     const cookie = viewCookie();
     await call(shares, `/api/shares?id=${a.id}`, { method: "DELETE", cookie: await signIn() });
     expect((await save(a.id, { "charm-bar": { on: true } }, { cookie })).status).toBe(410);
+    // a revoked link no longer opens
+    expect((await open(a.token)).status).toBe(401);
+  }, 30_000);
+
+  it("opens only experience links without a password, and never counts that as a failed attempt", async () => {
+    const pdf = (await upload(await samplePdf(), "proposal.pdf")).body.share;
+    const before = await d.kv.get(`fail:share:${pdf.id}`);
+    for (let i = 0; i < 6; i++) expect((await open(pdf.token)).status).toBe(401);
+    expect(await d.kv.get(`fail:share:${pdf.id}`)).toEqual(before);
+    // the password still works after all those tries
+    expect((await call(unlock, "/x", { method: "POST", json: { token: pdf.token, password: "client-secret-77" } })).status).toBe(200);
+    expect((await open("x".repeat(43))).status).toBe(401);
+
+    const e = (await shareExperience()).body.share;
+    expect((await call(unlock, "/x", { method: "POST", json: { token: e.token, password: "anything-at-all" } })).status).toBe(401);
+    clock += 31 * 86400_000;
+    expect((await open(e.token)).status).toBe(401);
   }, 30_000);
 });
 

@@ -1,18 +1,17 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { ApiError, api, upload } from "../lib/api";
 import PageHeader from "../components/PageHeader";
-import PasswordField from "../components/PasswordField";
 import ShareResult, { useCopy } from "../components/ShareResult";
 import ExperienceBook from "../components/experience/ExperienceBook";
 import Loading from "../components/Loading";
-import { EXPIRY_DAYS as EXPIRY, generatePassword, shareLink, shortDate as when, type Share } from "../lib/shares";
+import { EXPIRY_DAYS as EXPIRY, shareLink, shortDate as when, type Share } from "../lib/shares";
 import { chosen, commentsOnly, itemNo, loadExperiences, picksText, type ExperienceCollection } from "../lib/experience";
 
 type Access = "checking" | "ok" | "signin" | "setup" | "offline";
 type Tab = "send" | "preview";
 
 /**
- * The Experience Collection (#/experience): preview the brochure, send a client a private, password-protected link
+ * The Experience Collection (#/experience): preview the brochure, send a client a private link (no password: the link alone opens it)
  * to it (share kind "experience", like Visualize Proposal), and see what each client ticked and said.
  */
 export default function Experience({ onReauth }: { onReauth: () => void }) {
@@ -78,8 +77,9 @@ export default function Experience({ onReauth }: { onReauth: () => void }) {
       ) : (
         <main className="viz-main">
           <p className="lede">
-            Send the client a private link to the whole collection. They open it with the password you give them, tick the
-            experiences they'd like and comment on any of them. Their choices save as they go and show up here.
+            Send the client a private link to the whole collection. Anyone with the link opens it straight away, with no
+            password, so send it only to the client. They tick the experiences they'd like and comment on any of them;
+            their choices save as they go and show up here.
           </p>
 
           {access === "checking" && <p className="viz-status" role="status">Checking your access…</p>}
@@ -138,28 +138,25 @@ export default function Experience({ onReauth }: { onReauth: () => void }) {
 function SendCard({ onCreated, onAuthError }: { onCreated: (s: Share) => void; onAuthError: (e: unknown) => ApiError }) {
   const [client, setClient] = useState("");
   const [mobile, setMobile] = useState("");
-  const [password, setPassword] = useState("");
   const [days, setDays] = useState(30);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const [done, setDone] = useState<{ share: Share; password: string; mobile: string } | null>(null);
+  const [done, setDone] = useState<{ share: Share; mobile: string } | null>(null);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setErr("");
     if (!client.trim()) return setErr("Enter the client's name — it's shown on the cover and in the watermark.");
-    if (password.length < 8) return setErr("Use a password of at least 8 characters, or tap Generate.");
     const form = new FormData();
     form.set("experience", "1");
     form.set("client", client.trim());
     form.set("title", "Experience Collection");
-    form.set("password", password);
     form.set("expiryDays", String(days));
     setBusy(true);
     try {
       const r = await upload<{ share: Share }>("shares", form, () => {});
       onCreated(r.share);
-      setDone({ share: r.share, password, mobile });
+      setDone({ share: r.share, mobile });
     } catch (ex) {
       const e2 = ex as ApiError;
       if (e2.status === 401 || e2.status === 503) onAuthError(ex);
@@ -173,7 +170,6 @@ function SendCard({ onCreated, onAuthError }: { onCreated: (s: Share) => void; o
     return (
       <ShareResult
         share={done.share}
-        password={done.password}
         contact={done.mobile}
         actions={
           <button
@@ -182,7 +178,6 @@ function SendCard({ onCreated, onAuthError }: { onCreated: (s: Share) => void; o
               setDone(null);
               setClient("");
               setMobile("");
-              setPassword("");
               setDays(30);
             }}
           >
@@ -203,19 +198,6 @@ function SendCard({ onCreated, onAuthError }: { onCreated: (s: Share) => void; o
         <span>Client's mobile (optional, for WhatsApp)</span>
         <input value={mobile} inputMode="tel" maxLength={20} onChange={(e) => setMobile(e.target.value)} placeholder="e.g. 98470 12345" disabled={busy} />
       </label>
-      <PasswordField
-        id="xc-password"
-        label="Password for the client"
-        value={password}
-        onChange={setPassword}
-        autoComplete="new-password"
-        after={
-          <div className="viz-pw-tools">
-            <button type="button" className="link-btn" onClick={() => setPassword(generatePassword())} disabled={busy}>Generate a strong password</button>
-            <small>At least 8 characters · case-sensitive</small>
-          </div>
-        }
-      />
       <fieldset className="viz-expiry">
         <legend>Link stays active for</legend>
         {EXPIRY.map((n) => (

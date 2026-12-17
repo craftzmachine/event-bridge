@@ -11,7 +11,8 @@ const SAVE_AFTER_MS = 1200;
 /**
  * The client's side of an Experience Collection link: the book with a tick and a comment on every experience,
  * saved to the server a moment after each change (POST /api/view/answers, the whole selection each time), and once
- * more when the page is hidden. A lost session (401) or an ended link (410) goes back to the password gate.
+ * more when the page is hidden. The link opens without a password; a lost session (401) opens it again, and an
+ * ended link (410) shows that it has ended.
  */
 export default function ExperienceClient({ id, client, initial, onFail }: { id: string; client: string; initial: Picks; onFail: (e: unknown) => void }) {
   const [c, setC] = useState<ExperienceCollection | null>(null);
@@ -19,6 +20,7 @@ export default function ExperienceClient({ id, client, initial, onFail }: { id: 
   const [picks, setPicks] = useState<Picks>(initial);
   const [state, setState] = useState<SaveState>("idle");
   const [drawer, setDrawer] = useState(false);
+  const [only, setOnly] = useState(false);
   const closeBtn = useRef<HTMLButtonElement>(null);
   const latest = useRef(picks);
   const dirty = useRef(false);
@@ -114,7 +116,7 @@ export default function ExperienceClient({ id, client, initial, onFail }: { id: 
   const list = chosen(c, picks);
   const others = commentsOnly(c, picks);
   const stateText =
-    state === "saving" || state === "waiting" ? "Saving…" : state === "saved" ? "Saved ✓" : state === "error" ? "Not saved yet" : "Your choices save as you go";
+    state === "saving" || state === "waiting" ? "Saving…" : state === "saved" ? "Saved ✓" : state === "error" ? "Not saved yet" : "Saves as you go";
 
   const view = (itemId: string) => {
     setDrawer(false);
@@ -123,17 +125,25 @@ export default function ExperienceClient({ id, client, initial, onFail }: { id: 
 
   return (
     <div className="xc-client">
-      <ExperienceBook c={c} mode="client" picks={picks} onPick={onPick} client={client} />
+      <ExperienceBook c={c} mode="client" picks={picks} onPick={onPick} client={client} only={only} onOnly={setOnly} />
       <div className="xc-bar">
-        <strong className="xc-bar-count">
-          <span>{list.length}</span> selected
-        </strong>
-        <span className={`xc-bar-state ${state === "error" ? "is-error" : ""}`} role="status" aria-live="polite">
-          {stateText}
-        </span>
+        <div className="xc-bar-info">
+          <strong className="xc-bar-count">
+            <span>{list.length}</span> selected
+          </strong>
+          <span className={`xc-bar-state is-${state}`} role="status" aria-live="polite">
+            {stateText}
+          </span>
+        </div>
         {state === "error" && (
           <button type="button" onClick={() => { dirty.current = true; flush(); }}>Try again</button>
         )}
+        {/* phones: the "Only my selection" switch lives here, by the thumb */}
+        <label className={`xc-only xc-bar-only ${only ? "is-on" : ""}`}>
+          <input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} />
+          <span className="xc-only-switch" aria-hidden />
+          <span>Mine</span>
+        </label>
         <button type="button" className="is-main" onClick={() => setDrawer(true)} aria-haspopup="dialog" aria-expanded={drawer}>
           My selection
         </button>
