@@ -530,6 +530,24 @@ describe("experience collection", () => {
     expect((await open(a.token)).status).toBe(401);
   }, 30_000);
 
+  it("shares the shower games the same way: no password, picks saved and shown to staff", async () => {
+    const form = new FormData();
+    form.set("games", "1");
+    form.set("client", "Ms. Priya Nair");
+    form.set("expiryDays", "30");
+    const staff = await signIn();
+    const up = await call(shares, "/api/shares", { method: "POST", form, cookie: staff });
+    expect(up.status).toBe(201);
+    const g = up.body.share;
+    expect(g).toMatchObject({ kind: "games", title: "Bridal Shower Games", picks: {} });
+    expect((await open(g.token)).status).toBe(200);
+    expect((await save(g.id, { "mystery-masala": { on: true, comment: "From Amma's kitchen" } })).status).toBe(200);
+    const listed = (await call(shares, "/api/shares", { cookie: staff })).body.shares.find((x: { id: string }) => x.id === g.id);
+    expect(listed.picks).toEqual({ "mystery-masala": { on: true, comment: "From Amma's kitchen" } });
+    // let the hourly sign-in limit reset for the tests after this one
+    clock += 3601_000;
+  }, 30_000);
+
   it("opens only experience links without a password, and never counts that as a failed attempt", async () => {
     const pdf = (await upload(await samplePdf(), "proposal.pdf")).body.share;
     const before = await d.kv.get(`fail:share:${pdf.id}`);

@@ -118,22 +118,33 @@ export function cleanPicks(x: unknown): Picks {
   return out;
 }
 
+/** Anything a client picks from: the Experience Collection or the shower games. */
+export interface PickBook<T extends PickItem = PickItem> {
+  title: string;
+  items: T[];
+}
+export interface PickItem {
+  id: string;
+  no: number;
+  title: string;
+}
+
 /** the ticked items in brochure order, with their comments; picks for unknown ids are left out */
-export function chosen(c: ExperienceCollection, picks: Picks | undefined) {
+export function chosen<T extends PickItem>(c: PickBook<T>, picks: Picks | undefined) {
   return c.items.filter((i) => picks?.[i.id]?.on).map((item) => ({ item, comment: picks?.[item.id]?.comment ?? "" }));
 }
 
 /** comments left on items the client didn't tick */
-export const commentsOnly = (c: ExperienceCollection, picks: Picks | undefined) =>
+export const commentsOnly = <T extends PickItem>(c: PickBook<T>, picks: Picks | undefined) =>
   c.items.filter((i) => picks?.[i.id] && !picks[i.id].on && picks[i.id].comment).map((item) => ({ item, comment: picks![item.id].comment! }));
 
 /** "No. 01" */
 export const itemNo = (n: number) => `No. ${String(n).padStart(2, "0")}`;
 
 /** plain text for pasting into WhatsApp or an email */
-export function picksText(c: ExperienceCollection, client: string, picks: Picks | undefined) {
+export function picksText(c: PickBook, client: string, picks: Picks | undefined, noun = "experience") {
   const list = chosen(c, picks);
-  const lines = [`${c.title} — ${client}`, `${list.length} experience${list.length === 1 ? "" : "s"} chosen`, ""];
+  const lines = [`${c.title} — ${client}`, `${list.length} ${noun}${list.length === 1 ? "" : "s"} chosen`, ""];
   for (const { item, comment } of list) lines.push(`${itemNo(item.no)} ${item.title}${comment ? ` — ${comment}` : ""}`);
   const others = commentsOnly(c, picks);
   if (others.length) {

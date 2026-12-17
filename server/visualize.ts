@@ -9,8 +9,10 @@ import { validatePage } from "./page.js";
 import { ANSWERS_MAX_BYTES, cleanAnswers, portalQuestions, validatePortal, type Answers } from "./portal.js";
 import { PICKS_MAX_BYTES, cleanPicks, experienceBundle, type Picks } from "./experience.js";
 
-/** an uploaded PDF or Excel file, a proposal shared as a web page, a family's client portal, or the Experience Collection */
-export type ShareKind = FileKind | "page" | "portal" | "experience";
+/** an uploaded PDF or Excel file, a proposal shared as a web page, a family's client portal, the Experience Collection or the shower games */
+export type ShareKind = FileKind | "page" | "portal" | "experience" | "games";
+/** kinds the client picks from (the Experience Collection, the shower games): open links whose picks are saved */
+const hasPicks = (k: ShareKind) => k === "experience" || k === "games";
 import { renderPdf } from "./render/pdf.js";
 import { renderXlsx } from "./render/xlsx.js";
 
@@ -164,7 +166,7 @@ function forStaff(d: Deps, r: ShareRecord) {
     token: decrypt(d.env.fileKey, Buffer.from(tokenEnc, "base64")).toString(),
     expired: r.expiresAt <= d.now(),
     ...(r.kind === "portal" ? { answers: readAnswers(d, r) } : {}),
-    ...(r.kind === "experience" ? { picks: readPicks(d, r) } : {}),
+    ...(hasPicks(r.kind) ? { picks: readPicks(d, r) } : {}),
   };
 }
 
@@ -226,8 +228,9 @@ export async function shares(req: Request, d: Deps) {
   // a web page share sends the proposal snapshot as a "page" field instead of a file; a portal, a "portal" field
   const pageText = form.get("page");
   const portalText = form.get("portal");
-  // the Experience Collection is static on the site, so its share carries only a marker
-  const isExperience = !(file instanceof File) && form.get("experience") !== null;
+  // the Experience Collection and the shower games are static on the site, so their shares carry only a marker
+  const isGames = !(file instanceof File) && form.get("games") !== null;
+  const isExperience = !(file instanceof File) && (isGames || form.get("experience") !== null);
   const isPortal = !(file instanceof File) && !isExperience && typeof portalText === "string";
   const isPage = !(file instanceof File) && !isExperience && !isPortal && typeof pageText === "string";
   const client = String(form.get("client") ?? "").trim().slice(0, 120);
@@ -248,10 +251,11 @@ export async function shares(req: Request, d: Deps) {
   let fileName: string;
   let counts: Pick<ShareRecord, "pages" | "sheets"> = {};
   if (isExperience) {
-    data = Buffer.from(JSON.stringify(experienceBundle()));
-    bundle = packPage(experienceBundle());
-    kind = "experience";
-    fileName = "Experience Collection";
+    const marker = isGames ? { games: 1 } : experienceBundle();
+    data = Buffer.from(JSON.stringify(marker));
+    bundle = packPage(marker);
+    kind = isGames ? "games" : "experience";
+    fileName = isGames ? "Bridal Shower Games" : "Experience Collection";
   } else if (isPortal) {
     const check = validatePortal(portalText as string);
     if ("error" in check) throw new HttpError(415, check.error);
@@ -284,7 +288,7 @@ export async function shares(req: Request, d: Deps) {
       counts = { sheets: grid.sheets.length };
     }
   }
-  const title = (String(form.get("title") ?? "").trim() || (isExperience ? "Experience Collection" : isPortal ? "Your wedding" : isPage ? "Proposal" : fileName.replace(/\.[^.]+$/, ""))).slice(0, 160);
+  const title = (String(form.get("title") ?? "").trim() || (isExperience ? fileName : isPortal ? "Your wedding" : isPage ? "Proposal" : fileName.replace(/\.[^.]+$/, ""))).slice(0, 160);
 
   const id = randomId();
   const token = randomToken();
@@ -321,7 +325,7 @@ export async function shares(req: Request, d: Deps) {
 const DENIED = "That password doesn't match this proposal link, or the link is no longer active.";
 
 /** Kinds anyone with the link may open, without a password. */
-const isOpenKind = (k: ShareKind) => k === "experience";
+const isOpenKind = hasPicks;
 
 export async function unlock(req: Request, d: Deps) {
   assertMethod(req, "POST");
@@ -410,7 +414,7 @@ export async function viewDoc(req: Request, d: Deps) {
     sessionEndsAt: Math.min(session.endsAt, r.expiresAt),
     decision: r.decision ?? null,
     ...(r.kind === "portal" ? { answers: readAnswers(d, r) } : {}),
-    ...(r.kind === "experience" ? { picks: readPicks(d, r) } : {}),
+    ...(hasPicks(r.kind) ? { picks: readPicks(d, r) } : {}),
     ...(h.kind === "pdf" ? { pages: h.pages.map(({ w, h: ht }) => ({ w, h: ht })) } : h.kind === "xlsx" ? { grid: h.grid } : { page: h.page }),
   });
 }
@@ -451,7 +455,7 @@ export async function viewAnswers(req: Request, d: Deps) {
   assertMethod(req, "POST");
   assertSameOrigin(req);
   const { r, bundle } = await viewable(req, d);
-  if (r.kind === "experience") return savePicks(req, d, r);
+  if (hasPicks(r.kind)) return savePicks(req, d, r);
   await ipLimit(d, req, "answers");
   if (r.kind !== "portal" || bundle.header.kind !== "page") throw new HttpError(404, "This link doesn't take answers.");
   const body = await readJson<{ questionnaire?: unknown; answers?: unknown }>(req);

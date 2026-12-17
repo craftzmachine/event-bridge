@@ -50,6 +50,15 @@
   --xc-line: #e2dacb;
   --xc-backdrop: #e9e4da;
   --xc-danger: #a33a2c;
+  /* the bridal shower games brochure (GamesBook): blush and ivory, the same in every theme */
+  --gm-paper: #fbf6f1;
+  --gm-panel: #f4e7df;
+  --gm-blush: #ecd2c6;
+  --gm-rose: #c3887a;
+  --gm-rose-text: #985a4b;
+  --gm-ink: #3a2c27;
+  --gm-ink-2: #6b5a52;
+  --gm-line: #ebdcd2;
 
   --serif: "Cormorant Garamond", Georgia, "Times New Roman", serif;
   --caps: Cinzel, "Trajan Pro", Georgia, serif;

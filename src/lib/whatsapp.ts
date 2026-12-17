@@ -18,15 +18,15 @@ export const waLink = (number: string | null, text: string) => `https://wa.me/${
 export const mailLink = (subject: string, body: string) => `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 
 /** The two messages: the link first, the password in a separate message, as the share result advises. */
-/** With no password (an Experience Collection link), the messages carry the link alone. */
-export function shareMessages(o: { client: string; company: string; title: string; link: string; password?: string; expires: string }) {
+/** With no password (an Experience Collection or shower games link), the messages carry the link alone; `things` is what they pick ("experiences", "games"). */
+export function shareMessages(o: { client: string; company: string; title: string; link: string; password?: string; expires: string; things?: string }) {
   const name = o.client.trim() || "there";
   if (!o.password)
     return {
-      link: `Dear ${name}, your ${o.title} from ${o.company} is ready: ${o.link}\nTick the experiences you'd love and add a note to any of them; your choices save as you go. The link is active until ${o.expires}.`,
+      link: `Dear ${name}, your ${o.title} from ${o.company} is ready: ${o.link}\nTick the ${o.things ?? "experiences"} you'd love and add a note to any of them; your choices save as you go. The link is active until ${o.expires}.`,
       password: "",
       subject: `Your ${o.title} from ${o.company}`,
-      email: `Dear ${name},\n\nYour ${o.title} is ready here:\n${o.link}\n\nTick the experiences you'd love and add a note to any of them; your choices save as you go. The link is active until ${o.expires}.\n\nWarm regards,\n${o.company}`,
+      email: `Dear ${name},\n\nYour ${o.title} is ready here:\n${o.link}\n\nTick the ${o.things ?? "experiences"} you'd love and add a note to any of them; your choices save as you go. The link is active until ${o.expires}.\n\nWarm regards,\n${o.company}`,
     };
   return {
     link: `Dear ${name}, your ${o.title} from ${o.company} is ready to view: ${o.link}\nIt's private: I'll send the password in a separate message. The link is active until ${o.expires}.`,

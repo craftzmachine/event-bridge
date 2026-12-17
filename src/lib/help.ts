@@ -309,7 +309,27 @@ export const HELP: HelpTopic[] = [
       { q: "Can the client copy or save the photos?", a: "Right-click, dragging, copying, printing and the screenshot keys are blocked, and the page hides itself when they switch away. No website can stop every screenshot or a phone camera, though." },
       { q: "How do I change the wording or photos?", a: "They live in public/config/experiences.json and public/images/experience/. Edits there show on the next reload, no rebuild needed." },
     ],
-    related: ["visualize", "studio"],
+    related: ["visualize", "studio", "games"],
+  }),
+  app("games", {
+    summary: "Send a client the Bridal Shower Games — 31 games and activities in five chapters, laid out like the brochure — and see which ones they pick and what they say.",
+    steps: [
+      "Open Shower Games in the sidebar. Preview the games shows them exactly as the client will see them: the six-picks guide, a chapter bar with an energy filter, and a card for every game with How to play folded away.",
+      "Under Send & responses, enter the client's name (and their mobile, for WhatsApp) and choose how long the link lasts.",
+      "Create private link gives you the link. It needs no password, so anyone with the link can open it: send it only to the client.",
+      "The client opens the link straight away, taps Add to our shower on the games they'd love (about six, one or two from each chapter; the strip at the top fills as they go) and adds a note to any of them. Their choices save as they go, and My selection lists them.",
+      "Back here, See choices lists what they picked with their notes; Copy as text puts it on the clipboard, and Show in the book shows the games with their choices marked.",
+    ],
+    tips: [
+      "Our favourites, under Start here, jumps straight to the five games the team recommends most.",
+      "The energy filter (calm, lively, loud) helps a client balance the shower.",
+      "The link also appears in Visualize Proposal's list, marked GAME. Revoke ends it and deletes the choices, so copy them first.",
+    ],
+    faqs: [
+      { q: "How do I change a game or add one?", a: "The games live in public/config/games.json. Edits there show on the next reload, no rebuild needed." },
+      { q: "Does the client see the sample cards and the run of show?", a: "Yes: after the games come four sample printed cards, a two-hour run of show and how the team runs the games, as in the brochure." },
+    ],
+    related: ["experience", "visualize"],
   }),
   app("guests", {
     summary: "Keep each wedding's guest list, let guests answer from their phone, then draw the floor plan and seat them.",

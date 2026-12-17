@@ -6,7 +6,7 @@ export interface Share {
   token: string;
   client: string;
   title: string;
-  kind: "pdf" | "xlsx" | "page" | "portal" | "experience";
+  kind: "pdf" | "xlsx" | "page" | "portal" | "experience" | "games";
   fileName: string;
   size: number;
   pages?: number;
@@ -43,6 +43,8 @@ export function kindLabel(s: Pick<Share, "kind" | "pages" | "sheets">): { badge:
       return { badge: "WEB", line: "Client portal" };
     case "experience":
       return { badge: "EXP", line: "Experience Collection" };
+    case "games":
+      return { badge: "GAME", line: "Bridal Shower Games" };
   }
 }
 

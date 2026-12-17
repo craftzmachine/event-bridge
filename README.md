@@ -481,6 +481,10 @@ Until step 3 is done, Visualize Proposal and RSVP links say they aren't set up, 
 - Wording and layout: `public/config/experiences.json` (no rebuild needed). Each experience has a `layout` (`one`, `two`, `three`, `four`, or `tall-one`/`tall-three` for a full page) and that many `photos`.
 - Photos: `public/images/experience/`, pulled out of the brochure PDF once with `node scripts/experience-images.mjs <brochure.pdf> <out dir>` (WebP, at most 1400 px). The PDF itself isn't kept in the repository. The photos are public site files, like the other site images; the client's choices are what the password protects.
 
+## Shower Games
+
+`#/games` (Sales group, and a Dashboard tile) rebuilds the team's brochure *Let the Games Begin* — 31 bridal shower games and activities in five chapters — the same way: an opening band, "six easy picks" with a strip that fills as the client picks from each chapter, a sticky chapter bar with an energy filter, a card per game (How to play folded away), then the brochure's sample cards, two-hour run of show and how-we-run-it notes. Links are share kind `games`, open with the link alone like `experience`, and their picks save and show under **See choices** in the same way. The games live in `public/config/games.json` (no photos: the brochure is drawn with emoji). The staff page and the client's save bar and drawer are shared with the Experience Collection (`src/components/picks/`).
+
 ## Project layout
 
 | Path | What's there |

@@ -1,6 +1,6 @@
 // The signed-in apps: the sidebar lists them in groups (APP_GROUPS), and the Dashboard shows them as tiles.
-export type NavId = "dashboard" | "events" | "flow" | "guests" | "invites" | "plans" | "studio" | "crm" | "tasks" | "vendors" | "questionnaires" | "portal" | "expenses" | "venues" | "visualize" | "experience" | "help" | "settings";
-export type IconName = "home" | "calendar" | "file" | "wallet" | "pin" | "eye" | "users" | "check" | "book" | "list" | "heart" | "help" | "settings" | "seats" | "plan" | "mail" | "flow" | "sparkle";
+export type NavId = "dashboard" | "events" | "flow" | "guests" | "invites" | "plans" | "studio" | "crm" | "tasks" | "vendors" | "questionnaires" | "portal" | "expenses" | "venues" | "visualize" | "experience" | "games" | "help" | "settings";
+export type IconName = "home" | "calendar" | "file" | "wallet" | "pin" | "eye" | "users" | "check" | "book" | "list" | "heart" | "help" | "settings" | "seats" | "plan" | "mail" | "flow" | "sparkle" | "party";
 
 export interface AppItem {
   id: Exclude<NavId, "dashboard" | "help" | "settings">;
@@ -27,12 +27,13 @@ export const APPS: AppItem[] = [
   { id: "venues", label: "Venue Directory", description: "Halls, hotels and resorts around Thiruvananthapuram", href: "#/venues", icon: "pin" },
   { id: "visualize", label: "Visualize Proposal", description: "Password-protected, view-only links for clients", href: "#/visualize", icon: "eye" },
   { id: "experience", label: "Experience Collection", description: "Live counters and keepsake stations clients tick and comment on", href: "#/experience", icon: "sparkle" },
+  { id: "games", label: "Shower Games", description: "Bridal shower games clients pick for their party", href: "#/games", icon: "party" },
 ];
 
 /** the sidebar's groups, in order; every app appears in exactly one (nav.test.ts) */
 export const APP_GROUPS: { label: string; apps: AppItem["id"][] }[] = [
   { label: "Weddings", apps: ["events", "guests", "invites", "plans"] },
-  { label: "Sales", apps: ["studio", "flow", "crm", "portal", "visualize", "experience"] },
+  { label: "Sales", apps: ["studio", "flow", "crm", "portal", "visualize", "experience", "games"] },
   { label: "Operations", apps: ["tasks", "vendors", "questionnaires", "expenses", "venues"] },
 ];
 

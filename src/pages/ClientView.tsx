@@ -13,6 +13,7 @@ import ClientPortal from "../components/ClientPortal";
 import type { PortalAnswers, PortalData } from "../lib/portal";
 import type { Picks } from "../lib/experience";
 import ExperienceClient from "../components/experience/ExperienceClient";
+import GamesClient from "../components/games/GamesClient";
 
 const COMMENT_MAX = 1000; // the server keeps the first 1,000 characters
 
@@ -21,7 +22,7 @@ interface GridSheet { name: string; cols: number[]; rows: { h?: number; cells: (
 interface Doc {
   client: string;
   title: string;
-  kind: "pdf" | "xlsx" | "page" | "portal" | "experience";
+  kind: "pdf" | "xlsx" | "page" | "portal" | "experience" | "games";
   expiresAt: number;
   sessionEndsAt: number;
   pages?: { w: number; h: number }[];
@@ -334,9 +335,9 @@ function Viewer({ doc, id, logo, company, onSignOut, onFail }: { doc: Doc; id: s
   const [captured, setCaptured] = useState(false);
   const [away, setAway] = useState(false);
   const mobile = useMemo(() => ["android", "ios"].includes(capturePlatform()), []);
-  // the Experience Collection opens with the link alone: no session to sign out of, and its own wording
-  const experience = doc.kind === "experience";
-  const noun = experience ? "collection" : "proposal";
+  // the Experience Collection and the shower games open with the link alone: no session to sign out of, and their own wording
+  const experience = doc.kind === "experience" || doc.kind === "games";
+  const noun = doc.kind === "games" ? "page" : experience ? "collection" : "proposal";
   const blocked = useCallback((msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(""), 2600);
@@ -388,7 +389,11 @@ function Viewer({ doc, id, logo, company, onSignOut, onFail }: { doc: Doc; id: s
             ))}
           </div>
         ) : experience ? (
-          <ExperienceClient id={id} client={doc.client} initial={doc.picks ?? {}} onFail={onFail} />
+          doc.kind === "games" ? (
+            <GamesClient id={id} client={doc.client} initial={doc.picks ?? {}} onFail={onFail} />
+          ) : (
+            <ExperienceClient id={id} client={doc.client} initial={doc.picks ?? {}} onFail={onFail} />
+          )
         ) : portal ? (
           <ClientPortal
             id={id}
@@ -439,7 +444,7 @@ function Viewer({ doc, id, logo, company, onSignOut, onFail }: { doc: Doc; id: s
       )}
       {away && !captured && (
         <div className="cv-away" aria-live="polite">
-          <strong>{experience ? "Collection hidden" : "Proposal hidden"}</strong>
+          <strong>{doc.kind === "games" ? "Games hidden" : experience ? "Collection hidden" : "Proposal hidden"}</strong>
           <span>{mobile ? "It reappears when you return to this page." : "It reappears when this window is active again — click here to continue."}</span>
         </div>
       )}
