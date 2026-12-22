@@ -1,3 +1,4 @@
+import type { FlowDoc } from "./eventflow";
 export interface Choice {
   id: string;
   label: string;
@@ -287,17 +288,6 @@ export interface DayOf {
   items: DayItem[];
 }
 
-/** One Event Flow step's saved state. Steps that tick themselves from data (payments, answers) need none. */
-export interface FlowStepState {
-  done?: boolean;
-  by?: string;
-  at?: string;
-  /** "I can't do this yet": hidden from Now until this date (YYYY-MM-DD), with the reason */
-  snoozeUntil?: string;
-  reason?: string;
-  /** a written-off balance or a skipped optional step: done, with why */
-  note?: string;
-}
 export type FlowIssueKind = "late-vendor" | "missing" | "unhappy" | "other";
 export interface FlowIssue {
   id: string;
@@ -317,12 +307,8 @@ export interface FlowSignoff {
   by: string;
   at: string;
 }
-export interface EventFlow {
-  /** the salesperson's sign-in email; unset = nobody yet (shows under Mine for everyone) */
-  owner?: string;
-  /** a colleague covering on the day */
-  cover?: string;
-  steps: Record<string, FlowStepState>;
+/** A wedding's Event Flow: the module's own document (steps, plan, owner), plus what only a wedding has. */
+export interface EventFlow extends FlowDoc {
   /** the answer to "anything you promised that isn't written here?" */
   promises?: string;
   issues: FlowIssue[];

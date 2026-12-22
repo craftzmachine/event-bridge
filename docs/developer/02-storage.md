@@ -13,6 +13,7 @@
 | `event-bridge.vendors.v1` | The vendor rolodex | `src/state/vendors.ts` |
 | `event-bridge.questionnaires.v1` | Questionnaire templates | `src/state/questionnaires.ts` |
 | `event-bridge.floor-plans.v1` | Standalone floor plans | `src/state/floorPlans.ts` |
+| `event-bridge.flows.v1`, `event-bridge.flow-templates.v1` | Event Flow: flows not tied to a wedding, and saved templates (a wedding's flow is `Proposal.flow`) | `src/eventflow/state/flows.ts` |
 | `event-bridge.layouts.v1` | Saved venue layouts | `src/state/layouts.ts` |
 | `event-bridge.packages.v1` | The planner's own packages | `src/state/packages.ts` |
 | `event-bridge.costs.v1`, `event-bridge.min-margin.v1` | Internal cost sheet and minimum margin | `src/state/costs.ts` |

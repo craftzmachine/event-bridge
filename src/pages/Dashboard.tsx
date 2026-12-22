@@ -15,7 +15,7 @@ import { listExpenses } from "../state/expenses";
 import { monthOf, summarise, type Expense } from "../lib/expenses";
 import { COMPANY_BOOK_ID, monthLabel } from "../lib/books";
 import { countdown, eventsFor } from "../lib/events";
-import { flowSummary } from "../lib/flow";
+import { flowSummary } from "../integrations/eventflow/wedding";
 import { calendarMonth, gridRange, shiftMonth } from "../lib/calendar";
 import PageHeader from "../components/PageHeader";
 import Loading from "../components/Loading";

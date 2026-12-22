@@ -15,7 +15,8 @@ import Dashboard from "./pages/Dashboard";
 const Expenses = lazy(() => import("./pages/Expenses"));
 // the event workspace: one wedding's overview, checklist, payments and ledger
 const Events = lazy(() => import("./pages/Events"));
-const Flow = lazy(() => import("./pages/Flow"));
+// Event Flow is its own module (src/eventflow); this connects it to the proposals
+const Flow = lazy(() => import("./integrations/eventflow/host"));
 const Vendors = lazy(() => import("./pages/Vendors"));
 const Crm = lazy(() => import("./pages/Crm"));
 const Tasks = lazy(() => import("./pages/Tasks"));

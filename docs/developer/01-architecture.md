@@ -52,3 +52,20 @@ A `Proposal` is edited in the Builder (functional updates only), rendered by `Pr
 
 ## Floor plans
 One `VenueLayout` per function, edited on a Konva canvas in metres. Seating maps seats to guests. `buildScene` turns a layout into 3D parts for `Plan3D` (three.js); the decor choices (`Decor3D`) are saved with the layout. PDFs and PNGs use `layoutSvg`.
+
+## Event Flow: a standalone module
+`src/eventflow/` is self-contained: it imports only React and its own files, keeps its own state and styles, and runs without Event Bridge. `src/integrations/eventflow/` is the only code that knows both sides.
+
+```
+ src/eventflow/                         src/integrations/eventflow/       Event Bridge
+ ┌─────────────────────────────┐  host  ┌─────────────────────────────┐   ┌───────────┐
+ │ core/  steps, edits, dates  │ ◀───── │ host.tsx    proposal→source │ ◀─│ proposals │
+ │ state/ own flows, templates │        │ signals.ts  what's done     │   │ payments  │
+ │ ui/    board, panel, home   │ update │ wedding.ts  add-ons, bills  │   │ Day-of    │
+ │ index.ts, EventFlowApp.tsx  │ ─────▶ │ panels.tsx  step screens    │ ─▶│ toasts    │
+ └─────────────────────────────┘        └─────────────────────────────┘   └───────────┘
+```
+
+- **The contract** is `src/eventflow/host.ts`. The host passes an account, `notify`, a header and a list of `FlowSource`s. Each source has its `doc`, an `update(fn)`, its dates, `signals` (steps already done, blockers, due dates, what stops it closing) and optional panels for its steps. The module never sees a `Proposal`.
+- **Public entry points** are `index.ts` (types and pure functions, safe for the main bundle) and `EventFlowApp.tsx` (the lazy UI). `boundary.test.ts` fails if the module imports app code, or if app code reaches past those two files.
+- **To use it in another app**, copy `src/eventflow/` and render `<EventFlowApp />`; the `--ef-*` variables in `eventflow.css` set its look.
