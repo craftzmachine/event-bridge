@@ -1,296 +1,66 @@
-// Event Flow (#/flow, #/flow/<proposalId>): the salesperson's guided path for each wedding they sold. The list shows
-// every wedding with the one thing due; a wedding shows a single Now card with one big button, the next two steps,
-// and what's done. On the day it reads the Day-of timeline (ops runs it) and records add-ons, problems, payments and
-// the family's sign-off. Rules live in src/lib/flow.ts; every change builds on the latest saved proposal.
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import type { EventFunction, FlowIssueKind, PaymentMethod, Proposal } from "../types";
-import { useConfig } from "../config/context";
-import type { useProposals } from "../state/proposals";
-import PageHeader from "../components/PageHeader";
-import EmptyState from "../components/EmptyState";
-import { countdown } from "../lib/events";
-import { eventDates, proposalTitle } from "../lib/proposal";
-import { formatDate, formatDates, formatINR, todayISO } from "../lib/format";
-import { METHODS, schedule } from "../lib/payments";
-import { computeTotals } from "../lib/totals";
-import { applyGuests, capacityWarning } from "../lib/guests";
-import { confirmedHeadcount } from "../lib/guestList";
-import { sheetFor } from "../lib/coordination";
-import { itemsOf, liveView } from "../lib/dayOf";
-import { timeLabel } from "../lib/invite";
-import { waLink, waNumber } from "../lib/whatsapp";
-import { toast } from "../lib/toast";
+// The action screen for each standard step of a wedding: what Event Flow shows in its step panel. They read and change
+// the Proposal (payments, guests, add-ons, problems, sign-offs); on the day they read the Day-of timeline, which ops
+// runs. Rules live in wedding.ts; every change builds on the latest saved proposal.
+import { useEffect, useState, type ReactNode } from "react";
+import type { EventFunction, FlowIssueKind, PaymentMethod, Proposal } from "../../types";
+import type { PanelApi, StepView } from "../../eventflow";
+import { useConfig } from "../../config/context";
+import { eventDates, proposalTitle } from "../../lib/proposal";
+import { formatDate, formatDates, formatINR, todayISO } from "../../lib/format";
+import { METHODS, schedule } from "../../lib/payments";
+import { computeTotals } from "../../lib/totals";
+import { applyGuests, capacityWarning } from "../../lib/guests";
+import { confirmedHeadcount } from "../../lib/guestList";
+import { sheetFor } from "../../lib/coordination";
+import { itemsOf, liveView } from "../../lib/dayOf";
+import { timeLabel } from "../../lib/invite";
+import { waLink, waNumber } from "../../lib/whatsapp";
+import { toast } from "../../lib/toast";
 import {
-  addDays,
   addIssue,
   addOnLine,
   addOnProblems,
   addOnsOf,
   addPayment,
   balanceMessage,
-  comingUp,
-  dueLabel,
   flowFunctions,
   flowOf,
-  flowRows,
   handoverNote,
   helloMessage,
   ISSUE_KINDS,
   issueMessage,
-  markDone,
-  nowStep,
   openIssues,
   receiptMessage,
-  reopenStep,
-  setCover,
   setIssueOutcome,
-  setOwner,
   setPromises,
   signOff,
-  snoozeStep,
-  stageOf,
-  STAGES,
-  stepsFor,
   thanksMessage,
   type AddOn,
-  type FlowFilter,
-  type FlowStep,
-} from "../lib/flow";
+} from "./wedding";
 
-type Store = ReturnType<typeof useProposals>;
 type Update = (fn: (cur: Proposal) => Proposal) => void;
 
-export default function Flow({ path, store, account, onOpen }: { path: string[]; store: Store; account: string; onOpen: (id: string) => void }) {
-  const p = path[0] ? store.list.find((x) => x.id === path[0]) : undefined;
-  if (path[0] && !p)
-    return (
-      <div className="ev-page">
-        <PageHeader crumbs={[{ label: "Dashboard", href: "#/dashboard" }, { label: "Event Flow", href: "#/flow" }]} title="Wedding not found" subtitle="That proposal isn't on this device." />
-      </div>
-    );
-  return p ? <Wedding p={p} account={account} onUpdate={(fn) => store.update(p.id, fn)} onOpen={onOpen} /> : <List list={store.list} account={account} />;
-}
+/** the standard steps with a screen here; any other step gets Event Flow's own */
+export const PANEL_STEPS = new Set(["check-deal", "booking", "tell-team", "hello", "questionnaire", "guest-count", "balance", "final-check", "day", "final-bill", "collect-rest", "issues", "review", "referral"]);
 
-// ---- #/flow ---------------------------------------------------------------------------------------------------
+const inDays = (n: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return todayISO(d);
+};
 
-function List({ list, account }: { list: Proposal[]; account: string }) {
-  const { brand, catalog } = useConfig();
-  const today = todayISO();
-  const [filter, setFilter] = useState<FlowFilter>("mine");
-  const rows = useMemo(() => flowRows(list, brand, filter, account, today), [list, brand, filter, account, today]);
-  const open = rows.filter((r) => r.stage !== "closed");
-  const closed = rows.filter((r) => r.stage === "closed");
-
-  const row = (r: (typeof rows)[number]) => (
-    <li key={r.p.id} className="m-0">
-      <a href={`#/flow/${r.p.id}`} className="side-card m-0 flex flex-wrap items-center gap-x-4 gap-y-1 no-underline" style={r.now?.late ? { borderColor: "var(--danger)" } : undefined}>
-        <span className="min-w-0 flex-1">
-          <strong className="block text-base text-ink">{r.p.client.name || "Untitled client"}</strong>
-          <span className="text-sm text-ink-2">{[proposalTitle(r.p, catalog), eventDates(r.p).length ? formatDates(eventDates(r.p)) : "Date to be confirmed", r.p.client.venue].filter(Boolean).join(" · ")}</span>
-        </span>
-        <StageDots stage={r.stage} small />
-        <span className="w-full text-sm sm:w-64">
-          {r.today && <strong className="mr-2 text-gold-text">Today</strong>}
-          {r.stage === "closed" ? <span className="text-ink-2">All done</span> : r.now ? (
-            <>
-              <span className="text-ink">{r.now.title}</span>
-              <span className={`block ${r.now.late ? "text-danger" : "text-ink-2"}`}>{dueLabel(r.now, today)}</span>
-            </>
-          ) : <span className="text-ink-2">Nothing to do yet · {countdown(r.p, today)}</span>}
-        </span>
-      </a>
-    </li>
-  );
-
-  return (
-    <div className="ev-page">
-      <PageHeader help="flow" crumbs={[{ label: "Dashboard", href: "#/dashboard" }, { label: "Event Flow" }]} title="Event Flow" subtitle="Your next step for every wedding you sold, from booking to the final thank-you." />
-      <main className="ev-main">
-        <div className="seg self-start" role="group" aria-label="Show">
-          {(["mine", "all", "today"] as const).map((f) => (
-            <button key={f} type="button" className={filter === f ? "is-on" : ""} aria-pressed={filter === f} onClick={() => setFilter(f)}>
-              {f === "mine" ? "Mine" : f === "all" ? "All" : "Today"}
-            </button>
-          ))}
-        </div>
-        {open.length === 0 && closed.length === 0 ? (
-          <EmptyState icon="flow" title={filter === "today" ? "No events today" : "No weddings to follow yet"} actions={<a className="btn-ghost" href="#/studio">Open Proposal Studio</a>}>
-            {filter === "today" ? "Weddings happening today will show up here." : "When a proposal is accepted or given a date, it shows up here with its first step."}
-          </EmptyState>
-        ) : (
-          <ol className="m-0 flex list-none flex-col gap-2 p-0">{open.map(row)}</ol>
-        )}
-        {closed.length > 0 && (
-          <details>
-            <summary className="cursor-pointer text-sm text-ink-2">Closed ({closed.length})</summary>
-            <ol className="m-0 mt-2 flex list-none flex-col gap-2 p-0">{closed.map(row)}</ol>
-          </details>
-        )}
-      </main>
-    </div>
-  );
-}
-
-function StageDots({ stage, small }: { stage: string; small?: boolean }) {
-  const at = STAGES.findIndex((s) => s.id === stage);
-  return (
-    <ol className="m-0 flex list-none items-center gap-1 p-0" aria-label={`Stage: ${STAGES[at].label}`}>
-      {STAGES.map((s, i) => (
-        <li key={s.id} className="m-0 flex shrink-0 items-center gap-1" title={s.label}>
-          <span aria-hidden="true" className={`inline-block shrink-0 rounded-full border border-gold ${small ? "h-2 w-2" : "h-3 w-3"} ${i <= at ? "bg-gold" : "bg-transparent"}`} />
-          {!small && <span className={`whitespace-nowrap text-xs ${i === at ? "font-semibold text-ink" : "text-ink-2"}`}>{s.label}</span>}
-          {!small && i < STAGES.length - 1 && <span aria-hidden="true" className="mx-1 inline-block h-px w-4 bg-line" />}
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-// ---- #/flow/<id> ----------------------------------------------------------------------------------------------
-
-function Wedding({ p, account, onUpdate, onOpen }: { p: Proposal; account: string; onUpdate: Update; onOpen: (id: string) => void }) {
-  const { brand, catalog } = useConfig();
-  const today = todayISO();
-  const steps = stepsFor(p, brand, today);
-  const stage = stageOf(steps);
-  const now = nowStep(steps);
-  const next = comingUp(steps);
-  const finished = steps.filter((s) => s.status === "done" || s.status === "missed");
-  const flow = flowOf(p);
-  const wa = waNumber(p.client.contact);
-  const dates = eventDates(p);
-
-  const done = (s: FlowStep, note?: string) => {
-    onUpdate((cur) => markDone(cur, s.id, account, note));
-    toast(`Done: ${s.title}.`, { undo: () => onUpdate((cur) => reopenStep(cur, s.id)) });
-  };
-
-  return (
-    <div className="ev-page">
-      <PageHeader help="flow"
-        crumbs={[{ label: "Dashboard", href: "#/dashboard" }, { label: "Event Flow", href: "#/flow" }, { label: p.client.name || "Untitled client" }]}
-        title={p.client.name || "Untitled client"}
-        subtitle={[countdown(p, today), proposalTitle(p, catalog), dates.length ? formatDates(dates) : "", p.client.venue].filter(Boolean).join(" · ")}
-        actions={
-          <>
-            {wa && <a className="btn-ghost" href={waLink(wa, `Dear ${p.client.name || "there"}, `)} target="_blank" rel="noopener noreferrer">WhatsApp client</a>}
-            <a className="btn-ghost" href={`#/events/${p.id}`}>Open the workspace</a>
-          </>
-        }
-      >
-        <div className="mt-3 overflow-x-auto"><StageDots stage={stage} /></div>
-      </PageHeader>
-      <main className="ev-main max-w-3xl">
-        {flow.cover && <p className="m-0 text-sm text-ink-2">Covered by <strong className="text-ink">{flow.cover}</strong> on the day.</p>}
-
-        {stage === "closed" ? (
-          <ClosedCard p={p} />
-        ) : now ? (
-          <section className="dash-card" style={{ borderColor: now.late ? "var(--danger)" : "var(--gold)" }} aria-labelledby="flow-now">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wide text-gold-text">Now</span>
-              <span className={`text-sm ${now.late ? "font-semibold text-danger" : "text-ink-2"}`}>{dueLabel(now, today)}</span>
-            </div>
-            <h2 id="flow-now" className="m-0 font-serif text-2xl text-ink">{now.title}</h2>
-            <p className="m-0 text-sm text-ink-2">{now.why}</p>
-            <StepBody key={now.id} s={now} p={p} account={account} onUpdate={onUpdate} onOpen={onOpen} done={(note) => done(now, note)} />
-            <Snooze s={now} onSnooze={(until, reason) => { onUpdate((cur) => snoozeStep(cur, now.id, until, reason, account)); toast(`Snoozed until ${formatDate(until)}.`, { undo: () => onUpdate((cur) => snoozeStep(cur, now.id, "", "", account)) }); }} />
-          </section>
-        ) : (
-          <section className="dash-card">
-            <h2 className="m-0 font-serif text-xl text-ink">Nothing to do right now</h2>
-            <p className="m-0 text-sm text-ink-2">{next[0] ? `Next: ${next[0].title}${next[0].due ? `, ${dueLabel(next[0], today).toLowerCase()}` : ""}.` : "You're all caught up."}</p>
-          </section>
-        )}
-
-        {next.length > 0 && stage !== "closed" && (
-          <section aria-label="Coming up">
-            <h3 className="m-0 mb-2 text-sm font-semibold text-ink-2">Coming up</h3>
-            <ul className="m-0 flex list-none flex-col gap-2 p-0">
-              {next.map((s) => (
-                <li key={s.id} className="side-card m-0 flex items-center justify-between gap-3 opacity-80">
-                  <span className="text-ink">{s.title}</span>
-                  <span className="text-sm text-ink-2">{s.status === "later" && !s.due ? "After the date is set" : dueLabel(s, today)}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        {finished.length > 0 && (
-          <details>
-            <summary className="cursor-pointer text-sm text-ink-2">Done ({finished.filter((s) => s.status === "done").length}){finished.some((s) => s.status === "missed") ? ` · missed ${finished.filter((s) => s.status === "missed").length}` : ""}</summary>
-            <ul className="m-0 mt-2 flex list-none flex-col gap-1 p-0">
-              {finished.map((s) => (
-                <li key={s.id} className="m-0 flex flex-wrap items-center justify-between gap-2 border-0 border-b border-line py-2 text-sm">
-                  <span className={s.status === "missed" ? "text-warn-ink" : "text-ink"}>{s.status === "missed" ? "⚠ " : "✓ "}{s.title}{s.state.note ? ` · ${s.state.note}` : ""}</span>
-                  <span className="text-ink-2">
-                    {s.status === "missed" ? "Missed before the day" : s.auto ? "Ticked by the app" : `${s.state.by ? `${s.state.by.split("@")[0]}, ` : ""}${s.state.at ? formatDate(s.state.at.slice(0, 10)) : ""}`}
-                    {s.status === "done" && !s.auto && <button type="button" className="link-btn ml-2" onClick={() => onUpdate((cur) => reopenStep(cur, s.id))}>Reopen</button>}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
-
-        <details>
-          <summary className="cursor-pointer text-sm text-ink-2">More</summary>
-          <div className="mt-2 grid gap-3 sm:grid-cols-2">
-            <label className="field m-0">
-              <span>Salesperson (sign-in email)</span>
-              <input defaultValue={flow.owner ?? ""} placeholder={account} onBlur={(e) => { const v = e.target.value; onUpdate((cur) => setOwner(cur, v)); }} />
-            </label>
-            <label className="field m-0">
-              <span>Hand to a colleague for the day</span>
-              <input defaultValue={flow.cover ?? ""} placeholder="Their name or email" onBlur={(e) => { const v = e.target.value; onUpdate((cur) => setCover(cur, v)); }} />
-            </label>
-          </div>
-        </details>
-      </main>
-    </div>
-  );
-}
-
-function ClosedCard({ p }: { p: Proposal }) {
+export function ClosedCard({ p }: { p: Proposal }) {
   const { brand } = useConfig();
   const pay = schedule(p, brand);
   const flow = flowOf(p);
   const addOns = addOnsOf(p);
   return (
-    <section className="dash-card" style={{ borderColor: "var(--ok-line)" }}>
-      <h2 className="m-0 font-serif text-2xl text-ink">All done</h2>
-      <dl className="ev-totals">
+    <dl className="ev-totals m-0">
         <div><dt>Billed (incl. GST)</dt><dd>{formatINR(pay.total)}</dd></div>
         <div><dt>Collected</dt><dd>{formatINR(pay.received)}</dd></div>
         <div><dt>Added on the day</dt><dd>{addOns.length} item{addOns.length === 1 ? "" : "s"}</dd></div>
         <div><dt>Problems</dt><dd>{flow.issues.length ? `${flow.issues.length}, all followed up` : "None"}</dd></div>
       </dl>
-    </section>
-  );
-}
-
-function Snooze({ s, onSnooze }: { s: FlowStep; onSnooze: (until: string, reason: string) => void }) {
-  const [open, setOpen] = useState(false);
-  const [reason, setReason] = useState("Waiting for the client");
-  const [until, setUntil] = useState(addDays(todayISO(), 2));
-  if (!open) return <button type="button" className="link-btn self-start text-sm" onClick={() => setOpen(true)}>I can't do this yet</button>;
-  return (
-    <div className="flex flex-wrap items-end gap-2 border-0 border-t border-line pt-3">
-      <label className="field m-0">
-        <span>Why?</span>
-        <select value={reason} onChange={(e) => setReason(e.target.value)}>
-          {["Waiting for the client", "Waiting for the team", "Client asked to wait", "Something else"].map((r) => <option key={r}>{r}</option>)}
-        </select>
-      </label>
-      <label className="field m-0">
-        <span>Remind me on</span>
-        <input type="date" value={until} min={addDays(todayISO(), 1)} onChange={(e) => setUntil(e.target.value)} />
-      </label>
-      <button type="button" className="btn-ghost" disabled={!until} onClick={() => { onSnooze(until, reason); setOpen(false); }}>Remind me then</button>
-      <button type="button" className="link-btn" onClick={() => setOpen(false)}>Cancel</button>
-      {s.state.reason && <span className="w-full text-sm text-ink-2">Last time: {s.state.reason}</span>}
-    </div>
   );
 }
 
@@ -313,7 +83,8 @@ const Message = ({ text }: { text: string }) => <pre className="m-0 whitespace-p
 
 // ---- one step's screen ----------------------------------------------------------------------------------------
 
-function StepBody({ s, p, account, onUpdate, onOpen, done }: { s: FlowStep; p: Proposal; account: string; onUpdate: Update; onOpen: (id: string) => void; done: (note?: string) => void }) {
+export function StepPanel({ s, p, api, onUpdate, onOpen }: { s: StepView; p: Proposal; api: PanelApi; onUpdate: Update; onOpen: (id: string) => void }) {
+  const { account, done } = api;
   const { brand, catalog, venues } = useConfig();
   const today = todayISO();
   const wa = waNumber(p.client.contact);
@@ -348,11 +119,11 @@ function StepBody({ s, p, account, onUpdate, onOpen, done }: { s: FlowStep; p: P
     case "collect-rest":
       return (
         <>
-          <p className="m-0 text-lg text-ink">{s.id === "booking" ? "Booking amount" : "Still to collect"}: <strong>{formatINR(s.id === "booking" ? owed : pay.balance)}</strong>{nextDue?.due && s.id !== "collect-rest" ? <span className="text-ink-2"> · due {formatDate(nextDue.due)}</span> : null}</p>
+          {s.status !== "done" && <p className="m-0 text-lg text-ink">{s.id === "booking" ? "Booking amount" : "Still to collect"}: <strong>{formatINR(s.id === "booking" ? owed : pay.balance)}</strong>{nextDue?.due && s.id !== "collect-rest" ? <span className="text-ink-2"> · due {formatDate(nextDue.due)}</span> : null}</p>}
           <PayForm p={p} amount={s.id === "booking" ? owed : pay.balance} onUpdate={onUpdate} />
-          {s.id !== "booking" && <WaButton to={wa} text={balanceMessage(p, brand, pay.balance, s.id === "balance" ? nextDue?.due ?? "" : "")}>Send a reminder on WhatsApp</WaButton>}
-          {s.id === "collect-rest" && <WriteOff onDone={(why) => done(`Written off: ${why}`)} />}
-          <p className="m-0 text-xs text-ink-2">This step ticks itself once the payment is recorded.</p>
+          {s.id !== "booking" && s.status !== "done" && <WaButton to={wa} text={balanceMessage(p, brand, pay.balance, s.id === "balance" ? nextDue?.due ?? "" : "")}>Send a reminder on WhatsApp</WaButton>}
+          {s.id === "collect-rest" && s.status !== "done" && <WriteOff onDone={(why) => done(`Written off: ${why}`)} />}
+          {s.status !== "done" && <p className="m-0 text-xs text-ink-2">This step ticks itself once the payment is recorded.</p>}
         </>
       );
     case "tell-team": {
@@ -415,7 +186,7 @@ function StepBody({ s, p, account, onUpdate, onOpen, done }: { s: FlowStep; p: P
           <Blockers list={s.blockers} />
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn-ghost" disabled={s.blockers.length > 0} onClick={async () => {
-              const { downloadPdf } = await import("../lib/exportPdf");
+              const { downloadPdf } = await import("../../lib/exportPdf");
               await downloadPdf(p, catalog, brand);
             }}>Download the final bill (PDF)</button>
             <WaButton to={wa} text={`Dear ${p.client.name || "there"}, please find the final bill attached. Still to collect: ${formatINR(pay.balance)}. Thank you! ${brand.company}`}>Send on WhatsApp</WaButton>
@@ -443,7 +214,7 @@ function StepBody({ s, p, account, onUpdate, onOpen, done }: { s: FlowStep; p: P
             {s.state.snoozeUntil ? (
               <button type="button" className="btn-ghost" onClick={() => done("No review")}>They won't, close it</button>
             ) : (
-              <button type="button" className="btn-ghost" onClick={() => onUpdate((cur) => snoozeStep(cur, "review", addDays(today, 5), "Asked; waiting for the review", account))}>Not yet: remind me in 5 days</button>
+              <button type="button" className="btn-ghost" onClick={() => api.snooze(inDays(5), "Asked; waiting for the review")}>Not yet: remind me in 5 days</button>
             )}
           </div>
         </>
@@ -457,6 +228,7 @@ function StepBody({ s, p, account, onUpdate, onOpen, done }: { s: FlowStep; p: P
         </div>
       );
   }
+  return null;
 }
 
 function PayForm({ p, amount, onUpdate, onSaved }: { p: Proposal; amount: number; onUpdate: Update; onSaved?: () => void }) {
@@ -482,16 +254,24 @@ function PayForm({ p, amount, onUpdate, onSaved }: { p: Proposal; amount: number
     toast(`Recorded ${formatINR(n)}.`, { undo: () => onUpdate((cur) => ({ ...cur, payments: { plan: cur.payments?.plan, received: (cur.payments?.received ?? []).filter((x) => x.id !== id) } })) });
     onSaved?.();
   };
+  // the form goes once it's saved: it would refill with the next amount due, one tap from a payment nobody made
+  if (saved)
+    return (
+      <div className="flex flex-col items-start gap-2">
+        <p className="m-0 text-sm text-ink">Payment recorded.</p>
+        <WaButton to={waNumber(p.client.contact)} text={saved.text}>Send the receipt on WhatsApp</WaButton>
+        <button type="button" className="link-btn" onClick={() => setSaved(null)}>Record another payment</button>
+      </div>
+    );
   return (
     <div className="flex flex-col gap-2">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2">
         <label className="field m-0"><span>Amount (₹)</span><input type="number" inputMode="decimal" min={0} value={amt} onChange={(e) => setAmt(e.target.value)} /></label>
         <label className="field m-0"><span>Date</span><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
         <label className="field m-0"><span>How</span><select value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>{METHODS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select></label>
         <label className="field m-0"><span>UPI / cheque ref (optional)</span><input value={ref} onChange={(e) => setRef(e.target.value)} /></label>
       </div>
       <Big disabled={!(n > 0) || !date} onClick={save}>Mark as paid</Big>
-      {saved && <WaButton to={waNumber(p.client.contact)} text={saved.text}>Send the receipt on WhatsApp</WaButton>}
     </div>
   );
 }
@@ -635,7 +415,7 @@ function DayPanel({ p, account, onUpdate }: { p: Proposal; account: string; onUp
         {lead.phone && <a className="btn-ghost" href={`tel:${lead.phone.replace(/[^\d+]/g, "")}`}>Call {lead.name || "the ops lead"}</a>}
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-3">
+      <div className="flex flex-col gap-2">
         {([["addon", "Client asked for something"], ["issue", "Something went wrong"], ["paid", "Got paid"]] as const).map(([id, label]) => (
           <button key={id} type="button" className={`${panel === id ? "btn-primary" : "btn-ghost"} min-h-14 text-base`} aria-expanded={panel === id} onClick={() => setPanel(panel === id ? "" : id)}>{label}</button>
         ))}
@@ -687,10 +467,10 @@ function AddOnForm({ fnId, onSave }: { fnId: string; onSave: (a: AddOn) => void 
     <div className="side-card m-0 flex flex-col gap-2">
       <datalist id="flow-elements">{catalog.elements.map((e) => <option key={e.id} value={e.name} />)}</datalist>
       <label className="field m-0"><span>What did they ask for?</span><input list="flow-elements" value={a.name} onChange={(e) => pick(e.target.value)} placeholder="Search the catalogue or type it" /></label>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <div className="grid grid-cols-2 items-end gap-2">
         <label className="field m-0"><span>How many</span><input type="number" min={0} inputMode="decimal" value={a.qty} onChange={(e) => set({ qty: Number(e.target.value) })} /></label>
         <label className="field m-0"><span>Rate (₹ each)</span><input type="number" min={0} inputMode="decimal" disabled={actuals} value={a.rate ?? ""} onChange={(e) => set({ rate: e.target.value === "" ? 0 : Number(e.target.value) })} /></label>
-        <label className="flex items-center gap-2 text-sm text-ink"><input type="checkbox" checked={actuals} onChange={(e) => setActuals(e.target.checked)} /> No fixed rate (as per actuals)</label>
+        <label className="col-span-2 flex items-center gap-2 text-sm text-ink"><input type="checkbox" checked={actuals} onChange={(e) => setActuals(e.target.checked)} /> No fixed rate (as per actuals)</label>
       </div>
       <label className="field m-0"><span>{actuals ? "Why is there no rate? (required)" : "Note (optional)"}</span><input value={a.notes} onChange={(e) => set({ notes: e.target.value })} /></label>
       <label className="field m-0"><span>Who OK'd it? (their name)</span><input value={a.approvedBy} onChange={(e) => set({ approvedBy: e.target.value })} placeholder="Ask the client to type their name here" /></label>
@@ -727,7 +507,7 @@ function SignOff({ signed, label, onSign }: { signed?: { happy: boolean; note: s
   return (
     <div className="flex flex-col gap-2 border-0 border-t border-line pt-3">
       <strong className="text-ink">End of {label}: how did it go?</strong>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid gap-2">
         <label className="field m-0"><span>Client's name (optional)</span><input value={name} onChange={(e) => setName(e.target.value)} /></label>
         <label className="field m-0"><span>One line (optional)</span><input value={note} onChange={(e) => setNote(e.target.value)} /></label>
       </div>

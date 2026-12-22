@@ -422,40 +422,57 @@ const FIG: Record<FigureId, { title: string; draw: () => ReactNode }> = {
     ),
   },
   flow: {
-    title: "Event Flow: your weddings with the one thing due, and one wedding's Now card",
+    title: "Event Flow: the list of flows, and one wedding's board with stages, connected steps and the open step's panel",
     draw: () => (
       <>
-        <Box x={16} y={16} w={150} h={248} />
-        {["Mine", "All", "Today"].map((l, i) => <T key={l} x={28 + i * 40} y={34} fill={i ? "var(--ink-2)" : "var(--ink)"} bold={!i}>{l}</T>)}
+        <Box x={12} y={16} w={86} h={248} />
+        {["Mine", "All", "Today"].map((l, i) => <T key={l} x={24 + i * 24} y={34} size={7.5} fill={i ? "var(--ink-2)" : "var(--ink)"} bold={!i}>{l}</T>)}
         {[0, 1, 2, 3].map((i) => (
           <g key={i}>
-            <rect x={26} y={46 + i * 52} width={130} height={44} rx={5} fill={i === 0 ? "var(--gold-soft)" : "var(--paper)"} stroke={i === 1 ? "var(--danger)" : "var(--line)"} />
-            <Bar x={34} y={54 + i * 52} w={80} fill="var(--ink-2)" />
-            <T x={34} y={72 + i * 52} size={8} fill="var(--ink)">{["Collect the balance", "Tell the team", "Final check", "Send the final bill"][i]}</T>
-            <T x={34} y={83 + i * 52} size={7.5} fill={i === 1 ? "var(--danger)" : "var(--ink-2)"}>{["Due Fri", "2 days late", "Due in 9 days", "Due tomorrow"][i]}</T>
+            <rect x={18} y={44 + i * 46} width={74} height={38} rx={5} fill={i === 0 ? "var(--gold-soft)" : "var(--paper)"} stroke="var(--line)" />
+            <Bar x={24} y={51 + i * 46} w={46} fill="var(--ink-2)" />
+            <T x={24} y={66 + i * 46} size={7} fill="var(--ink)">{["Collect balance", "Tell the team", "Final check", "Final bill"][i]}</T>
+            <T x={24} y={76 + i * 46} size={6.5} fill={i === 1 ? "var(--danger)" : "var(--ink-2)"}>{["Due Fri", "2 days late", "In 9 days", "Tomorrow"][i]}</T>
           </g>
         ))}
-        <C n={1} x={16} y={16} />
-        <Box x={190} y={16} w={274} h={248} />
-        <T x={202} y={36} fill="var(--ink)" size={12} bold>Asha & Rohan</T>
-        {[0, 1, 2, 3, 4].map((i) => <circle key={i} cx={208 + i * 22} cy={52} r={4} fill={i < 2 ? "var(--gold)" : "var(--paper)"} stroke="var(--gold)" />)}
-        <C n={2} x={190} y={44} />
-        <rect x={202} y={66} width={250} height={112} rx={6} fill="var(--card)" stroke="var(--gold)" />
-        <T x={212} y={82} size={7.5} fill="var(--gold-text)" bold>NOW</T>
-        <T x={212} y={100} fill="var(--ink)" size={11} bold>Collect the balance</T>
-        <T x={212} y={116} size={8}>Still to collect: ₹1,80,000 · due 8 Feb</T>
-        <rect x={212} y={130} width={92} height={22} rx={5} fill="var(--primary)" />
-        <T x={258} y={145} size={8.5} anchor="middle" fill="var(--on-primary)" bold>Mark as paid</T>
-        <T x={314} y={145} size={8}>Send a reminder</T>
-        <T x={212} y={170} size={7.5}>I can't do this yet</T>
-        <C n={4} x={202} y={66} />
-        <T x={202} y={198} size={8.5} bold>Coming up</T>
-        {[0, 1].map((i) => (
-          <g key={i}>
-            <rect x={202} y={206 + i * 26} width={250} height={20} rx={4} fill="var(--paper)" stroke="var(--line)" />
-            <T x={210} y={219 + i * 26} size={8}>{["Final check with the client", "Be there for the family"][i]}</T>
+        <C n={1} x={12} y={16} />
+        {["Hand over", "Get ready", "On the day"].map((g, c) => (
+          <g key={g}>
+            <T x={112 + c * 78} y={34} size={8.5} fill="var(--ink)" bold>{g}</T>
+            <rect x={112 + c * 78} y={40} width={66} height={1.5} fill={c === 1 ? "var(--gold)" : "var(--line)"} />
           </g>
         ))}
+        {([[0, 0, "Check the deal"], [0, 1, "Tell the team"], [1, 0, "Guest count"], [1, 1, "Collect balance"], [1, 2, "Final check"], [2, 0, "Be there"]] as const).map(([c, r, l]) => (
+          <g key={l}>
+            <rect x={112 + c * 78} y={50 + r * 44} width={66} height={34} rx={5} fill={l === "Collect balance" ? "var(--gold-soft)" : "var(--card)"} stroke={l === "Collect balance" ? "var(--gold)" : "var(--line)"} />
+            <T x={117 + c * 78} y={65 + r * 44} size={7} fill="var(--ink)">{l}</T>
+            <Bar x={117 + c * 78} y={73 + r * 44} w={34} h={4} />
+          </g>
+        ))}
+        {[2, 3, 1].map((r, c) => (
+          <g key={c}>
+            <Box x={112 + c * 78} y={50 + r * 44} w={66} h={20} dash fill="none" />
+            <T x={117 + c * 78} y={63 + r * 44} size={7}>+ Add step</T>
+          </g>
+        ))}
+        <circle cx={178} cy={111} r={3} fill="var(--paper)" stroke="var(--gold)" />
+        <Arrow d="M181 111 L 189 111" />
+        <C n={3} x={112} y={138} />
+        <C n={4} x={184} y={95} />
+        <C n={5} x={334} y={50} />
+        <Box x={346} y={16} w={122} h={248} />
+        <T x={360} y={34} size={7.5} fill="var(--gold-text)" bold>NOW · DUE FRI</T>
+        <T x={356} y={52} fill="var(--ink)" size={10.5} bold>Collect the balance</T>
+        <T x={356} y={67} size={7.5}>Still to collect: ₹1,80,000</T>
+        <Btn x={356} y={78} w={70} label="Mark as paid" primary />
+        <T x={356} y={110} size={7.5}>I can't do this yet</T>
+        {["When it's due", "Who does it", "Waits for"].map((l, i) => (
+          <g key={l}>
+            <T x={356} y={134 + i * 38} size={7.5}>{l}</T>
+            <Box x={356} y={139 + i * 38} w={102} h={18} fill="var(--paper)" r={4} />
+          </g>
+        ))}
+        <C n={2} x={346} y={16} />
       </>
     ),
   },

@@ -498,6 +498,8 @@ Until step 3 is done, Visualize Proposal and RSVP links say they aren't set up, 
 | `server/` | the code behind them: sessions, rate limits, encryption, storage, PDF and Excel rendering, and their tests |
 | `scripts/` | `visualize-setup.mjs`: generates the secrets and hashes staff passwords |
 | `src/components/` | the app frame (`AppShell`), page headers, the landing header (`SiteNav`), Wedding Quest (`Quest`), the checklist, questionnaire form, client portal, guest list, the floor-plan editor and seating board (`LayoutEditor`, `SeatingBoard`, `layout/`), the setup checklist and empty states, expense and advance dialogs, the Excel import dialog, preview, element cards, line editor, totals panel and other UI pieces |
+| `src/eventflow/` | Event Flow as a standalone module (own logic, state, styles and UI; imports nothing from the rest of the app) |
+| `src/integrations/eventflow/` | the only link between Event Flow and Event Bridge: weddings, payments, sign-offs and the step screens |
 | `src/lib/` | the rules, all tested: totals, ₹ formatting, exports and Excel import, quotation references, venues, dashboard figures, events, checklists, CRM, tasks, vendors, questionnaires, portals, guests and RSVP, floor plans and seating, company settings, plans and pricing, expenses and advances, the calendar, Wedding Quest, the Visualize API client and screen-capture handling |
 | `src/state/` | what's kept on this device: proposals, CRM leads, team tasks, vendors, questionnaires, company settings, saved venue plans, expenses (IndexedDB), theme and font |
 | `src/auth/` | allow-listed accounts and the 12-hour session |
