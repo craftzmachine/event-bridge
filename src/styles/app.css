@@ -3906,3 +3906,105 @@ a.dash-today-cell:hover { background: var(--gold-wash); }
   .gm-how-we { grid-template-columns: minmax(0, 1fr); }
   .gm-closing { margin-top: 32px; padding: 34px 18px 30px; }
 }
+
+/* ===== Food Seating (.ft-*): one long table for thirty (LongTable, FoodSeatingPage) =====
+   Fixed --ft-* tones from tokens.css, the same in every theme. The client's save bar is the Experience Collection's
+   (.xc-bar), recoloured here. The name plates sit in a grid of the drawing's seat pitch: half, fifteen seats, half. */
+.ft-client {
+  --xc-paper: var(--ft-floor);
+  --xc-ink: var(--ft-ink);
+  --xc-ink-2: var(--ft-ink-2);
+  --xc-gold: var(--ft-gold);
+  --xc-gold-text: var(--ft-wood);
+  --xc-line: var(--ft-runner);
+  display: flex; flex-direction: column; min-height: calc(100dvh - 66px);
+}
+.ft-client .ft { flex: 1; }
+.ft {
+  display: flex; flex-direction: column; justify-content: center; gap: clamp(20px, 3.4vw, 44px);
+  padding: clamp(24px, 4vw, 56px) clamp(10px, 2vw, 32px);
+  color: var(--ft-ink);
+  background:
+    radial-gradient(60% 22% at 18% 12%, color-mix(in srgb, var(--ft-vein) 60%, transparent), transparent),
+    radial-gradient(46% 18% at 84% 24%, color-mix(in srgb, var(--ft-vein) 50%, transparent), transparent),
+    radial-gradient(60% 20% at 70% 92%, color-mix(in srgb, var(--ft-vein) 65%, transparent), transparent),
+    var(--ft-floor);
+}
+.ft-head { text-align: center; }
+.ft-head h2, .ft-results h2 { margin: 0 0 6px; font: 500 clamp(30px, 3.6vw, 44px) / 1.15 "Cormorant Garamond", Georgia, serif; color: var(--ft-ink); }
+.ft-head p, .ft-results p { margin: 0; font-size: var(--fs-md); line-height: 1.5; color: var(--ft-ink-2); }
+.ft-results .ft-for { margin-bottom: 4px; font-size: var(--fs-sm); color: var(--ft-wood); }
+.ft-hint { margin: 12px var(--gutter) 24px; text-align: center; font-size: var(--fs-sm); color: var(--ink-2); }
+
+.ft-table { container-type: inline-size; display: grid; gap: 8px; width: 100%; max-width: 1760px; margin: 0 auto; }
+.ft-art { display: block; width: 100%; height: auto; overflow: visible; pointer-events: none; }
+.ft-names { display: grid; grid-template-columns: 0.5fr repeat(15, minmax(0, 1fr)) 0.5fr; margin: 0; padding: 0; list-style: none; }
+.ft-names li { position: relative; display: flex; justify-content: center; align-items: center; min-width: 0; min-height: 36px; padding: 0 2px; }
+.ft-names::before { content: ""; } /* the half seat before the first */
+.ft-plate {
+  box-sizing: border-box; width: 100%; min-height: 34px; margin: 0; padding: 4px 3px;
+  border: 1px solid var(--ft-gold); border-radius: 17px;
+  background: var(--ft-plate); color: var(--ft-ink);
+  font: 600 clamp(12px, 1.05cqw, 16px) / 1.2 Inter, system-ui, sans-serif; text-align: center; text-overflow: ellipsis;
+}
+.ft-plate.is-empty { border-style: dashed; background: color-mix(in srgb, var(--ft-plate) 45%, transparent); color: var(--ft-ink-2); font-weight: 400; }
+.ft-plate::placeholder { color: var(--ft-ink-2); font-weight: 400; opacity: 1; }
+span.ft-plate { display: grid; align-content: center; overflow-wrap: anywhere; } /* read-only: a long name wraps and is seen whole */
+.ft-names.is-top:not(:has(input)) li { align-items: flex-end; }
+.ft-names.is-bottom:not(:has(input)) li { align-items: flex-start; }
+input.ft-plate { cursor: text; -webkit-user-select: text; user-select: text; }
+input.ft-plate:hover { background: var(--ft-china); }
+/* while it's being edited the plate opens up, so a long name is seen whole */
+input.ft-plate:focus { position: absolute; z-index: 2; left: 50%; width: 210px; transform: translateX(-50%); border-style: solid; background: var(--ft-china); outline: 2px solid var(--ft-gold); outline-offset: 1px; }
+.ft-names li:first-child input.ft-plate:focus { left: 0; transform: none; }
+.ft-names li:last-child input.ft-plate:focus { left: auto; right: 0; transform: none; }
+
+/* upright: names, table, names side by side; each seat row is as tall as the drawing's pitch */
+.ft-table.is-upright { --ft-row: 48px; grid-template-columns: minmax(0, 220px) auto minmax(0, 220px); justify-content: center; gap: 6px; }
+.is-upright .ft-art { width: auto; height: calc(var(--ft-row) * 16); }
+.is-upright .ft-names { grid-template-columns: minmax(0, 1fr); grid-template-rows: 0.5fr repeat(15, minmax(0, 1fr)) 0.5fr; height: calc(var(--ft-row) * 16); }
+.is-upright .ft-names li { min-height: 0; padding: 0; }
+.is-upright .ft-names li:not(:has(input)) { align-items: center; }
+.is-upright .ft-plate { min-height: 40px; border-radius: 20px; font-size: 14px; }
+.is-upright span.ft-plate { min-height: 36px; padding-block: 0; font-size: 12px; line-height: 1.1; }
+.is-upright input.ft-plate { font-size: 16px; } /* smaller, and iPhones zoom in on focus */
+@supports (field-sizing: content) {
+  input.ft-plate:focus { field-sizing: content; width: auto; min-width: 100%; max-width: 340px; padding-inline: 12px; }
+}
+.is-upright .is-top li input.ft-plate:focus { left: 0; right: auto; transform: none; }
+.is-upright .is-bottom li input.ft-plate:focus { left: auto; right: 0; transform: none; }
+
+.ft-results { justify-content: flex-start; margin-top: 24px; border: 1px solid var(--line); border-radius: var(--r-lg); padding-block: 24px 32px; }
+.ft-results-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 20px; }
+.ft-results h2 { font-size: 28px; }
+.ft-results-tools { display: flex; align-items: center; gap: 12px; }
+.ft-results .btn-ghost { color: var(--ft-ink); border-color: var(--ft-gold); }
+.ft-results .link-btn { color: var(--ft-wood); }
+
+/* the drawing */
+.ft-shade { fill: var(--ft-wood-line); opacity: 0.1; }
+.ft-wood { fill: var(--ft-wood); stroke: var(--ft-wood-line); stroke-width: 1.6; }
+.ft-pad { fill: var(--ft-pad); }
+.ft-pad-line { fill: none; stroke: var(--ft-pad-line); stroke-width: 2; stroke-linecap: round; }
+.ft-cloth { fill: var(--ft-cloth); stroke: var(--ft-ink-2); stroke-width: 1.4; }
+.ft-hem { fill: none; stroke: var(--ft-runner); stroke-width: 1; opacity: 0.6; }
+.ft-runner { fill: var(--ft-runner); }
+.ft-runner-edge { fill: none; stroke: var(--ft-runner-edge); stroke-width: 1; }
+.ft-china { fill: var(--ft-china); stroke: var(--ft-ink-2); stroke-width: 0.6; }
+.ft-rim { fill: none; stroke: var(--ft-gold); stroke-width: 2; }
+.ft-rim.is-inner { stroke-width: 1; opacity: 0.75; }
+.ft-cutlery { fill: none; stroke: var(--ft-silver); stroke-width: 1.8; stroke-linecap: round; }
+.ft-blade { fill: var(--ft-silver); }
+.ft-glass { fill: var(--ft-china); fill-opacity: 0.6; stroke: var(--ft-silver); stroke-width: 0.9; }
+.ft-glass.is-inner { fill: none; opacity: 0.6; }
+.ft-stem { fill: none; stroke: var(--ft-leaf); stroke-width: 1.4; }
+.ft-leaf { fill: var(--ft-leaf); }
+.ft-leaf.is-light { fill: var(--ft-leaf-light); }
+.ft-petal { fill: var(--ft-petal); stroke: var(--ft-runner-edge); stroke-width: 0.5; }
+.ft-petal.is-b { fill: var(--ft-petal-2); }
+.ft-heart { fill: var(--ft-heart); }
+.ft-glow-in { stop-color: var(--ft-flame); stop-opacity: 0.75; }
+.ft-glow-out { stop-color: var(--ft-flame); stop-opacity: 0; }
+.ft-votive { fill: var(--ft-pad); stroke: var(--ft-gold); stroke-width: 1.6; }
+.ft-wax { fill: var(--ft-petal); }
+.ft-flame { fill: var(--ft-heart); }

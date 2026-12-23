@@ -485,6 +485,10 @@ Until step 3 is done, Visualize Proposal and RSVP links say they aren't set up, 
 
 `#/games` (Sales group, and a Dashboard tile) rebuilds the team's brochure *Let the Games Begin* — 31 bridal shower games and activities in five chapters — the same way: an opening band, "six easy picks" with a strip that fills as the client picks from each chapter, a sticky chapter bar with an energy filter, a card per game (How to play folded away), then the brochure's sample cards, two-hour run of show and how-we-run-it notes. Links are share kind `games`, open with the link alone like `experience`, and their picks save and show under **See choices** in the same way. The games live in `public/config/games.json` (no photos: the brochure is drawn with emoji). The staff page and the client's save bar and drawer are shared with the Experience Collection (`src/components/picks/`).
 
+## Food Seating
+
+`#/food-seating` (Weddings group, and a Dashboard tile) sends a client a private link to one long table for 30, fifteen chairs a side, drawn from above with flowers, candles and place settings. The client types a guest's name beside each chair. Links are share kind `food-seating` and open with the link alone, like `experience` and `games`; the names save as the client types, encrypted on the share, and show under **See seating**. On narrow screens the table stands upright. The rules are in `src/lib/foodSeating.ts` (mirrored by `server/foodSeating.ts`) and the drawing in `src/components/food/LongTable.tsx`.
+
 ## Project layout
 
 | Path | What's there |

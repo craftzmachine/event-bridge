@@ -318,6 +318,25 @@ export const HELP: HelpTopic[] = [
     ],
     related: ["visualize", "studio", "games"],
   }),
+  app("food-seating", {
+    summary: "Send a client one long table for 30 and let them type who sits beside whom.",
+    steps: [
+      "Open Food Seating in the sidebar. Preview the table shows it as the client will see it: fifteen chairs on each side, with a name plate beside each. Names typed in the preview aren't saved.",
+      "Under Send & responses, enter the client's name (and their mobile, for WhatsApp) and choose how long the link lasts.",
+      "Create private link gives you the link. It needs no password, so anyone with the link can open it: send it only to the client.",
+      "The client opens the link straight away and types a guest's name beside each chair; Enter goes to the next one. The names save as they go. On a phone the table stands upright, with the names on the left and right.",
+      "Back here, See seating shows the client's table with the names in place, and Copy as text copies them as a numbered list for each side.",
+    ],
+    tips: [
+      "The client can come back and change the names any time while the link is active. Press Refresh to see the latest.",
+      "The link also appears in Visualize Proposal's list, marked SEAT. Revoke ends it and deletes the names, so copy them first.",
+    ],
+    faqs: [
+      { q: "Can I change the number of seats or add a table?", a: "Not yet: it's one long table for 30. For other tables and shapes, use Floor Plans, or a wedding's Seating tab." },
+      { q: "Do the names go into the wedding's guest list?", a: "No. Food Seating stands on its own, so copy the names as text if you need them elsewhere." },
+    ],
+    related: ["layout", "plans", "games"],
+  }),
   app("games", {
     summary: "Send a client the Bridal Shower Games — 31 games and activities in five chapters, laid out like the brochure — and see which ones they pick and what they say.",
     steps: [

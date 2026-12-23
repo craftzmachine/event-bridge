@@ -59,6 +59,28 @@
   --gm-ink: #3a2c27;
   --gm-ink-2: #6b5a52;
   --gm-line: #ebdcd2;
+  /* the food seating table (LongTable): a dressed table on pale marble, the same in every theme */
+  --ft-floor: #fbeee3;
+  --ft-vein: #f3ddcd;
+  --ft-cloth: #fdf4e4;
+  --ft-runner: #ecc896;
+  --ft-runner-edge: #d9ad74;
+  --ft-wood: #875c39;
+  --ft-wood-line: #4f331f;
+  --ft-pad: #d9bd98;
+  --ft-pad-line: #c3a47c;
+  --ft-china: #fffdf9;
+  --ft-gold: #b8894d;
+  --ft-silver: #8b8078;
+  --ft-leaf: #4d6b3a;
+  --ft-leaf-light: #7a9459;
+  --ft-petal: #fff6e0;
+  --ft-petal-2: #f8cfae;
+  --ft-heart: #e5a83b;
+  --ft-flame: #ffd87a;
+  --ft-plate: #fdefd9;
+  --ft-ink: #2a1c12;
+  --ft-ink-2: #6d5442;
 
   --serif: "Cormorant Garamond", Georgia, "Times New Roman", serif;
   --caps: Cinzel, "Trajan Pro", Georgia, serif;

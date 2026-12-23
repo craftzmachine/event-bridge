@@ -26,7 +26,7 @@ export default function ShareResult({ share, password, actions, contact }: { sha
   const { copied, copy } = useCopy();
   const link = shareLink(share.token);
   const number = waNumber(contact);
-  const msg = shareMessages({ client: share.client, company: brand.company, title: share.title, link, password, expires: shortDate(share.expiresAt), things: share.kind === "games" ? "games" : "experiences" });
+  const msg = shareMessages({ client: share.client, company: brand.company, title: share.title, link, password, expires: shortDate(share.expiresAt), ask: share.kind === "food-seating" ? "Type each guest's name beside their chair; the names save as you go." : `Tick the ${share.kind === "games" ? "games" : "experiences"} you'd love and add a note to any of them; your choices save as you go.` });
   return (
     <section className="viz-card viz-result" aria-live="polite">
       <p className="eyebrow">Link ready</p>

@@ -548,6 +548,32 @@ describe("experience collection", () => {
     clock += 3601_000;
   }, 30_000);
 
+  it("shares a food seating table: no password; the client's guest names are cleaned, encrypted and shown to staff", async () => {
+    const form = new FormData();
+    form.set("food-seating", "1");
+    form.set("client", "Ms. Priya Nair");
+    form.set("expiryDays", "30");
+    const staff = await signIn();
+    const s = (await call(shares, "/api/shares", { method: "POST", form, cookie: staff })).body.share;
+    expect(s).toMatchObject({ kind: "food-seating", title: "Food Seating", seats: {} });
+    const seat = (seats: unknown, cookie = viewCookie()) => call(viewAnswers, `/api/view/answers?id=${s.id}`, { method: "POST", json: { seats }, cookie });
+    expect((await seat({ t1: "Arjun" })).status).toBe(401);
+    expect((await open(s.token)).status).toBe(200);
+    const names = { t1: "Arjun", b15: "Aditya" };
+    expect((await seat({ t1: " Arjun ", b15: "Aditya", t16: "Nobody", b2: "" })).body.seats).toEqual(names);
+    expect((await call(viewDoc, `/api/view/doc?id=${s.id}`, { cookie: viewCookie() })).body.seats).toEqual(names);
+    expect(JSON.stringify(await d.kv.get(`share:${s.id}`))).not.toContain("Arjun");
+    const listed = (await call(shares, "/api/shares", { cookie: staff })).body.shares.find((x: { id: string }) => x.id === s.id);
+    expect(listed).toMatchObject({ seats: names, seatsAt: clock });
+    expect(listed.seatsEnc).toBeUndefined();
+    const cookie = viewCookie();
+    await call(shares, `/api/shares?id=${s.id}`, { method: "DELETE", cookie: staff });
+    expect((await seat({ t1: "Late" }, cookie)).status).toBe(410);
+    expect((await open(s.token)).status).toBe(401);
+    // let the hourly sign-in limit reset for the tests after this one
+    clock += 3601_000;
+  }, 30_000);
+
   it("opens only experience links without a password, and never counts that as a failed attempt", async () => {
     const pdf = (await upload(await samplePdf(), "proposal.pdf")).body.share;
     const before = await d.kv.get(`fail:share:${pdf.id}`);
