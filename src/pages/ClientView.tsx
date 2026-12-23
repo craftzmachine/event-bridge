@@ -14,6 +14,8 @@ import type { PortalAnswers, PortalData } from "../lib/portal";
 import type { Picks } from "../lib/experience";
 import ExperienceClient from "../components/experience/ExperienceClient";
 import GamesClient from "../components/games/GamesClient";
+import FoodSeatingClient from "../components/food/FoodSeatingClient";
+import type { Seats } from "../lib/foodSeating";
 
 const COMMENT_MAX = 1000; // the server keeps the first 1,000 characters
 
@@ -22,7 +24,7 @@ interface GridSheet { name: string; cols: number[]; rows: { h?: number; cells: (
 interface Doc {
   client: string;
   title: string;
-  kind: "pdf" | "xlsx" | "page" | "portal" | "experience" | "games";
+  kind: "pdf" | "xlsx" | "page" | "portal" | "experience" | "games" | "food-seating";
   expiresAt: number;
   sessionEndsAt: number;
   pages?: { w: number; h: number }[];
@@ -35,7 +37,16 @@ interface Doc {
   answers?: PortalAnswers;
   /** an Experience Collection link: what the client has ticked and said so far */
   picks?: Picks;
+  /** a Food Seating link: the names typed so far */
+  seats?: Seats;
 }
+
+/** the kinds that open without a password: what the page calls itself, and the line while it's hidden */
+const OPEN_KINDS: Partial<Record<Doc["kind"], { noun: string; hidden: string }>> = {
+  experience: { noun: "collection", hidden: "Collection hidden" },
+  games: { noun: "page", hidden: "Games hidden" },
+  "food-seating": { noun: "seating plan", hidden: "Seating plan hidden" },
+};
 
 type Phase = "link" | "gate" | "loading" | "view" | "gone" | "offline";
 
@@ -335,9 +346,9 @@ function Viewer({ doc, id, logo, company, onSignOut, onFail }: { doc: Doc; id: s
   const [captured, setCaptured] = useState(false);
   const [away, setAway] = useState(false);
   const mobile = useMemo(() => ["android", "ios"].includes(capturePlatform()), []);
-  // the Experience Collection and the shower games open with the link alone: no session to sign out of, and their own wording
-  const experience = doc.kind === "experience" || doc.kind === "games";
-  const noun = doc.kind === "games" ? "page" : experience ? "collection" : "proposal";
+  // the Experience Collection, the shower games and food seating open with the link alone: no session to sign out of, and their own wording
+  const openLink = OPEN_KINDS[doc.kind];
+  const noun = openLink?.noun ?? "proposal";
   const blocked = useCallback((msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(""), 2600);
@@ -354,9 +365,9 @@ function Viewer({ doc, id, logo, company, onSignOut, onFail }: { doc: Doc; id: s
   const endsAt = new Date(doc.sessionEndsAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
   // a client portal carries the proposal page inside it, with the family's to-dos, payments and questionnaires
   const portal = doc.kind === "portal" ? (doc.page as unknown as PortalData) : null;
-  const page = portal ? portal.page : experience ? undefined : doc.page;
+  const page = portal ? portal.page : openLink ? undefined : doc.page;
   return (
-    <div className={`cv-viewer ${captured || away ? "is-shielded" : ""} ${page || experience ? "is-page" : ""} ${experience ? "is-experience" : ""}`} ref={root} data-page-theme={page?.theme}>
+    <div className={`cv-viewer ${captured || away ? "is-shielded" : ""} ${page || openLink ? "is-page" : ""} ${openLink ? "is-experience" : ""}`} ref={root} data-page-theme={page?.theme}>
       <header className="cv-bar">
         <img className="cv-bar-logo" src={logo} alt={company} />
         <div className="cv-bar-title">
@@ -371,13 +382,13 @@ function Viewer({ doc, id, logo, company, onSignOut, onFail }: { doc: Doc; id: s
               <button className="btn-ghost btn-sm" onClick={() => setZoom((z) => Math.min(2, +(z + 0.2).toFixed(1)))} aria-label="Zoom in" disabled={zoom >= 2}>+</button>
             </div>
           )}
-          {!experience && <span className="cv-session hide-phone">View-only · session ends {endsAt}</span>}
-          {!portal && !experience && (
+          {!openLink && <span className="cv-session hide-phone">View-only · session ends {endsAt}</span>}
+          {!portal && !openLink && (
             <button className="btn-ghost btn-sm" onClick={() => document.getElementById("cv-respond")?.scrollIntoView({ behavior: "smooth", block: "end" })}>
               {decision?.kind === "approved" ? "Approved ✓" : "Respond"}
             </button>
           )}
-          {!experience && <button className="btn-primary btn-sm" onClick={onSignOut}>Sign out</button>}
+          {!openLink && <button className="btn-primary btn-sm" onClick={onSignOut}>Sign out</button>}
         </div>
       </header>
 
@@ -388,12 +399,12 @@ function Viewer({ doc, id, logo, company, onSignOut, onFail }: { doc: Doc; id: s
               <PageCanvas key={n} id={id} n={n} w={p.w} h={p.h} total={doc.pages!.length} onFail={onFail} />
             ))}
           </div>
-        ) : experience ? (
-          doc.kind === "games" ? (
-            <GamesClient id={id} client={doc.client} initial={doc.picks ?? {}} onFail={onFail} />
-          ) : (
-            <ExperienceClient id={id} client={doc.client} initial={doc.picks ?? {}} onFail={onFail} />
-          )
+        ) : doc.kind === "experience" ? (
+          <ExperienceClient id={id} client={doc.client} initial={doc.picks ?? {}} onFail={onFail} />
+        ) : doc.kind === "games" ? (
+          <GamesClient id={id} client={doc.client} initial={doc.picks ?? {}} onFail={onFail} />
+        ) : doc.kind === "food-seating" ? (
+          <FoodSeatingClient id={id} initial={doc.seats ?? {}} onFail={onFail} />
         ) : portal ? (
           <ClientPortal
             id={id}
@@ -425,8 +436,8 @@ function Viewer({ doc, id, logo, company, onSignOut, onFail }: { doc: Doc; id: s
             <SheetView s={doc.grid.sheets[sheet]} />
           </>
         ) : null}
-        {!experience && <Watermark text={`${doc.client} · Confidential`} />}
-        {!portal && !experience && <Respond id={id} decision={decision} onAnswered={setDecision} onFail={onFail} />}
+        {!openLink && <Watermark text={`${doc.client} · Confidential`} />}
+        {!portal && !openLink && <Respond id={id} decision={decision} onAnswered={setDecision} onFail={onFail} />}
       </main>
       {toast && <p className="cv-toast" role="status">{toast}</p>}
       {captured && (
@@ -444,7 +455,7 @@ function Viewer({ doc, id, logo, company, onSignOut, onFail }: { doc: Doc; id: s
       )}
       {away && !captured && (
         <div className="cv-away" aria-live="polite">
-          <strong>{doc.kind === "games" ? "Games hidden" : experience ? "Collection hidden" : "Proposal hidden"}</strong>
+          <strong>{openLink?.hidden ?? "Proposal hidden"}</strong>
           <span>{mobile ? "It reappears when you return to this page." : "It reappears when this window is active again — click here to continue."}</span>
         </div>
       )}

@@ -1,6 +1,6 @@
 // The signed-in apps: the sidebar lists them in groups (APP_GROUPS), and the Dashboard shows them as tiles.
-export type NavId = "dashboard" | "events" | "flow" | "guests" | "invites" | "plans" | "studio" | "crm" | "tasks" | "vendors" | "questionnaires" | "portal" | "expenses" | "venues" | "visualize" | "experience" | "games" | "help" | "settings";
-export type IconName = "home" | "calendar" | "file" | "wallet" | "pin" | "eye" | "users" | "check" | "book" | "list" | "heart" | "help" | "settings" | "seats" | "plan" | "mail" | "flow" | "sparkle" | "party";
+export type NavId = "dashboard" | "events" | "flow" | "guests" | "invites" | "plans" | "studio" | "crm" | "tasks" | "vendors" | "questionnaires" | "portal" | "expenses" | "venues" | "visualize" | "experience" | "games" | "food-seating" | "help" | "settings";
+export type IconName = "home" | "calendar" | "file" | "wallet" | "pin" | "eye" | "users" | "check" | "book" | "list" | "heart" | "help" | "settings" | "seats" | "plan" | "mail" | "flow" | "sparkle" | "party" | "table";
 
 export interface AppItem {
   id: Exclude<NavId, "dashboard" | "help" | "settings">;
@@ -16,6 +16,7 @@ export const APPS: AppItem[] = [
   { id: "guests", label: "Guests & Seating", description: "Guest lists, RSVP links, floor plans and seating for every wedding", href: "#/guests", icon: "seats" },
   { id: "invites", label: "RSVP Maker", description: "Design each wedding's invitation and send everyone their RSVP link", href: "#/invites", icon: "mail" },
   { id: "plans", label: "Floor Plans", description: "Venue layouts, seating and chair counts that aren't tied to a wedding", href: "#/plans", icon: "plan" },
+  { id: "food-seating", label: "Food Seating", description: "One long table for 30: clients type who sits where", href: "#/food-seating", icon: "table" },
   { id: "flow", label: "Event Flow", description: "Your next step for every wedding you sold, from booking to thank-you", href: "#/flow", icon: "flow" },
   { id: "studio", label: "Proposal Studio", description: "Build, price and send proposals", href: "#/studio", icon: "file" },
   { id: "crm", label: "CRM", description: "Enquiries from first message to booking, and your clients", href: "#/crm", icon: "users" },
@@ -32,7 +33,7 @@ export const APPS: AppItem[] = [
 
 /** the sidebar's groups, in order; every app appears in exactly one (nav.test.ts) */
 export const APP_GROUPS: { label: string; apps: AppItem["id"][] }[] = [
-  { label: "Weddings", apps: ["events", "guests", "invites", "plans"] },
+  { label: "Weddings", apps: ["events", "guests", "invites", "plans", "food-seating"] },
   { label: "Sales", apps: ["studio", "flow", "crm", "portal", "visualize", "experience", "games"] },
   { label: "Operations", apps: ["tasks", "vendors", "questionnaires", "expenses", "venues"] },
 ];

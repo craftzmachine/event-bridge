@@ -8,11 +8,18 @@ import { packPage, packPdf, packXlsx, unpack } from "./bundle.js";
 import { validatePage } from "./page.js";
 import { ANSWERS_MAX_BYTES, cleanAnswers, portalQuestions, validatePortal, type Answers } from "./portal.js";
 import { PICKS_MAX_BYTES, cleanPicks, experienceBundle, type Picks } from "./experience.js";
+import { cleanSeats, foodSeatingBundle, type Seats } from "./foodSeating.js";
 
-/** an uploaded PDF or Excel file, a proposal shared as a web page, a family's client portal, the Experience Collection or the shower games */
-export type ShareKind = FileKind | "page" | "portal" | "experience" | "games";
+/** an uploaded PDF or Excel file, a proposal shared as a web page, a family's client portal, the Experience Collection, the shower games or a food seating table */
+export type ShareKind = FileKind | "page" | "portal" | "experience" | "games" | "food-seating";
 /** kinds the client picks from (the Experience Collection, the shower games): open links whose picks are saved */
 const hasPicks = (k: ShareKind) => k === "experience" || k === "games";
+/** pages that are part of the site, open with the link alone: the form field (the kind) that asks for one, its name and what's stored */
+const OPEN_SHARES: { kind: ShareKind; name: string; marker: () => Record<string, unknown> }[] = [
+  { kind: "games", name: "Bridal Shower Games", marker: () => ({ games: 1 }) },
+  { kind: "experience", name: "Experience Collection", marker: experienceBundle },
+  { kind: "food-seating", name: "Food Seating", marker: foodSeatingBundle },
+];
 import { renderPdf } from "./render/pdf.js";
 import { renderXlsx } from "./render/xlsx.js";
 
@@ -56,6 +63,9 @@ export interface ShareRecord {
   /** an Experience Collection share's picks and comments, encrypted JSON of Picks; replaced whole on each save */
   picksEnc?: string;
   picksAt?: number;
+  /** a Food Seating share's guest names, encrypted JSON of Seats; replaced whole on each save */
+  seatsEnc?: string;
+  seatsAt?: number;
 }
 
 export type PortalAnswers = Record<string, { answers: Answers; at: number }>;
@@ -159,14 +169,24 @@ function readPicks(d: Deps, r: ShareRecord): Picks {
   }
 }
 
+function readSeats(d: Deps, r: ShareRecord): Seats {
+  if (!r.seatsEnc) return {};
+  try {
+    return JSON.parse(decrypt(d.env.fileKey, Buffer.from(r.seatsEnc, "base64")).toString()) as Seats;
+  } catch {
+    return {};
+  }
+}
+
 function forStaff(d: Deps, r: ShareRecord) {
-  const { tokenHash: _hash, tokenEnc, passwordHash: _pw, answersEnc: _answers, picksEnc: _picks, ...rest } = r;
+  const { tokenHash: _hash, tokenEnc, passwordHash: _pw, answersEnc: _answers, picksEnc: _picks, seatsEnc: _seats, ...rest } = r;
   return {
     ...rest,
     token: decrypt(d.env.fileKey, Buffer.from(tokenEnc, "base64")).toString(),
     expired: r.expiresAt <= d.now(),
     ...(r.kind === "portal" ? { answers: readAnswers(d, r) } : {}),
     ...(hasPicks(r.kind) ? { picks: readPicks(d, r) } : {}),
+    ...(r.kind === "food-seating" ? { seats: readSeats(d, r) } : {}),
   };
 }
 
@@ -228,18 +248,17 @@ export async function shares(req: Request, d: Deps) {
   // a web page share sends the proposal snapshot as a "page" field instead of a file; a portal, a "portal" field
   const pageText = form.get("page");
   const portalText = form.get("portal");
-  // the Experience Collection and the shower games are static on the site, so their shares carry only a marker
-  const isGames = !(file instanceof File) && form.get("games") !== null;
-  const isExperience = !(file instanceof File) && (isGames || form.get("experience") !== null);
-  const isPortal = !(file instanceof File) && !isExperience && typeof portalText === "string";
-  const isPage = !(file instanceof File) && !isExperience && !isPortal && typeof pageText === "string";
+  // the Experience Collection, the shower games and the food seating table are part of the site, so their shares carry only a marker
+  const open = file instanceof File ? undefined : OPEN_SHARES.find((x) => form.get(x.kind) !== null);
+  const isPortal = !(file instanceof File) && !open && typeof portalText === "string";
+  const isPage = !(file instanceof File) && !open && !isPortal && typeof pageText === "string";
   const client = String(form.get("client") ?? "").trim().slice(0, 120);
   const password = String(form.get("password") ?? "");
   const days = Number(form.get("expiryDays"));
-  if (!(file instanceof File) && !isPage && !isPortal && !isExperience) throw new HttpError(400, "Choose a PDF or Excel file to share.");
+  if (!(file instanceof File) && !isPage && !isPortal && !open) throw new HttpError(400, "Choose a PDF or Excel file to share.");
   if (!client) throw new HttpError(400, "Enter the client's name.");
-  // the Experience Collection opens with the link alone; every other kind needs a password
-  if (!isExperience && (password.length < 8 || password.length > 128)) throw new HttpError(400, "The password must be 8–128 characters.");
+  // the open kinds need only the link; every other kind needs a password
+  if (!open && (password.length < 8 || password.length > 128)) throw new HttpError(400, "The password must be 8–128 characters.");
   if (!EXPIRY_DAYS.includes(days as (typeof EXPIRY_DAYS)[number])) throw new HttpError(400, "Choose how long the link stays active.");
   // an opaque id from the browser's proposal list; anything unexpected is simply not stored
   const proposalId = String(form.get("proposalId") ?? "");
@@ -250,12 +269,12 @@ export async function shares(req: Request, d: Deps) {
   let kind: ShareKind;
   let fileName: string;
   let counts: Pick<ShareRecord, "pages" | "sheets"> = {};
-  if (isExperience) {
-    const marker = isGames ? { games: 1 } : experienceBundle();
+  if (open) {
+    const marker = open.marker();
     data = Buffer.from(JSON.stringify(marker));
     bundle = packPage(marker);
-    kind = isGames ? "games" : "experience";
-    fileName = isGames ? "Bridal Shower Games" : "Experience Collection";
+    kind = open.kind;
+    fileName = open.name;
   } else if (isPortal) {
     const check = validatePortal(portalText as string);
     if ("error" in check) throw new HttpError(415, check.error);
@@ -288,7 +307,7 @@ export async function shares(req: Request, d: Deps) {
       counts = { sheets: grid.sheets.length };
     }
   }
-  const title = (String(form.get("title") ?? "").trim() || (isExperience ? fileName : isPortal ? "Your wedding" : isPage ? "Proposal" : fileName.replace(/\.[^.]+$/, ""))).slice(0, 160);
+  const title = (String(form.get("title") ?? "").trim() || (open ? fileName : isPortal ? "Your wedding" : isPage ? "Proposal" : fileName.replace(/\.[^.]+$/, ""))).slice(0, 160);
 
   const id = randomId();
   const token = randomToken();
@@ -307,7 +326,7 @@ export async function shares(req: Request, d: Deps) {
     size: data.length,
     ...counts,
     // an open link still gets a hash, of a random secret nobody knows, so a password can never unlock it
-    passwordHash: await hashPassword(isExperience ? randomToken() : password),
+    passwordHash: await hashPassword(open ? randomToken() : password),
     createdAt: now,
     expiresAt: now + ttl * 1000,
     createdBy: email,
@@ -325,7 +344,7 @@ export async function shares(req: Request, d: Deps) {
 const DENIED = "That password doesn't match this proposal link, or the link is no longer active.";
 
 /** Kinds anyone with the link may open, without a password. */
-const isOpenKind = hasPicks;
+const isOpenKind = (k: ShareKind) => OPEN_SHARES.some((x) => x.kind === k);
 
 export async function unlock(req: Request, d: Deps) {
   assertMethod(req, "POST");
@@ -415,6 +434,7 @@ export async function viewDoc(req: Request, d: Deps) {
     decision: r.decision ?? null,
     ...(r.kind === "portal" ? { answers: readAnswers(d, r) } : {}),
     ...(hasPicks(r.kind) ? { picks: readPicks(d, r) } : {}),
+    ...(r.kind === "food-seating" ? { seats: readSeats(d, r) } : {}),
     ...(h.kind === "pdf" ? { pages: h.pages.map(({ w, h: ht }) => ({ w, h: ht })) } : h.kind === "xlsx" ? { grid: h.grid } : { page: h.page }),
   });
 }
@@ -456,6 +476,7 @@ export async function viewAnswers(req: Request, d: Deps) {
   assertSameOrigin(req);
   const { r, bundle } = await viewable(req, d);
   if (hasPicks(r.kind)) return savePicks(req, d, r);
+  if (r.kind === "food-seating") return saveSeats(req, d, r);
   await ipLimit(d, req, "answers");
   if (r.kind !== "portal" || bundle.header.kind !== "page") throw new HttpError(404, "This link doesn't take answers.");
   const body = await readJson<{ questionnaire?: unknown; answers?: unknown }>(req);
@@ -491,6 +512,19 @@ async function savePicks(req: Request, d: Deps, r: ShareRecord) {
   const latest = (await d.kv.get<ShareRecord>(shareKey(r.id))) ?? r;
   await d.kv.set(shareKey(r.id), { ...latest, picksEnc: encrypt(d.env.fileKey, Buffer.from(text)).toString("base64"), picksAt: at });
   return json(200, { picks, at });
+}
+
+/** The guest names at a Food Seating table, sent whole; they replace what was saved. Same checks and limit as savePicks. */
+async function saveSeats(req: Request, d: Deps, r: ShareRecord) {
+  await ipLimit(d, req, "picks", PICK_SAVES);
+  const body = await readJson<{ seats?: unknown }>(req);
+  // at most thirty names of forty characters, so there's no size left to check
+  const seats = cleanSeats(body.seats);
+  const at = d.now();
+  // re-read just before writing, so a view in between isn't lost
+  const latest = (await d.kv.get<ShareRecord>(shareKey(r.id))) ?? r;
+  await d.kv.set(shareKey(r.id), { ...latest, seatsEnc: encrypt(d.env.fileKey, Buffer.from(JSON.stringify(seats))).toString("base64"), seatsAt: at });
+  return json(200, { seats, at });
 }
 
 export async function viewLock(req: Request, d: Deps) {

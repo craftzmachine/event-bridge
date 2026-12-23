@@ -26,6 +26,7 @@ The sidebar groups the apps the same way.
 | [Event Flow](20-event-flow.md) | The salesperson's next step for every wedding, from booking to thank-you |
 | [Experience Collection](21-experience-collection.md) | Send clients the brochure of live counters and see what they choose |
 | [Shower Games](22-shower-games.md) | Send clients the bridal shower games and see which they pick |
+| [Food Seating](23-food-seating.md) | Send clients one long table for 30 and see who sits where |
 
 ### Sales
 | Guide | What it's for |
