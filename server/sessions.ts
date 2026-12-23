@@ -12,7 +12,8 @@ export const VIEW_IDLE = 30 * 60;
 export const VIEW_MAX = 2 * 3600;
 
 interface StaffSession { email: string }
-export interface ViewSession { shareId: string; startedAt: number }
+/** guest: opened with a food seating table's guest link, which only looks up seats */
+export interface ViewSession { shareId: string; startedAt: number; guest?: boolean }
 
 const staffKey = (d: Deps, id: string) => `staff:s:${keyedHash(d.env.sessionSecret, id)}`;
 const viewKey = (d: Deps, id: string) => `view:s:${keyedHash(d.env.sessionSecret, id)}`;
@@ -43,9 +44,9 @@ export async function endStaffSession(req: Request, d: Deps) {
   return clearCookie(req, STAFF_COOKIE, STAFF_PATH);
 }
 
-export async function startViewSession(req: Request, d: Deps, shareId: string) {
+export async function startViewSession(req: Request, d: Deps, shareId: string, guest = false) {
   const id = randomToken();
-  await d.kv.set(viewKey(d, id), { shareId, startedAt: d.now() } satisfies ViewSession, VIEW_IDLE);
+  await d.kv.set(viewKey(d, id), { shareId, startedAt: d.now(), ...(guest ? { guest } : {}) } satisfies ViewSession, VIEW_IDLE);
   return setCookie(req, VIEW_COOKIE, id, VIEW_PATH, VIEW_MAX);
 }
 

@@ -41,7 +41,7 @@ export const DRAPES = ["#fbf6ee", "#f3dfc0", "#f3d9df", "#d8e4d0", "#3b2d52", "#
 export const CARPETS = ["#8a2f2b", "#5a1f3c", "#2f3b5c", "#3e5236", "#b08a4f", "#d8cfc2"];
 export const UPLIGHTS = ["#ffb36b", "#ff4fa3", "#7a4cff", "#2fb7ff", "#4fd18b", "#ff3b30", "#ffffff"];
 
-export const DEFAULT_DECOR: Required<Omit<Decor3D, "uplight" | "timeOfDay">> = {
+export const DEFAULT_DECOR: Required<Omit<Decor3D, "uplight" | "timeOfDay" | "runner">> = {
   mood: "golden", stringLights: "warm", linen: LINENS[0], chair: "gold", flowers: "blush", drape: DRAPES[0], carpet: CARPETS[0], floor: "stone", danceLights: false,
 };
 
@@ -50,6 +50,8 @@ const hex = (v: unknown, d: string) => (typeof v === "string" && HEX.test(v) ? v
 
 export interface DecorPaints {
   linen: string;
+  /** a runner's cloth colour; undefined is the metallic gold */
+  runner?: string;
   drape: string;
   carpet: string;
   floral: string;
@@ -70,6 +72,7 @@ export function decorPaints(d: Decor3D | undefined): DecorPaints {
   const fl = FLOWERS.find((f) => f.id === x.flowers) ?? FLOWERS[0];
   return {
     linen: hex(x.linen, DEFAULT_DECOR.linen),
+    ...(typeof x.runner === "string" && HEX.test(x.runner) ? { runner: x.runner.toLowerCase() } : {}),
     drape: hex(x.drape, DEFAULT_DECOR.drape),
     carpet: hex(x.carpet, DEFAULT_DECOR.carpet),
     floral: fl.floral,

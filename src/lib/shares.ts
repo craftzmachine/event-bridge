@@ -1,4 +1,5 @@
 // Shared by the Visualize Proposal page and "Share with client" in the Builder.
+import type { TableDesign } from "./foodSeating";
 
 /** Mirrors server/visualize.ts `forStaff`: what staff may see of a share. */
 export interface Share {
@@ -31,6 +32,9 @@ export interface Share {
   /** a Food Seating link: the guest names by seat, and when the client last saved */
   seats?: Record<string, string>;
   seatsAt?: number;
+  /** a Food Seating link: the table staff designed (read it with cleanDesign), and the token of its guests' link once made */
+  design?: TableDesign;
+  guestToken?: string;
 }
 
 /** the short badge and the one-line description of a share's kind, for share lists */

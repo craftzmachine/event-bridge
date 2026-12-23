@@ -8,7 +8,7 @@ import { packPage, packPdf, packXlsx, unpack } from "./bundle.js";
 import { validatePage } from "./page.js";
 import { ANSWERS_MAX_BYTES, cleanAnswers, portalQuestions, validatePortal, type Answers } from "./portal.js";
 import { PICKS_MAX_BYTES, cleanPicks, experienceBundle, type Picks } from "./experience.js";
-import { cleanSeats, foodSeatingBundle, type Seats } from "./foodSeating.js";
+import { cleanDesign, cleanSeats, findSeats, foodSeatingBundle, type Seats, type TableDesign } from "./foodSeating.js";
 
 /** an uploaded PDF or Excel file, a proposal shared as a web page, a family's client portal, the Experience Collection, the shower games or a food seating table */
 export type ShareKind = FileKind | "page" | "portal" | "experience" | "games" | "food-seating";
@@ -28,8 +28,10 @@ const UNLOCK_FAILS = 5;
 const UNLOCK_LOCK = 15 * 60;
 const IP_WINDOW = 3600;
 const IP_ATTEMPTS = 30;
-/** opening a password-free (Experience Collection) link: generous, since every visit opens a session */
-const OPEN_ATTEMPTS = 120;
+/** opening a password-free link: generous, since every visit opens a session and a venue's guests share one network */
+const OPEN_ATTEMPTS = 400;
+/** guests looking up their seat, for the same reason */
+const FINDS = 900;
 const STAFF_FAILS = 5;
 const STAFF_LOCK = 15 * 60;
 const UPLOADS_PER_HOUR = 30;
@@ -66,6 +68,10 @@ export interface ShareRecord {
   /** a Food Seating share's guest names, encrypted JSON of Seats; replaced whole on each save */
   seatsEnc?: string;
   seatsAt?: number;
+  /** a Food Seating share's table as staff designed it; none means the default table */
+  design?: TableDesign;
+  /** a Food Seating share's second link, for guests to look up their own seat; encrypted, made when staff ask for it */
+  guestTokenEnc?: string;
 }
 
 export type PortalAnswers = Record<string, { answers: Answers; at: number }>;
@@ -169,24 +175,27 @@ function readPicks(d: Deps, r: ShareRecord): Picks {
   }
 }
 
+/** the names at the table as it's designed now (names at chairs a smaller table lost stay stored until the next save) */
 function readSeats(d: Deps, r: ShareRecord): Seats {
   if (!r.seatsEnc) return {};
   try {
-    return JSON.parse(decrypt(d.env.fileKey, Buffer.from(r.seatsEnc, "base64")).toString()) as Seats;
+    return cleanSeats(JSON.parse(decrypt(d.env.fileKey, Buffer.from(r.seatsEnc, "base64")).toString()), cleanDesign(r.design));
   } catch {
     return {};
   }
 }
 
+const guestToken = (d: Deps, r: ShareRecord) => (r.guestTokenEnc ? decrypt(d.env.fileKey, Buffer.from(r.guestTokenEnc, "base64")).toString() : undefined);
+
 function forStaff(d: Deps, r: ShareRecord) {
-  const { tokenHash: _hash, tokenEnc, passwordHash: _pw, answersEnc: _answers, picksEnc: _picks, seatsEnc: _seats, ...rest } = r;
+  const { tokenHash: _hash, tokenEnc, passwordHash: _pw, answersEnc: _answers, picksEnc: _picks, seatsEnc: _seats, guestTokenEnc: _guest, ...rest } = r;
   return {
     ...rest,
     token: decrypt(d.env.fileKey, Buffer.from(tokenEnc, "base64")).toString(),
     expired: r.expiresAt <= d.now(),
     ...(r.kind === "portal" ? { answers: readAnswers(d, r) } : {}),
     ...(hasPicks(r.kind) ? { picks: readPicks(d, r) } : {}),
-    ...(r.kind === "food-seating" ? { seats: readSeats(d, r) } : {}),
+    ...(r.kind === "food-seating" ? { seats: readSeats(d, r), design: cleanDesign(r.design), guestToken: guestToken(d, r) } : {}),
   };
 }
 
@@ -208,7 +217,8 @@ export async function shares(req: Request, d: Deps) {
     const r = await d.kv.get<ShareRecord>(shareKey(id));
     if (r) {
       const token = decrypt(d.env.fileKey, Buffer.from(r.tokenEnc, "base64")).toString();
-      await d.kv.del(shareKey(id), tokenKey(d, token));
+      const guest = guestToken(d, r);
+      await d.kv.del(shareKey(id), tokenKey(d, token), ...(guest ? [tokenKey(d, guest)] : []));
       await d.files.del([filePath(id, "original"), filePath(id, "view")]);
       dropBundle(id);
     }
@@ -225,10 +235,12 @@ export async function shares(req: Request, d: Deps) {
     throw new HttpError(400, "The upload didn't arrive complete. Please try again.");
   }
 
-  // PUT: refresh a client portal's contents, keeping its link, password, answers and the client's decision
+  // PUT: change a food seating table's design, or make its guest link; or
+  // refresh a client portal's contents, keeping its link, password, answers and the client's decision
   if (req.method === "PUT") {
     const id = new URL(req.url).searchParams.get("id");
     const r = isId(id) ? await d.kv.get<ShareRecord>(shareKey(id)) : null;
+    if (r?.kind === "food-seating") return updateTable(d, r, form);
     if (!r || r.kind !== "portal") throw new HttpError(404, "That portal no longer exists. Create a new one.");
     const check = validatePortal(String(form.get("portal") ?? ""));
     if ("error" in check) throw new HttpError(415, check.error);
@@ -332,6 +344,7 @@ export async function shares(req: Request, d: Deps) {
     createdBy: email,
     views: 0,
     ...linked,
+    ...(kind === "food-seating" ? { design: cleanDesign(parseJson(form.get("design"))) } : {}),
   };
   await d.kv.set(shareKey(id), record);
   await d.kv.set(tokenKey(d, token), id, ttl);
@@ -339,9 +352,39 @@ export async function shares(req: Request, d: Deps) {
   return json(201, { share: forStaff(d, record) });
 }
 
+function parseJson(x: unknown): unknown {
+  try {
+    return typeof x === "string" && x.length < 4000 ? JSON.parse(x) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Staff change a sent table's design (the link and the names stay), or ask for its guest link, made once. */
+async function updateTable(d: Deps, r: ShareRecord, form: FormData) {
+  if (r.expiresAt <= d.now()) throw new HttpError(410, "That link has expired. Create a new one.");
+  const design = parseJson(form.get("design"));
+  const wantsGuest = form.get("guest") !== null;
+  if (!design && !wantsGuest) throw new HttpError(400, "Nothing to change.");
+  const token = wantsGuest && !r.guestTokenEnc ? randomToken() : undefined;
+  // re-read just before writing, so a name saved in between isn't lost
+  const latest = (await d.kv.get<ShareRecord>(shareKey(r.id))) ?? r;
+  const next: ShareRecord = {
+    ...latest,
+    ...(design ? { design: cleanDesign(design) } : {}),
+    ...(token && !latest.guestTokenEnc ? { guestTokenEnc: encrypt(d.env.fileKey, Buffer.from(token)).toString("base64") } : {}),
+  };
+  if (token && !latest.guestTokenEnc) await d.kv.set(tokenKey(d, token), `${GUEST}${r.id}`, Math.ceil((r.expiresAt - d.now()) / 1000));
+  await d.kv.set(shareKey(r.id), next);
+  return json(200, { share: forStaff(d, next) });
+}
+
 // ---- client viewing ------------------------------------------------------------------
 
 const DENIED = "That password doesn't match this proposal link, or the link is no longer active.";
+
+/** marks a link token that opens a food seating table for a guest, not for the client */
+const GUEST = "guest:";
 
 /** Kinds anyone with the link may open, without a password. */
 const isOpenKind = (k: ShareKind) => OPEN_SHARES.some((x) => x.kind === k);
@@ -381,9 +424,13 @@ export async function unlock(req: Request, d: Deps) {
  */
 async function openLink(req: Request, d: Deps, token: unknown) {
   await ipLimit(d, req, "open", OPEN_ATTEMPTS);
-  const id = isToken(token) ? await d.kv.get<string>(tokenKey(d, token as string)) : null;
+  const found = isToken(token) ? await d.kv.get<string>(tokenKey(d, token as string)) : null;
+  const guest = !!found?.startsWith(GUEST);
+  const id = guest ? found!.slice(GUEST.length) : found;
   const r = id ? await d.kv.get<ShareRecord>(shareKey(id)) : null;
   if (!r || !isOpenKind(r.kind) || r.expiresAt <= d.now()) throw new HttpError(401, "This link needs a password.", { reason: "password" });
+  // a guest looking up their seat isn't the client opening the link, so it doesn't count as a view
+  if (guest) return json(200, { id: r.id, guest: true }, { "Set-Cookie": await startViewSession(req, d, r.id, true) });
   await d.kv.set(shareKey(r.id), { ...r, views: r.views + 1, lastViewedAt: d.now() });
   return json(200, { id: r.id }, { "Set-Cookie": await startViewSession(req, d, r.id) });
 }
@@ -394,19 +441,23 @@ const dropBundle = (id: string) => {
   for (const k of bundleCache.keys()) if (k.startsWith(`${id}:`)) bundleCache.delete(k);
 };
 
-/** The share this viewer session may see right now: bound to that share, not expired, not revoked. */
-async function liveShare(req: Request, d: Deps) {
+/**
+ * The share this viewer session may see right now: bound to that share, not expired, not revoked. A guest's session
+ * (Find my seat) is refused like a lost one, except where the caller says guests may come in.
+ */
+async function liveShare(req: Request, d: Deps, guests = false) {
   const id = new URL(req.url).searchParams.get("id");
   if (!isId(id)) throw new HttpError(404, "This proposal link isn't valid.");
   const session = await requireViewer(req, d, id);
+  if (session.guest && !guests) throw new HttpError(401, "This link only looks up seats.", { reason: "session" });
   const r = await d.kv.get<ShareRecord>(shareKey(id));
   if (!r) throw new HttpError(410, "This proposal is no longer available.", { reason: "gone" });
   if (r.expiresAt <= d.now()) throw new HttpError(410, "This proposal link has expired. Ask your planner for a new one.", { reason: "expired" });
   return { id, r, session };
 }
 
-async function viewable(req: Request, d: Deps) {
-  const { id, r, session } = await liveShare(req, d);
+async function viewable(req: Request, d: Deps, guests = false) {
+  const { id, r, session } = await liveShare(req, d, guests);
   // keyed by version too: a portal refreshed through another instance has a newer updatedAt, so this one reloads it
   const key = `${id}:${r.updatedAt ?? 0}:${r.size ?? 0}`;
   let data = bundleCache.get(key);
@@ -423,8 +474,11 @@ async function viewable(req: Request, d: Deps) {
 
 export async function viewDoc(req: Request, d: Deps) {
   assertMethod(req, "GET");
-  const { r, session, bundle } = await viewable(req, d);
+  const { r, session, bundle } = await viewable(req, d, true);
   const h = bundle.header;
+  // a guest gets the table to find their chair at, and never the names
+  if (session.guest)
+    return json(200, { guest: true, title: r.title, kind: r.kind, expiresAt: r.expiresAt, sessionEndsAt: Math.min(session.endsAt, r.expiresAt), design: cleanDesign(r.design) });
   return json(200, {
     client: r.client,
     title: r.title,
@@ -434,7 +488,7 @@ export async function viewDoc(req: Request, d: Deps) {
     decision: r.decision ?? null,
     ...(r.kind === "portal" ? { answers: readAnswers(d, r) } : {}),
     ...(hasPicks(r.kind) ? { picks: readPicks(d, r) } : {}),
-    ...(r.kind === "food-seating" ? { seats: readSeats(d, r) } : {}),
+    ...(r.kind === "food-seating" ? { seats: readSeats(d, r), design: cleanDesign(r.design) } : {}),
     ...(h.kind === "pdf" ? { pages: h.pages.map(({ w, h: ht }) => ({ w, h: ht })) } : h.kind === "xlsx" ? { grid: h.grid } : { page: h.page }),
   });
 }
@@ -474,7 +528,8 @@ export async function viewRespond(req: Request, d: Deps) {
 export async function viewAnswers(req: Request, d: Deps) {
   assertMethod(req, "POST");
   assertSameOrigin(req);
-  const { r, bundle } = await viewable(req, d);
+  const { r, session, bundle } = await viewable(req, d, true);
+  if (session.guest) return findSeat(req, d, r);
   if (hasPicks(r.kind)) return savePicks(req, d, r);
   if (r.kind === "food-seating") return saveSeats(req, d, r);
   await ipLimit(d, req, "answers");
@@ -514,15 +569,23 @@ async function savePicks(req: Request, d: Deps, r: ShareRecord) {
   return json(200, { picks, at });
 }
 
+/** A guest looks up their own seat: only the matching guests and the people beside them, never the list. */
+async function findSeat(req: Request, d: Deps, r: ShareRecord) {
+  await ipLimit(d, req, "find", FINDS);
+  const body = await readJson<{ find?: unknown }>(req);
+  if (typeof body.find !== "string") throw new HttpError(401, "This link only looks up seats.", { reason: "session" });
+  return json(200, { found: findSeats(readSeats(d, r), cleanDesign(r.design), body.find) });
+}
+
 /** The guest names at a Food Seating table, sent whole; they replace what was saved. Same checks and limit as savePicks. */
 async function saveSeats(req: Request, d: Deps, r: ShareRecord) {
   await ipLimit(d, req, "picks", PICK_SAVES);
   const body = await readJson<{ seats?: unknown }>(req);
-  // at most thirty names of forty characters, so there's no size left to check
-  const seats = cleanSeats(body.seats);
   const at = d.now();
-  // re-read just before writing, so a view in between isn't lost
+  // re-read just before writing, so a view or a design change in between isn't lost
   const latest = (await d.kv.get<ShareRecord>(shareKey(r.id))) ?? r;
+  // at most sixty names of forty characters, so there's no size left to check
+  const seats = cleanSeats(body.seats, cleanDesign(latest.design));
   await d.kv.set(shareKey(r.id), { ...latest, seatsEnc: encrypt(d.env.fileKey, Buffer.from(JSON.stringify(seats))).toString("base64"), seatsAt: at });
   return json(200, { seats, at });
 }
