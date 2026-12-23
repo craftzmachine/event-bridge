@@ -7,10 +7,10 @@ import {
   CARPETS, CHAIRS, DECOR_PRESETS, DRAPES, FLOORS, FLOWERS, LINENS, MOODS, UPLIGHTS, moodLights, moodTime, presetOf, surpriseDecor,
 } from "../../lib/decor3d";
 
-const chip = (on: boolean) =>
+export const chip = (on: boolean) =>
   `rounded-sm border border-solid px-2.5 py-1 text-xs ${on ? "border-gold bg-gold-soft text-ink" : "border-line bg-card text-ink-2"}`;
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
+export function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="grid gap-1.5">
       <span className="text-xs text-stone">{label}</span>
@@ -19,7 +19,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-function Swatches({ label, value, options, onPick }: { label: string; value: string | undefined; options: string[]; onPick: (v: string) => void }) {
+export function Swatches({ label, value, options, onPick }: { label: string; value: string | undefined; options: string[]; onPick: (v: string) => void }) {
   return (
     <Row label={label}>
       {options.map((c) => (

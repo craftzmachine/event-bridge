@@ -30,7 +30,12 @@ export interface StaffPageKind {
   status: (s: Share) => string;
   /** the Preview tab */
   preview: ReactNode;
-  renderResults: (s: Share, onClose: () => void) => ReactNode;
+  /** onChanged puts a changed share back in the list */
+  renderResults: (s: Share, onClose: () => void, onChanged: (s: Share) => void) => ReactNode;
+  /** shown above the new-link form: what's being sent, when staff can set it up */
+  setup?: ReactNode;
+  /** extra fields a new link is created with */
+  fields?: () => Record<string, string>;
   /** a loading problem, shown above both tabs */
   error?: string;
 }
@@ -115,6 +120,7 @@ export default function ShareStaffPage({ k, onReauth }: { k: StaffPageKind; onRe
             </div>
           )}
 
+          {access === "ok" && k.setup}
           {access === "ok" && (
             <div className="viz-grid">
               <SendCard k={k} onCreated={(s) => setList((l) => [s, ...(l ?? [])])} onAuthError={handleErr} />
@@ -139,7 +145,7 @@ export default function ShareStaffPage({ k, onReauth }: { k: StaffPageKind; onRe
             </div>
           )}
 
-          {shown && k.renderResults(shown, () => setOpen(null))}
+          {shown && k.renderResults(shown, () => setOpen(null), (s) => setList((l) => l?.map((x) => (x.id === s.id ? s : x)) ?? null))}
         </main>
       )}
     </div>
@@ -163,6 +169,7 @@ function SendCard({ k, onCreated, onAuthError }: { k: StaffPageKind; onCreated: 
     form.set("client", client.trim());
     form.set("title", k.title);
     form.set("expiryDays", String(days));
+    for (const [name, value] of Object.entries(k.fields?.() ?? {})) form.set(name, value);
     setBusy(true);
     try {
       const r = await upload<{ share: Share }>("shares", form, () => {});

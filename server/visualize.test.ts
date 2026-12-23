@@ -574,6 +574,53 @@ describe("experience collection", () => {
     clock += 3601_000;
   }, 30_000);
 
+  it("keeps a designed table's names when the design changes, and lets guests look up only their own seat", async () => {
+    const staff = await signIn();
+    const post = (fields: Record<string, string>, method = "POST", id = "") => {
+      const form = new FormData();
+      for (const [k, v] of Object.entries(fields)) form.set(k, v);
+      return call(shares, `/api/shares${id ? `?id=${id}` : ""}`, { method, form, cookie: staff });
+    };
+    const made = await post({ "food-seating": "1", client: "Ms. Priya Nair", expiryDays: "30", design: JSON.stringify({ name: "Haldi lunch", side: 9, ends: true, chair: "gold" }) });
+    const s = made.body.share;
+    expect(s.design).toMatchObject({ name: "Haldi lunch", side: 9, ends: true, chair: "gold", flowers: "blush" });
+    expect(s.guestToken).toBeUndefined();
+    const say = (json: unknown, cookie = viewCookie()) => call(viewAnswers, `/api/view/answers?id=${s.id}`, { method: "POST", json, cookie });
+    const doc = (cookie = viewCookie()) => call(viewDoc, `/api/view/doc?id=${s.id}`, { cookie });
+    await open(s.token);
+    const client = viewCookie();
+    const names = { t1: "Arjun", t2: "Meera", t9: "Diya", l1: "Bala" };
+    expect((await say({ seats: names })).body.seats).toEqual(names);
+
+    // a smaller table, then the same size again: the link and the names stay
+    expect((await post({ design: JSON.stringify({ name: "Haldi", side: 5 }) }, "PUT", s.id)).body.share).toMatchObject({ token: s.token, seats: { t1: "Arjun", t2: "Meera" } });
+    expect((await doc()).body).toMatchObject({ design: { name: "Haldi", side: 5, ends: false }, seats: { t1: "Arjun", t2: "Meera" } });
+    expect((await post({ design: JSON.stringify({ name: "Haldi", side: 9, ends: true }) }, "PUT", s.id)).body.share.seats).toEqual(names);
+    expect((await post({}, "PUT", s.id)).status).toBe(400);
+
+    // the guest link: made once, its own token, never the names
+    const g = (await post({ guest: "1" }, "PUT", s.id)).body.share.guestToken;
+    expect(g).not.toBe(s.token);
+    expect((await post({ guest: "1" }, "PUT", s.id)).body.share.guestToken).toBe(g);
+    const views = (await d.kv.get<{ views: number }>(`share:${s.id}`))!.views;
+    expect((await open(g)).body).toEqual({ id: s.id, guest: true });
+    const guest = viewCookie();
+    expect((await d.kv.get<{ views: number }>(`share:${s.id}`))!.views).toBe(views);
+    const seen = (await doc(guest)).body;
+    expect(seen).toMatchObject({ guest: true, design: { side: 9 } });
+    expect(JSON.stringify(seen)).not.toContain("Arjun");
+    expect((await say({ find: "arj" }, guest)).body).toEqual({ found: [{ id: "t1", no: 1, name: "Arjun", beside: [{ id: "l1", name: "Bala" }, { id: "t2", name: "Meera" }] }] });
+    expect((await say({ find: "a" }, guest)).body).toEqual({ found: [] });
+    expect((await say({ seats: {} }, guest)).status).toBe(401);
+    expect((await call(viewRespond, `/api/view/respond?id=${s.id}`, { method: "POST", json: { kind: "approved" }, cookie: guest })).status).toBe(401);
+    expect((await doc(client)).body.seats).toEqual(names);
+
+    await call(shares, `/api/shares?id=${s.id}`, { method: "DELETE", cookie: staff });
+    expect((await say({ find: "arjun" }, guest)).status).toBe(410);
+    expect((await open(g)).status).toBe(401);
+    clock += 3601_000;
+  }, 30_000);
+
   it("opens only experience links without a password, and never counts that as a failed attempt", async () => {
     const pdf = (await upload(await samplePdf(), "proposal.pdf")).body.share;
     const before = await d.kv.get(`fail:share:${pdf.id}`);

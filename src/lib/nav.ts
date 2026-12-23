@@ -16,7 +16,7 @@ export const APPS: AppItem[] = [
   { id: "guests", label: "Guests & Seating", description: "Guest lists, RSVP links, floor plans and seating for every wedding", href: "#/guests", icon: "seats" },
   { id: "invites", label: "RSVP Maker", description: "Design each wedding's invitation and send everyone their RSVP link", href: "#/invites", icon: "mail" },
   { id: "plans", label: "Floor Plans", description: "Venue layouts, seating and chair counts that aren't tied to a wedding", href: "#/plans", icon: "plan" },
-  { id: "food-seating", label: "Food Seating", description: "One long table for 30: clients type who sits where", href: "#/food-seating", icon: "table" },
+  { id: "food-seating", label: "Food Seating", description: "Design a long table; clients type who sits where", href: "#/food-seating", icon: "table" },
   { id: "flow", label: "Event Flow", description: "Your next step for every wedding you sold, from booking to thank-you", href: "#/flow", icon: "flow" },
   { id: "studio", label: "Proposal Studio", description: "Build, price and send proposals", href: "#/studio", icon: "file" },
   { id: "crm", label: "CRM", description: "Enquiries from first message to booking, and your clients", href: "#/crm", icon: "users" },

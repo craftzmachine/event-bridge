@@ -15,7 +15,8 @@ import type { Picks } from "../lib/experience";
 import ExperienceClient from "../components/experience/ExperienceClient";
 import GamesClient from "../components/games/GamesClient";
 import FoodSeatingClient from "../components/food/FoodSeatingClient";
-import type { Seats } from "../lib/foodSeating";
+import FindSeat from "../components/food/FindSeat";
+import { cleanDesign, type Seats, type TableDesign } from "../lib/foodSeating";
 
 const COMMENT_MAX = 1000; // the server keeps the first 1,000 characters
 
@@ -39,6 +40,10 @@ interface Doc {
   picks?: Picks;
   /** a Food Seating link: the names typed so far */
   seats?: Seats;
+  /** the table as staff designed it */
+  design?: TableDesign;
+  /** opened with a table's guest link: it only looks up a seat, and there are no names here */
+  guest?: boolean;
 }
 
 /** the kinds that open without a password: what the page calls itself, and the line while it's hidden */
@@ -129,7 +134,7 @@ export default function ClientView({ token }: { token?: string }) {
     setPhase("loading");
     api<Doc>(`view/doc?id=${id}`)
       .then((d) => {
-        setDoc(d);
+        setDoc(d.kind === "food-seating" ? { ...d, design: cleanDesign(d.design) } : d);
         setPhase("view");
       })
       .catch(fail);
@@ -152,6 +157,7 @@ export default function ClientView({ token }: { token?: string }) {
   }
 
   const logo = assetUrl(brand.logo);
+  if (phase === "view" && doc?.guest && doc.design && id) return <FindSeat id={id} design={doc.design} logo={logo} company={brand.company} onFail={fail} />;
   if (phase === "view" && doc && id) return <Viewer doc={doc} id={id} logo={logo} company={brand.company} onSignOut={signOut} onFail={fail} />;
 
   return (
@@ -404,7 +410,7 @@ function Viewer({ doc, id, logo, company, onSignOut, onFail }: { doc: Doc; id: s
         ) : doc.kind === "games" ? (
           <GamesClient id={id} client={doc.client} initial={doc.picks ?? {}} onFail={onFail} />
         ) : doc.kind === "food-seating" ? (
-          <FoodSeatingClient id={id} initial={doc.seats ?? {}} onFail={onFail} />
+          <FoodSeatingClient id={id} design={doc.design ?? cleanDesign(null)} initial={doc.seats ?? {}} onFail={onFail} />
         ) : portal ? (
           <ClientPortal
             id={id}

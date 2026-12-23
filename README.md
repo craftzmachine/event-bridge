@@ -487,7 +487,7 @@ Until step 3 is done, Visualize Proposal and RSVP links say they aren't set up, 
 
 ## Food Seating
 
-`#/food-seating` (Weddings group, and a Dashboard tile) sends a client a private link to one long table for 30, fifteen chairs a side, drawn from above with flowers, candles and place settings. The client types a guest's name beside each chair. Links are share kind `food-seating` and open with the link alone, like `experience` and `games`; the names save as the client types, encrypted on the share, and show under **See seating**. On narrow screens the table stands upright. The rules are in `src/lib/foodSeating.ts` (mirrored by `server/foodSeating.ts`) and the drawing in `src/components/food/LongTable.tsx`.
+`#/food-seating` (Weddings group, and a Dashboard tile) is one long table that staff design and a client fills with names on a private link. The designer sets a name, 2–60 seats, chairs at the ends, a look, cloth and runner colours, flowers, chairs, floor and light, with a live 2D or 3D view; a sent table can be redesigned later on the same link. The client types a guest's name beside each chair, or taps a chair in 3D. Links are share kind `food-seating` and open with the link alone, like `experience` and `games`; the names save as the client types, encrypted on the share, and show under **See seating**. **Find my seat** is a second, look-up-only link with a printable QR poster: a guest types their name and their chair lights up. The rules are in `src/lib/foodSeating.ts` (mirrored by `server/foodSeating.ts`) and the screens in `src/components/food/`.
 
 ## Project layout
 

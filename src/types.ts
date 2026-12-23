@@ -607,6 +607,8 @@ export interface Decor3D {
   stringLights?: "off" | "warm" | "colour";
   /** table linen, wall drape and carpet colours, "#rrggbb" */
   linen?: string;
+  /** the cloth down a long table's middle; unset is the usual gold */
+  runner?: string;
   chair?: ChairStyle;
   flowers?: FlowerTone;
   drape?: string;

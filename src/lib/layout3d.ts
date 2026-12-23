@@ -8,7 +8,7 @@ import { CURVE_DEPTH, KINDS, curveGeom, curveMid, curvePoint, isDining, isTable,
 /** named materials, so the renderer picks the look */
 export type Paint =
   | "linen" | "gold" | "stage" | "wood" | "dark" | "floral" | "wall" | "dance" | "carpet"
-  | "brass" | "flame" | "marigold" | "drape" | "glass" | "petal" | "screen" | "white" | "green";
+  | "brass" | "flame" | "marigold" | "drape" | "glass" | "petal" | "screen" | "white" | "green" | "runner";
 
 export type Shape = "box" | "cyl" | "sphere" | "cone" | "skirt" | "ring" | "arc";
 
@@ -153,7 +153,7 @@ export function buildScene(l: VenueLayout, opts: { chair?: ChairKind } = {}): Sc
       case "rect":
         add("box", 0, 0, HEIGHTS.table - 0.015, it.w + 0.04, 0.03, it.h + 0.04, "linen");
         add("box", 0, 0, (HEIGHTS.table - 0.02) / 2, it.w + 0.04, HEIGHTS.table - 0.02, it.h + 0.04, "linen");
-        add("box", 0, 0, HEIGHTS.table + 0.005, Math.max(0, it.w - 0.2), 0.01, Math.min(0.36, it.h / 2.5), "gold");
+        add("box", 0, 0, HEIGHTS.table + 0.005, Math.max(0, it.w - 0.2), 0.01, Math.min(0.36, it.h / 2.5), "runner");
         seats.forEach(setting);
         // low flowers and candles down the runner
         for (let x = -hw + 0.6; x <= hw - 0.6 + 1e-9; x += 1.2) {
@@ -174,7 +174,7 @@ export function buildScene(l: VenueLayout, opts: { chair?: ChairKind } = {}): Sc
           const turn = (phi * 180) / Math.PI;
           add("box", c.x, c.y, HEIGHTS.table - 0.015, len, 0.03, CURVE_DEPTH + 0.04, "linen", undefined, turn);
           add("box", c.x, c.y, (HEIGHTS.table - 0.02) / 2, len, HEIGHTS.table - 0.02, CURVE_DEPTH + 0.04, "linen", undefined, turn);
-          add("box", c.x, c.y, HEIGHTS.table + 0.005, len, 0.01, Math.min(0.3, CURVE_DEPTH / 2.5), "gold", undefined, turn);
+          add("box", c.x, c.y, HEIGHTS.table + 0.005, len, 0.01, Math.min(0.3, CURVE_DEPTH / 2.5), "runner", undefined, turn);
         }
         seats.forEach(setting);
         const arcLen = mid * 2 * g.half;

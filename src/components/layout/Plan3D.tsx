@@ -10,7 +10,7 @@
 // a proxy, committed on release through src/lib/edit3d.ts), Z zoom, Ctrl+D duplicate, Delete, arrows, its own undo, and
 // a panel for the selected item's name, size, turn, seats and lock. Lazy-loaded with three.js; nothing is fetched from
 // outside the site.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -21,7 +21,7 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import type { Decor3D, LayoutItem, VenueLayout } from "../../types";
-import { buildScene, HEIGHTS, stringLights, type Glow, type Paint, type Part, type Scene3D, type Shape } from "../../lib/layout3d";
+import { buildScene, HEIGHTS, stringLights, type Glow, type Label3D, type Paint, type Part, type Scene3D, type Shape } from "../../lib/layout3d";
 import { decorPaints, moodLights, uplightSpots, type DecorPaints, type MoodLights } from "../../lib/decor3d";
 import { saveBlob } from "../../lib/files";
 import type { Tone } from "./PlanCanvas";
@@ -51,12 +51,13 @@ const PAINT: Record<Paint, { color: string; roughness: number; metalness?: numbe
   white: { color: "#ffffff", roughness: 0.35 },
   glass: { color: "#dfeef2", roughness: 0.05, opacity: 0.38 },
   dance: { color: "#ffffff", roughness: 0.15 },
+  runner: { color: "#d4b36f", roughness: 0.8 },
   flame: { color: "#ffb347", roughness: 1, emissive: "#ff9a2e", glow: 4 },
   screen: { color: "#1c2b3a", roughness: 0.3, emissive: "#8fb6ff", glow: 1.4 },
 };
 /** the paints the plan's décor recolours */
 const colourOf = (paint: Paint, d: DecorPaints) =>
-  paint === "linen" ? d.linen : paint === "drape" ? d.drape : paint === "carpet" ? d.carpet : paint === "floral" ? d.floral : paint === "petal" ? d.petal : PAINT[paint].color;
+  paint === "linen" ? d.linen : paint === "drape" ? d.drape : paint === "carpet" ? d.carpet : paint === "floral" ? d.floral : paint === "petal" ? d.petal : paint === "runner" && d.runner ? d.runner : PAINT[paint].color;
 const TONE_COLOR: Record<Tone, string> = { gold: "#d8b878", ink2: "#6a7f9c", taupe: "#a3ab92", stone: "#c9bfb0", danger: "#c0604a", accent: "#5b9a9b" };
 
 type Preset = "overview" | "top" | "entrance" | "stage" | "walk" | "showcase" | "free";
@@ -77,10 +78,34 @@ export function hasWebGL(): boolean {
   }
 }
 
+/**
+ * Food Seating's way of using this view (components/food/Table3D): one long table with the guests' names over the
+ * plates, its own few viewpoints, and none of the floor-plan tools. Chairs are the table's seat numbers from 0.
+ */
+export interface TableView {
+  names: { chair: number; text: string }[];
+  /** the chair marked with a ring of light */
+  mark?: number;
+  /** also bring the camera to the marked chair */
+  fly?: boolean;
+  /** a chair, or the place in front of it, was tapped */
+  onChair?: (chair: number) => void;
+  /** offer Save image */
+  save?: boolean;
+  /** shown over the scene, e.g. the box a name is typed in */
+  overlay?: ReactNode;
+}
+const TABLE_PRESETS: { id: Preset; label: string }[] = [
+  { id: "overview", label: "Overview" },
+  { id: "entrance", label: "Along the table" },
+  { id: "top", label: "From above" },
+  { id: "showcase", label: "◎ Turn around" },
+];
+
 /** renders one frame at a chosen pixel ratio and returns the canvas (set by the scene, used by Save image) */
 type Snapshot = (scale: number) => HTMLCanvasElement | null;
 
-export default function Plan3D({ layout, title, seatTone, seatName, full = false, onDecor, onLayout }: {
+export default function Plan3D({ layout, title, seatTone, seatName, full = false, onDecor, onLayout, table }: {
   layout: VenueLayout;
   /** fullscreen: fill the space below the toolbar */
   full?: boolean;
@@ -91,6 +116,7 @@ export default function Plan3D({ layout, title, seatTone, seatName, full = false
   onDecor?: (decor: Decor3D) => void;
   /** saves an edit made in 3D (select, move, rotate, resize, duplicate, delete); without it, 3D is view-only */
   onLayout?: (next: VenueLayout) => void;
+  table?: TableView;
 }) {
   const [view, setView] = usePlanView();
   // the décor: shown at once, saved a moment after the last change (the time slider moves continuously)
@@ -143,6 +169,31 @@ export default function Plan3D({ layout, title, seatTone, seatName, full = false
     const it = items.get(c.itemId);
     return it && seatTone ? seatTone(it, c.seat) : undefined;
   }, [items, seatTone]);
+  // one table: its names over the plates, the odd ones a little higher so neighbours' names don't cover each other
+  const names = table?.names;
+  const plates = useMemo(() => names?.flatMap(({ chair, text }) => {
+    const c = scene.chairs[chair];
+    if (!c) return [];
+    const short = text.length > 22 ? `${text.slice(0, 21)}…` : text;
+    return [{ text: short, x: c.x + Math.sin(c.rotY) * 0.5, y: HEIGHTS.table + (chair % 2 ? 0.62 : 0.4), z: c.z + Math.cos(c.rotY) * 0.5, badge: false, h: 0.22 }];
+  }), [names, scene.chairs]);
+  const marked = table?.mark === undefined ? undefined : scene.chairs[table.mark];
+  const flyTo = table?.fly ? marked : undefined;
+  // the glide leaves the chosen viewpoint, so pressing it again goes back
+  useEffect(() => {
+    if (flyTo) setPreset("free");
+  }, [flyTo]);
+  /** a tap anywhere at a place goes to its nearest chair, so the chair itself needn't be hit */
+  const pickChair = (_: unknown, e: ThreeEvent<MouseEvent>) => {
+    if (!table?.onChair || e.delta > 6) return;
+    e.stopPropagation();
+    let best = { d: 1, seat: -1 };
+    for (const c of scene.chairs) {
+      const d = Math.hypot(c.x - e.point.x, c.z - e.point.z);
+      if (d < best.d) best = { d, seat: c.seat };
+    }
+    if (best.seat >= 0) table.onChair(best.seat);
+  };
   const night = ml.night;
   const bg = ml.sky;
   const dance = useMemo(() => scene.parts.filter((p) => p.paint === "dance"), [scene.parts]);
@@ -323,16 +374,17 @@ export default function Plan3D({ layout, title, seatTone, seatName, full = false
               <span className="mx-0.5 h-6 w-px bg-line" aria-hidden="true" />
             </>
           )}
-          {PRESETS.map((p) => (
+          {(table ? TABLE_PRESETS : PRESETS).map((p) => (
             <button key={p.id} type="button" aria-pressed={preset === p.id} onClick={() => setPreset(p.id)} className={toggle(preset === p.id)}>
               {p.label}
             </button>
           ))}
-          <button type="button" aria-pressed={preset === "showcase"} onClick={() => setPreset(preset === "showcase" ? "free" : "showcase")} title="Slowly circle the room, for showing the family"
+          {!table && <button type="button" aria-pressed={preset === "showcase"} onClick={() => setPreset(preset === "showcase" ? "free" : "showcase")} title="Slowly circle the room, for showing the family"
             className={toggle(preset === "showcase")}>
             ◎ Showcase
-          </button>
-          <span className="ml-auto flex flex-wrap items-center gap-1.5">
+          </button>}
+          {table?.save && <button type="button" className="btn-ghost btn-sm ml-auto" disabled={saving} onClick={save}>{saving ? "Saving…" : "⤓ Save image"}</button>}
+          {!table && <span className="ml-auto flex flex-wrap items-center gap-1.5">
             <span className="flex overflow-hidden rounded-sm border border-solid border-line" role="group" aria-label="Quality">
               <button type="button" aria-pressed={view.quality === "high"} className={seg(view.quality === "high")} onClick={() => setView({ quality: "high" })} title="Soft glow round the lights; best on a laptop">High</button>
               <button type="button" aria-pressed={view.quality === "standard"} className={seg(view.quality === "standard")} onClick={() => setView({ quality: "standard" })} title="Faster on phones and older computers">Standard</button>
@@ -340,7 +392,7 @@ export default function Plan3D({ layout, title, seatTone, seatName, full = false
             <button type="button" className={toggle(burst > 0)} onClick={() => setBurst(Date.now())} title="Sparklers by the stage and a few bursts overhead">✨ Sparklers</button>
             <button type="button" className={toggle(false)} onClick={() => { setPhoto(true); setTip(null); }} title="Hide the controls and labels for a clean picture (Esc to leave)">📷 Photo mode</button>
             <button type="button" className="btn-ghost btn-sm" disabled={saving} onClick={save}>{saving ? "Saving…" : "⤓ Save image"}</button>
-          </span>
+          </span>}
         </div>
       )}
       <div className={`relative ${full ? "min-h-[320px] flex-1" : "h-[min(72vh,640px)] min-h-[320px]"} overflow-hidden rounded-lg border border-line`} style={{ background: bg, touchAction: "none" }}
@@ -359,17 +411,19 @@ export default function Plan3D({ layout, title, seatTone, seatName, full = false
           <Uplights scene={scene} color={uplight} ml={ml} />
           {decor.danceLights && dance.length > 0 && <DanceBeams floors={dance} ml={ml} />}
           <Room scene={scene} ml={ml} paints={paints} />
-          <Parts parts={scene.parts} paints={paints} onPick={editing ? pick : undefined} />
+          <Parts parts={scene.parts} paints={paints} onPick={editing ? pick : table?.onChair ? pickChair : undefined} />
           <Glows glows={scene.glows} ml={ml} />
-          <Chairs scene={scene} paints={paints} tone={toneOf} onPick={editing ? (i, e) => pick(scene.chairs[i]?.itemId, e) : undefined} onHover={seatName && !photo ? (i, e) => {
+          <Chairs scene={scene} paints={paints} tone={toneOf} onPick={editing ? (i, e) => pick(scene.chairs[i]?.itemId, e) : table?.onChair ? pickChair : undefined} onHover={seatName && !photo ? (i, e) => {
             const c = scene.chairs[i];
             const it = items.get(c.itemId);
             const name = it ? seatName(it, c.seat) : undefined;
             setTip(name ? { text: name, x: e.nativeEvent.offsetX, y: e.nativeEvent.offsetY } : null);
           } : undefined} />
-          {view.labels && !photo && <Labels scene={scene} />}
+          {plates ? <Labels labels={plates} /> : view.labels && !photo && <Labels labels={scene.labels} />}
+          {marked && <Mark x={marked.x} z={marked.z} />}
           {burst > 0 && <Sparks key={burst} scene={scene} onDone={() => setBurst(0)} />}
-          <Camera scene={scene} preset={preset} orbit={orbit} zooming={editing && tool === "zoom"} onInteract={() => setPreset((p) => (p === "showcase" ? "free" : p))} />
+          <Camera scene={scene} preset={preset} orbit={orbit} zooming={editing && tool === "zoom"} onInteract={() => setPreset((p) => (table || p === "showcase" ? "free" : p))}
+            table={table ? layout.items[0]?.w : undefined} chair={flyTo} />
           {editing && (
             <Gizmo items={layout.items} room={room} sel={selIds} tool={tool} orbit={orbit} busy={gizmoBusy} readout={readout} onCommit={commitItems} />
           )}
@@ -390,11 +444,12 @@ export default function Plan3D({ layout, title, seatTone, seatName, full = false
               <SelectionPanel items={layout.items.filter((i) => selIds.includes(i.id))} room={room}
                 onPatch={patchOne} onRotateBy={(by) => commitItems(rotateGroup(layoutRef.current.items, selIds, by, room))}
                 onDuplicate={duplicate} onRemove={remove} onDone={() => setSel([])} />
-            ) : (
+            ) : table ? table.overlay : (
               <Decor3DPanel decor={decor} onChange={changeDecor} labels={view.labels} onLabels={(labels) => setView({ labels })} />
             )}
             <p className="pointer-events-none absolute bottom-2 left-3 m-0 max-w-[70%] text-xs" style={{ color: night ? "#cfc5b6" : "#4a4038" }}>
-              {preset === "walk"
+              {table ? `Drag to look round · scroll or pinch to zoom${table.onChair ? " · tap a chair to type a name" : ""}`
+                : preset === "walk"
                 ? `Drag to look around · W A S D or arrow keys to walk${editable ? " · pick a tool to edit" : ""}`
                 : preset === "showcase" ? "Showcase: touch or drag to take over"
                 : editing ? `${TOOLS_3D.find((t) => t.id === tool)!.label} (${TOOLS_3D.find((t) => t.id === tool)!.key}): ${TOOLS_3D.find((t) => t.id === tool)!.hint}${selIds.length ? " · Esc to deselect" : ""}`
@@ -790,16 +845,15 @@ function Parts({ parts, paints, onPick }: { parts: Part[]; paints: DecorPaints; 
   const dance = parts.filter((p) => p.paint === "dance");
   return (
     <>
-      {groups.map(([k, list]) => <InstancedParts key={k} list={list} color={colourOf(list[0].paint, paints)} onPick={onPick} />)}
+      {groups.map(([k, list]) => <InstancedParts key={k} list={list} color={colourOf(list[0].paint, paints)} look={list[0].paint === "runner" && !paints.runner ? PAINT.gold : PAINT[list[0].paint]} onPick={onPick} />)}
       {dance.map((p, i) => <DanceFloor key={i} p={p} onPick={onPick} />)}
     </>
   );
 }
 
-function InstancedParts({ list, color, onPick }: { list: Part[]; color: string; onPick?: Pick }) {
+function InstancedParts({ list, color, look: paint, onPick }: { list: Part[]; color: string; look: (typeof PAINT)[Paint]; onPick?: Pick }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const shape = list[0].shape;
-  const paint = PAINT[list[0].paint];
   useEffect(() => {
     const mesh = ref.current;
     if (!mesh) return;
@@ -1020,10 +1074,11 @@ function Sparks({ scene, onDone }: { scene: Scene3D; onDone: () => void }) {
 }
 
 /** table numbers and zone names as sprites drawn on a canvas (no font downloads) */
-function Labels({ scene }: { scene: Scene3D }) {
+/** floating names and numbers; `h` is a label's height in metres when it isn't the usual one */
+function Labels({ labels }: { labels: (Label3D & { h?: number })[] }) {
   const sprites = useMemo(
     () =>
-      scene.labels.map((l) => {
+      labels.map((l) => {
         const cv = document.createElement("canvas");
         const g = cv.getContext("2d")!;
         const font = "600 48px Georgia, 'Times New Roman', serif";
@@ -1050,10 +1105,10 @@ function Labels({ scene }: { scene: Scene3D }) {
         g.fillText(l.text, w / 2, 50);
         const t = new THREE.CanvasTexture(cv);
         t.colorSpace = THREE.SRGBColorSpace;
-        const h = l.badge ? 0.5 : 0.55;
+        const h = l.h ?? (l.badge ? 0.5 : 0.55);
         return { l, t, scale: [(w / 96) * h, h, 1] as [number, number, number] };
       }),
-    [scene.labels],
+    [labels],
   );
   // every 3D edit rebuilds the labels: free the old textures
   useEffect(() => () => sprites.forEach((s) => s.t.dispose()), [sprites]);
@@ -1137,9 +1192,52 @@ function copyCanvas(src: HTMLCanvasElement): HTMLCanvasElement {
 
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
+/** a ring of light round a chair, with a marker over it */
+function Mark({ x, z }: { x: number; z: number }) {
+  const pin = useRef<THREE.Mesh>(null);
+  const still = useMemo(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
+  useFrame(({ clock }) => {
+    if (pin.current && !still) pin.current.position.y = 1.62 + Math.sin(clock.elapsedTime * 3) * 0.06;
+  });
+  const glow = <meshStandardMaterial color="#ffc861" emissive="#ffae3a" emissiveIntensity={2.4} toneMapped={false} />;
+  return (
+    <group position={[x, 0, z]}>
+      <mesh rotation-x={-Math.PI / 2} position-y={0.03}><torusGeometry args={[0.42, 0.028, 12, 48]} />{glow}</mesh>
+      <mesh ref={pin} rotation-x={Math.PI} position-y={1.62}><coneGeometry args={[0.09, 0.2, 20]} />{glow}</mesh>
+    </group>
+  );
+}
+
+type View = [number, number, number, number, number, number];
+/** viewpoints (camera, then target) that fit one long table; on an upright screen the table runs away from the camera */
+function tableViews(scene: Scene3D, length: number, aspect: number): Record<string, View> {
+  const cx = scene.w / 2;
+  const cz = scene.d / 2;
+  const half = length / 2 + 1;
+  const tan = Math.tan((45 / 2) * (Math.PI / 180));
+  const wide = aspect >= 1;
+  const far = Math.max(3.6, half / (tan * aspect));
+  const end: View = [cx - half - length * 0.3 - 1.6, 2.4 + length * 0.36, cz + 0.01, cx - length * 0.06, 0.7, cz];
+  return {
+    overview: wide ? [cx, 0.8 + far * 0.62, cz + far * 0.8, cx, 0.7, cz] : end,
+    entrance: [cx - half - 1.2, 1.95, cz + 0.45, cx + length * 0.1, 0.85, cz],
+    // the screen's long side follows the table
+    top: wide ? [cx, 1 + Math.max(far, 4), cz + 0.02, cx, 0.7, cz] : [cx - 0.02, 1 + Math.max(4, half / tan, 1.9 / (tan * aspect)), cz, cx, 0.7, cz],
+    showcase: [cx + half * 0.7 + 1, 2 + length * 0.22, cz + half * 0.7 + 2, cx, 0.7, cz],
+  };
+}
+
 /** orbit controls that glide to each preset, a slow showcase orbit, or a first-person walk */
-function Camera({ scene, preset, onInteract, orbit, zooming }: { scene: Scene3D; preset: Preset; onInteract: () => void; orbit: React.MutableRefObject<OrbitControls | null>; zooming: boolean }) {
-  const { camera, gl } = useThree();
+function Camera({ scene, preset, onInteract, orbit, zooming, table, chair }: {
+  scene: Scene3D; preset: Preset; onInteract: () => void; orbit: React.MutableRefObject<OrbitControls | null>; zooming: boolean;
+  /** one long table's length: use the viewpoints made for it */
+  table?: number;
+  /** glide to this chair, looking at it from across the table */
+  chair?: Scene3D["chairs"][number];
+}) {
+  const { camera, gl, size: canvas } = useThree();
+  const aspect = useRef(1);
+  aspect.current = canvas.width / Math.max(1, canvas.height);
   const glide = useRef<{ from: THREE.Vector3; to: THREE.Vector3; fromT: THREE.Vector3; toT: THREE.Vector3; t: number } | null>(null);
   const walk = useRef({ yaw: 0, pitch: 0, keys: new Set<string>(), drag: null as null | { x: number; y: number } });
   const first = useRef(true);
@@ -1184,7 +1282,7 @@ function Camera({ scene, preset, onInteract, orbit, zooming }: { scene: Scene3D;
       walk.current.pitch = 0;
       return;
     }
-    const views: Record<string, [number, number, number, number, number, number]> = {
+    const views: Record<string, View> = table ? tableViews(scene, table, aspect.current) : {
       overview: [cx + size * 0.08, size * 0.62, scene.d + size * 0.42, cx, 0.5, cz],
       showcase: [cx + size * 0.55, size * 0.38, cz + size * 0.55, cx, 0.8, cz],
       top: [cx, size * 1.2, cz + 0.01, cx, 0, cz],
@@ -1202,7 +1300,19 @@ function Camera({ scene, preset, onInteract, orbit, zooming }: { scene: Scene3D;
       return;
     }
     glide.current = { from: camera.position.clone(), to, fromT: c.target.clone(), toT, t: 0 };
-  }, [preset, camera, scene]);
+  }, [preset, camera, scene, table]);
+  useEffect(() => {
+    const c = orbit.current;
+    if (!c || !chair) return;
+    // the way the chair faces is the way to the other side of the table
+    const fx = Math.sin(chair.rotY);
+    const fz = Math.cos(chair.rotY);
+    const back = aspect.current < 1 ? 4.2 : 3.4;
+    glide.current = {
+      from: camera.position.clone(), to: new THREE.Vector3(chair.x + fx * back + fz * 0.9, 2.5, chair.z + fz * back - fx * 0.9),
+      fromT: c.target.clone(), toT: new THREE.Vector3(chair.x, 0.95, chair.z), t: 0,
+    };
+  }, [chair, camera, orbit]);
   // the Zoom tool takes the mouse; looking round comes back with the other tools
   useEffect(() => {
     if (orbit.current) orbit.current.enabled = preset !== "walk" && !zooming;
@@ -1257,7 +1367,7 @@ function Camera({ scene, preset, onInteract, orbit, zooming }: { scene: Scene3D;
     if (preset !== "walk") {
       const g = glide.current;
       if (g && c) {
-        g.t = Math.min(1, g.t + dt / 0.8);
+        g.t = Math.min(1, g.t + dt / (chair ? 1.8 : 0.8));
         const k = ease(g.t);
         camera.position.lerpVectors(g.from, g.to, k);
         c.target.lerpVectors(g.fromT, g.toT, k);
