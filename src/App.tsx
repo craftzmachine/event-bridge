@@ -18,6 +18,8 @@ const Events = lazy(() => import("./pages/Events"));
 // Event Flow is its own module (src/eventflow); this connects it to the proposals
 const Flow = lazy(() => import("./integrations/eventflow/host"));
 const Vendors = lazy(() => import("./pages/Vendors"));
+// standalone vendor coordination checklists, not tied to a proposal
+const VendorManager = lazy(() => import("./pages/VendorManager"));
 const Crm = lazy(() => import("./pages/Crm"));
 const Tasks = lazy(() => import("./pages/Tasks"));
 const Questionnaires = lazy(() => import("./pages/Questionnaires"));
@@ -51,9 +53,9 @@ import { ApiError, api } from "./lib/api";
  * #/visualize (Visualize Proposal), the public #/view/<token> where a client opens a shared proposal, and the public
  * #/docs (the documentation site).
  */
-type Route = "landing" | "login" | "dashboard" | "events" | "flow" | "guests" | "invites" | "plans" | "crm" | "tasks" | "vendors" | "questionnaires" | "portal" | "expenses" | "studio" | "venues" | "visualize" | "experience" | "games" | "food-seating" | "help" | "settings" | "view" | "rsvp" | "docs";
+type Route = "landing" | "login" | "dashboard" | "events" | "flow" | "guests" | "invites" | "plans" | "crm" | "tasks" | "vendors" | "vendor-manager" | "questionnaires" | "portal" | "expenses" | "studio" | "venues" | "visualize" | "experience" | "games" | "food-seating" | "help" | "settings" | "view" | "rsvp" | "docs";
 type AppRoute = Exclude<Route, "landing" | "login" | "view" | "rsvp" | "docs">;
-const APP_ROUTES: Route[] = ["dashboard", "events", "flow", "guests", "invites", "plans", "crm", "tasks", "vendors", "questionnaires", "portal", "expenses", "studio", "venues", "visualize", "experience", "games", "food-seating", "help", "settings"];
+const APP_ROUTES: Route[] = ["dashboard", "events", "flow", "guests", "invites", "plans", "crm", "tasks", "vendors", "vendor-manager", "questionnaires", "portal", "expenses", "studio", "venues", "visualize", "experience", "games", "food-seating", "help", "settings"];
 const readRoute = (hash: string): Route => {
   const h = hash.replace(/^#\/?/, "").split(/[/?]/)[0].toLowerCase();
   return h === "login" || h === "view" || h === "rsvp" || h === "docs" || APP_ROUTES.includes(h as Route) ? (h as Route) : "landing";
@@ -273,6 +275,10 @@ export default function App() {
             ) : route === "vendors" ? (
               <Suspense fallback={<Loading label="Opening vendors…" />}>
                 <Vendors />
+              </Suspense>
+            ) : route === "vendor-manager" ? (
+              <Suspense fallback={<Loading label="Opening the Vendor Manager…" />}>
+                <VendorManager path={hash.replace(/^#\/?/, "").split(/[/?]/).slice(1)} />
               </Suspense>
             ) : route === "help" ? (
               <Suspense fallback={<Loading label="Opening help…" />}>

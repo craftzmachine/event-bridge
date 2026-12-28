@@ -13,6 +13,7 @@
 | **CRM** | enquiries from first message to booking, and the clients behind your proposals |
 | **Tasks** | the team's tasks and every wedding's checklist, as a list, board or calendar |
 | **Vendors** | the rolodex: who to call, what they charge, what you've paid them |
+| **Vendor Manager** | each event's vendor coordination checklist (called, follow-up, confirmed), shared as Excel with dropdowns and filters |
 | **Questionnaires** | ask families what they want once, and keep the answers |
 | **Client Portal** | each family's private page: their proposal, to-dos, payments and questionnaires |
 | **Expenses** | event and company spending with proof, staff advances, and handovers for review |
@@ -50,7 +51,7 @@ The public landing page has only the brand and **Team sign in** (or **Dashboard*
 | `/#/events` | every wedding in play; `/#/events/<proposal id>` for one wedding's workspace, `/#/events/<proposal id>/<tab>` for a tab such as `guests`, `layout` or `seating` (needs sign-in) |
 | `/#/plans` | Floor Plans: standalone layouts and seating; `/#/plans/<id>/<tab>` opens one at `layout`, `guests` or `seating` (needs sign-in) |
 | `/#/guests` | Guests & Seating: every wedding's guests, replies, floor plans and seating (needs sign-in) |
-| `/#/crm`, `/#/tasks`, `/#/vendors`, `/#/questionnaires`, `/#/portal` | the CRM, tasks, vendor rolodex, questionnaires and client portals (need sign-in) |
+| `/#/crm`, `/#/tasks`, `/#/vendors`, `/#/vendor-manager`, `/#/questionnaires`, `/#/portal` | the CRM, tasks, vendor rolodex, questionnaires and client portals (need sign-in) |
 | `/#/expenses` | event expenses and handovers; `/#/expenses/<proposal id>` for one event, `/#/expenses/company` for the company's own (needs sign-in) |
 | `/#/studio` | Proposal Studio (needs sign-in) |
 | `/#/venues` | Venue Directory (needs sign-in) |
@@ -138,6 +139,12 @@ Duplicating a proposal starts the copy as a draft, with the payment plan but no 
 - **Finding them:** search and filter by category and area.
 - **Spend:** each card shows what's been paid to that vendor across events, from your expenses, and expenses suggest rolodex names.
 - **Saving:** kept in this browser with **Export** and **Import**. A shared team list can go in `public/config/vendors.json` (read-only in the app).
+
+**Vendor Manager** (`#/vendor-manager`): a vendor coordination checklist per event, not tied to a proposal.
+- **Checklist:** event name, location, date and coordinator, then ten categories (vendors, hostesses, lighting, sound, stage and décor, entertainment, catering, security, transport, power backup) with requirement, number required, vendor, phone, Called?, Follow-up, confirmation status, team member and notes.
+- **Tracking:** a summary of total contacts, called, pending and confirmed, and filters for not called, follow-up, pending and confirmed, by team member or search. Vendor names are suggested from the rolodex.
+- **Excel:** **Download Excel** gives colleagues a workbook with Yes/No and status dropdowns, filters, colour-coded sections, spare rows and a summary that recalculates.
+- **Saving:** kept in this browser with **Export**, **Import** and **Duplicate** for the next event.
 
 **Questionnaires** (`#/questionnaires`): questions for the family, built once.
 - **Questions:** short answer, paragraph, one or several choices, date, number, or yes/no, each optionally required, with hints and reordering.

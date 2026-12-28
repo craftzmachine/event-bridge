@@ -41,6 +41,7 @@ The sidebar groups the apps the same way.
 |---|---|
 | [Tasks](07-tasks.md) | The team's tasks and every wedding's checklist |
 | [Vendors](08-vendors.md) | Who to call, what they charge, what you've paid |
+| [Vendor Manager](24-vendor-manager.md) | Each event's vendor coordination checklist, shared as Excel |
 | [Questionnaires](09-questionnaires.md) | Ask families what they want, once, and keep the answers |
 | [Expenses](05-expenses.md) | Event and company spending with proof, staff advances and handovers |
 | [Venue Directory](12-venue-directory.md) | Halls, hotels and resorts, with capacities |

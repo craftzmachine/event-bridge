@@ -525,6 +525,57 @@ const FIG: Record<FigureId, { title: string; draw: () => ReactNode }> = {
       </>
     ),
   },
+  "vendor-manager": {
+    title: "Vendor Manager: the event details, the summary, the filters, a category's rows with Called? and status, and Download Excel",
+    draw: () => (
+      <>
+        <C n={1} x={16} y={14} />
+        <Box x={16} y={14} w={210} h={64} />
+        {["Event name", "Location", "Date", "Coordinator"].map((l, i) => (
+          <g key={l}>
+            <T x={26 + (i % 2) * 100} y={30 + Math.floor(i / 2) * 26} size={7}>{l}</T>
+            <Bar x={26 + (i % 2) * 100} y={35 + Math.floor(i / 2) * 26} w={86} h={8} fill="var(--paper)" />
+          </g>
+        ))}
+        <C n={5} x={236} y={14} />
+        {[["Contacts", "24"], ["Called", "18"], ["Pending", "9"], ["Confirmed", "15"]].map(([l, v], i) => (
+          <g key={l}>
+            <Box x={236 + i * 58} y={14} w={52} h={64} fill="var(--paper)" />
+            <rect x={236 + i * 58} y={14} width={3} height={64} fill={i === 2 ? "var(--warn)" : i ? "var(--ok)" : "var(--taupe)"} />
+            <T x={244 + i * 58} y={32} size={7}>{l}</T>
+            <T x={244 + i * 58} y={56} size={16} fill="var(--ink)" bold>{v}</T>
+          </g>
+        ))}
+        {["All", "Not called", "Follow-up", "Pending", "Confirmed"].map((l, i) => (
+          <g key={l}>
+            <rect x={16 + i * 62} y={90} width={56} height={16} rx={8} fill={i === 1 ? "var(--primary)" : "var(--card)"} stroke="var(--line)" />
+            <T x={44 + i * 62} y={101} size={7} anchor="middle" fill={i === 1 ? "var(--on-primary)" : "var(--ink-2)"}>{l}</T>
+          </g>
+        ))}
+        <Box x={16} y={116} w={448} h={150} />
+        <rect x={16} y={116} width={4} height={150} fill="var(--gold)" />
+        <T x={28} y={134} size={9} fill="var(--ink)" bold>04 Sound systems and technicians</T>
+        <T x={456} y={134} size={7} anchor="end">2/4 confirmed · 1 to call</T>
+        {["PA system", "Wireless microphones", "DJ console", "Sound technician"].map((l, i) => (
+          <g key={l}>
+            <line x1={24} x2={456} y1={146 + i * 28} y2={146 + i * 28} stroke="var(--line)" />
+            <T x={28} y={163 + i * 28} size={8} fill="var(--ink)">{l}</T>
+            <Bar x={140} y={158 + i * 28} w={70} fill="var(--line)" />
+            <rect x={232} y={153 + i * 28} width={44} height={14} rx={7} fill="var(--card)" stroke="var(--line)" />
+            <rect x={i === 3 ? 254 : 232} y={153 + i * 28} width={22} height={14} rx={7} fill={i === 3 ? "var(--danger-soft)" : "var(--ok-soft)"} />
+            <T x={i === 3 ? 265 : 243} y={163 + i * 28} size={6} anchor="middle">{i === 3 ? "No" : "Yes"}</T>
+            <rect x={290} y={153 + i * 28} width={60} height={14} rx={7} fill={i < 2 ? "var(--ok-soft)" : "var(--warn-soft)"} />
+            <T x={320} y={163 + i * 28} size={6} anchor="middle">{i < 2 ? "Confirmed" : "Pending"}</T>
+            <Bar x={364} y={158 + i * 28} w={80} fill="var(--line)" />
+          </g>
+        ))}
+        <C n={3} x={140} y={150} />
+        <C n={4} x={232} y={150} />
+        <Btn x={364} y={88} w={100} label="Download Excel" primary />
+        <C n={6} x={464} y={88} />
+      </>
+    ),
+  },
   crm: {
     title: "CRM: add an enquiry, move it through the stages, follow up, and create a proposal from it",
     draw: () => (
