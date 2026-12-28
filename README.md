@@ -141,8 +141,9 @@ Duplicating a proposal starts the copy as a draft, with the payment plan but no 
 - **Saving:** kept in this browser with **Export** and **Import**. A shared team list can go in `public/config/vendors.json` (read-only in the app).
 
 **Vendor Manager** (`#/vendor-manager`): a vendor coordination checklist per event, not tied to a proposal.
-- **Checklist:** event name, location, date and coordinator, then ten categories (vendors, hostesses, lighting, sound, stage and décor, entertainment, catering, security, transport, power backup) with requirement, number required, vendor, phone, Called?, Follow-up, confirmation status, team member and notes.
-- **Tracking:** a summary of total contacts, called, pending and confirmed, and filters for not called, follow-up, pending and confirmed, by team member or search. Vendor names are suggested from the rolodex.
+- **Checklist:** event name, location, date and coordinator, then items in ten categories (vendors, hostesses, lighting, sound, stage and décor, entertainment, catering, security, transport, power backup). **Paste a list** reads lines like "5 Long Table" or "Swathi Sounds + 2 Cordless + DJ config" into items (quantity, vendor, guessed category) with a preview to fix first.
+- **Calling:** one line per item; its panel has the vendor (suggested from the rolodex), Call, WhatsApp, and one tap for how the call went (Confirmed, Call back, No answer, Declined) with a follow-up date and an activity log. The tap can cover the vendor's other open items.
+- **Tracking:** confirmed, to call, follow-ups and overdue at the top; To call, Follow-up, Confirmed and All views, search and a team member filter.
 - **Excel:** **Download Excel** gives colleagues a workbook with Yes/No and status dropdowns, filters, colour-coded sections, spare rows and a summary that recalculates.
 - **Saving:** kept in this browser with **Export**, **Import** and **Duplicate** for the next event.
 

@@ -278,7 +278,7 @@ export default function App() {
               </Suspense>
             ) : route === "vendor-manager" ? (
               <Suspense fallback={<Loading label="Opening the Vendor Manager…" />}>
-                <VendorManager path={hash.replace(/^#\/?/, "").split(/[/?]/).slice(1)} />
+                <VendorManager path={hash.replace(/^#\/?/, "").split(/[/?]/).slice(1)} account={session.email} />
               </Suspense>
             ) : route === "help" ? (
               <Suspense fallback={<Loading label="Opening help…" />}>
