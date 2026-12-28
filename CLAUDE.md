@@ -220,10 +220,13 @@ Photos must show the actual venue and be licensed for commercial use: CC BY, CC 
     - **Spend:** `spendByVendor` matches expenses by name.
     - **Expenses:** the expense dialog's suggestions include `vendorNames()`.
     - **Classes:** `.vn-*` (`.vd-*` is the venue dialog's).
-  - **Vendor Manager** (`#/vendor-manager`, `#/vendor-manager/<id>`; `src/lib/vendorManager.ts`, `src/state/vendorManager.ts`, `src/pages/VendorManager.tsx` lazy, `src/lib/exportVendorManager.ts` lazy; `vendorManager.test.ts`):
-    - **Standalone:** one `VmSheet` per event (typed-in event details, `rows` in the ten `VM_CATEGORIES`), in `event-bridge.vendor-manager.v1`. Nothing reads or writes proposals; vendor names are only suggested from the rolodex (`useVendors().all`, read-only). Read saved sheets through `cleanSheet`.
-    - **Counts:** `counts`/`summary` (contacts = a vendor or phone; pending = pending or tentative), `filterRows` for the views.
-    - **Excel:** `buildVendorWorkbook` is pure: one "Checklist" sheet (a Section column plus the nine columns, `SPARE_ROWS` per category and `EXTRA_ROWS` after, list validations, conditional tints, `autoFilter`, `{formula, result}` summary) and "By category". Its palette is fixed and company-branded, never "Event Bridge".
+  - **Vendor Manager** (`#/vendor-manager`, `#/vendor-manager/<id>`; `src/lib/vendorManager.ts`, `src/state/vendorManager.ts`, `src/pages/VendorManager.tsx` lazy, `src/lib/exportVendorManager.ts` lazy, `src/components/vendorManager/`; `vendorManager.test.ts`):
+    - **Standalone:** one `VmSheet` per event (typed-in event details, `rows` in the ten `VM_CATEGORIES`), in `event-bridge.vendor-manager.v1`. Nothing reads or writes proposals; vendor names are only suggested from the rolodex (`useVendors().all`, read-only). Read saved sheets through `cleanSheet`, which migrates rows saved with the old `called`/`followUp`/`status` to an `outcome`.
+    - **Outcome:** a row's status is one `outcome` ("" to call, confirmed, callback, noanswer, declined) with `followUpAt` and a `log` of calls; change it only with `logCall`/`applyCall` (which can cover the vendor's other open items, matched by `vendorKey`). A vendor's name and phone are edited across all their rows.
+    - **Counts and views:** `counts`/`summary` (contacts = a vendor or phone; pending = not confirmed or declined; overdue against today), `filterRows` for To call, Follow-up (soonest first), Confirmed, All.
+    - **Paste a list:** `parseList` (pure, tested on the team's own list): first number = quantity, `Vendor + 2 item + item`, `guessCategory` keywords; `PasteList.tsx` always previews before adding.
+    - **UI:** `src/components/vendorManager/` (`ItemList`, `VendorPanel`, `PasteList`): read-only rows, the panel beside the list above 900 px and in a bottom-sheet dialog below.
+    - **Excel:** `buildVendorWorkbook` is pure (`xlColumns` turns the outcome into Called?, Follow-up and Confirmation): one "Checklist" sheet (a Section column plus the nine columns, `SPARE_ROWS` per category and `EXTRA_ROWS` after, list validations, conditional tints, `autoFilter`, `{formula, result}` summary) and "By category". Its palette is fixed and company-branded, never "Event Bridge".
     - **Classes:** `.vm-*`.
   - **CRM** (`#/crm`; `src/lib/crm.ts`, `src/state/crm.ts`, `crm.test.ts`):
     - **Leads:** in `event-bridge.leads.v1`. A lead has a stage (`STAGES`), a follow-up date and an activity log, changed only through `moveStage`/`logActivity`.

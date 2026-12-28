@@ -3,7 +3,10 @@
 // `await import("./exportVendorManager")`, like the other exports, so ExcelJS stays lazy. `buildVendorWorkbook` is pure.
 import ExcelJS from "exceljs";
 import type { Brand } from "../types";
-import { counts, statusLabel, summary, VM_CATEGORIES, VM_STATUSES, type VmCatId, type VmRow, type VmSheet } from "./vendorManager";
+import { counts, needsFollowUp, summary, VM_CATEGORIES, type VmCatId, type VmRow, type VmSheet } from "./vendorManager";
+
+/** the Confirmation dropdown; Tentative is offered for colleagues editing the file */
+export const XL_STATUSES = ["Pending", "Tentative", "Confirmed", "Declined"];
 import { saveBlob } from "./files";
 import { formatDate, safeFilePart, todayISO } from "./format";
 
@@ -55,7 +58,17 @@ export const COLUMNS = [
 const fill = (argb: string): ExcelJS.Fill => ({ type: "pattern", pattern: "solid", fgColor: { argb } });
 const thin: Partial<ExcelJS.Border> = { style: "thin", color: { argb: LINE } };
 const box = { top: thin, left: thin, bottom: thin, right: thin };
-const yesNo = (v: VmRow["called"]) => (v === "yes" ? "Yes" : v === "no" ? "No" : "");
+/** the workbook's three columns, worked out from the one call outcome */
+export function xlColumns(r: VmRow): { called: string; followUp: string; status: string; notes: string } {
+  const last = r.log[r.log.length - 1];
+  const notes = [r.notes.trim(), needsFollowUp(r) && r.followUpAt ? `Follow up ${formatDate(r.followUpAt)}` : "", last?.note ? `Last call: ${last.note}` : ""].filter(Boolean).join(" · ");
+  return {
+    called: r.outcome ? "Yes" : "No",
+    followUp: needsFollowUp(r) ? "Yes" : r.outcome ? "No" : "",
+    status: r.outcome === "confirmed" ? "Confirmed" : r.outcome === "declined" ? "Declined" : "Pending",
+    notes,
+  };
+}
 const isoDate = (d: string) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d);
   return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null;
@@ -168,11 +181,12 @@ export function buildVendorWorkbook(sheet: VmSheet, brand: Pick<Brand, "company"
       row.getCell(3).value = data.qty ?? null;
       row.getCell(4).value = data.vendor;
       row.getCell(5).value = data.phone;
-      row.getCell(6).value = yesNo(data.called);
-      row.getCell(7).value = yesNo(data.followUp);
-      row.getCell(8).value = statusLabel(data.status);
+      const x = xlColumns(data);
+      row.getCell(6).value = x.called;
+      row.getCell(7).value = x.followUp;
+      row.getCell(8).value = x.status;
       row.getCell(9).value = data.assignee;
-      row.getCell(10).value = data.notes;
+      row.getCell(10).value = x.notes;
     }
     for (let c = 1; c <= COLUMNS.length; c++) {
       const cell = row.getCell(c);
@@ -191,7 +205,7 @@ export function buildVendorWorkbook(sheet: VmSheet, brand: Pick<Brand, "company"
     };
     list(6, ["Yes", "No"], "Called?");
     list(7, ["Yes", "No"], "Follow-up required?");
-    list(8, VM_STATUSES.map((s) => s.label), "Confirmation status");
+    list(8, XL_STATUSES, "Confirmation status");
     ws.getCell(r, 3).dataValidation = { type: "whole", operator: "greaterThanOrEqual", allowBlank: true, formulae: [0], showErrorMessage: true, errorTitle: "Number required", error: "Enter a whole number, or leave it blank." };
     if (r > lastFilled) ws.getCell(r, 5).numFmt = "@";
   }
