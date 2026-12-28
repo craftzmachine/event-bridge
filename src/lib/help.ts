@@ -14,7 +14,7 @@ export interface HelpShortcut {
 }
 
 /** the drawn illustrations (src/components/help/figures.tsx); their numbered callouts match the topic's steps */
-export const FIGURES = ["dashboard", "studio", "share", "events", "guests", "layout", "seating", "expenses", "portal", "crm", "invite", "flow"] as const;
+export const FIGURES = ["dashboard", "studio", "share", "events", "guests", "layout", "seating", "expenses", "portal", "crm", "invite", "flow", "vendor-manager"] as const;
 export type FigureId = (typeof FIGURES)[number];
 
 export type HelpGroup = "start" | "apps" | "more";
@@ -220,6 +220,25 @@ export const HELP: HelpTopic[] = [
     ],
     tips: ["When you record an expense, the payee field suggests names from the rolodex."],
     related: ["expenses"],
+  }),
+  app("vendor-manager", {
+    summary: "A vendor coordination checklist for each event: who's supplying what, who's been called, what needs a follow-up and what's confirmed. Not tied to a proposal.",
+    steps: [
+      "Press New checklist. It comes with ten categories (vendors and suppliers, hostesses, lighting, sound, stage and décor, entertainment, catering, security, transport, power backup), each with a few usual requirements.",
+      "Fill in the event details at the top: event name, location, date and coordinator.",
+      "For each requirement, type the number required, the vendor or contact and their phone. Names from the Vendors rolodex are suggested, and picking one fills in the phone.",
+      "As calls are made, mark Called? Yes or No, Follow-up Yes when you need to call back, set the Confirmation status and the team member on it, and add notes.",
+      "The summary shows total contacts, called, pending and confirmed. Use All, Not called, Follow-up, Pending and Confirmed, the search and the team member filter to see what's left.",
+      "Download Excel to share it with colleagues: the file keeps the event details, the Yes/No and status dropdowns, filters on every column, colour-coded sections and a summary that updates as they fill it in.",
+    ],
+    tips: [
+      "+ Add requirement adds a row to a category; × removes one, with Undo.",
+      "Duplicate copies a checklist for the next event with the same suppliers, clearing calls, confirmations and notes.",
+      "Leave unknown quantities and contacts blank; the Excel file also has spare rows under each category.",
+      "Checklists are saved on this device; Export and Import move them to another.",
+    ],
+    figure: "vendor-manager",
+    related: ["vendors", "tasks"],
   }),
   app("questionnaires", {
     summary: "Build a set of questions once, send it to a wedding, and keep the family's answers.",

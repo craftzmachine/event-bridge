@@ -1,6 +1,6 @@
 // The signed-in apps: the sidebar lists them in groups (APP_GROUPS), and the Dashboard shows them as tiles.
-export type NavId = "dashboard" | "events" | "flow" | "guests" | "invites" | "plans" | "studio" | "crm" | "tasks" | "vendors" | "questionnaires" | "portal" | "expenses" | "venues" | "visualize" | "experience" | "games" | "food-seating" | "help" | "settings";
-export type IconName = "home" | "calendar" | "file" | "wallet" | "pin" | "eye" | "users" | "check" | "book" | "list" | "heart" | "help" | "settings" | "seats" | "plan" | "mail" | "flow" | "sparkle" | "party" | "table";
+export type NavId = "dashboard" | "events" | "flow" | "guests" | "invites" | "plans" | "studio" | "crm" | "tasks" | "vendors" | "vendor-manager" | "questionnaires" | "portal" | "expenses" | "venues" | "visualize" | "experience" | "games" | "food-seating" | "help" | "settings";
+export type IconName = "home" | "calendar" | "file" | "wallet" | "pin" | "eye" | "users" | "check" | "book" | "list" | "heart" | "help" | "settings" | "seats" | "plan" | "mail" | "flow" | "sparkle" | "party" | "table" | "phone";
 
 export interface AppItem {
   id: Exclude<NavId, "dashboard" | "help" | "settings">;
@@ -22,6 +22,7 @@ export const APPS: AppItem[] = [
   { id: "crm", label: "CRM", description: "Enquiries from first message to booking, and your clients", href: "#/crm", icon: "users" },
   { id: "tasks", label: "Tasks", description: "The team's tasks and every wedding's checklist, as a list, board or calendar", href: "#/tasks", icon: "check" },
   { id: "vendors", label: "Vendors", description: "The rolodex: who to call, what they charge, what you've paid", href: "#/vendors", icon: "book" },
+  { id: "vendor-manager", label: "Vendor Manager", description: "Each event's vendor coordination checklist: who's called, confirmed or pending", href: "#/vendor-manager", icon: "phone" },
   { id: "questionnaires", label: "Questionnaires", description: "Ask families what they want, once, and keep the answers", href: "#/questionnaires", icon: "list" },
   { id: "portal", label: "Client Portal", description: "Each family's private page: proposal, to-dos, payments, questions", href: "#/portal", icon: "heart" },
   { id: "expenses", label: "Expenses", description: "Event and company spending, advances and handovers", href: "#/expenses", icon: "wallet" },
@@ -35,7 +36,7 @@ export const APPS: AppItem[] = [
 export const APP_GROUPS: { label: string; apps: AppItem["id"][] }[] = [
   { label: "Weddings", apps: ["events", "guests", "invites", "plans", "food-seating"] },
   { label: "Sales", apps: ["studio", "flow", "crm", "portal", "visualize", "experience", "games"] },
-  { label: "Operations", apps: ["tasks", "vendors", "questionnaires", "expenses", "venues"] },
+  { label: "Operations", apps: ["tasks", "vendors", "vendor-manager", "questionnaires", "expenses", "venues"] },
 ];
 
 /** "#/expenses/company" → "expenses"; a hash outside the app (landing, login, a client's link) → null. */
